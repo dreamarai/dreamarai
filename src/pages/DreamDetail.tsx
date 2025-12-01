@@ -65,6 +65,42 @@ const DreamDetail = () => {
     }
   };
 
+  const handleRemoveWatermark = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        toast({
+          title: "Not authenticated",
+          description: "Please log in to remove watermark",
+          variant: "destructive",
+        });
+        navigate("/auth");
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke("create-payment", {
+        body: { 
+          priceId: "price_1SZUKTApqtTDRZX8dTdnP52W",
+          dreamId: id,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.url) {
+        window.open(data.url, "_blank");
+      }
+    } catch (error) {
+      console.error("Error creating payment:", error);
+      toast({
+        title: "Error",
+        description: "Failed to start payment process",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
@@ -165,10 +201,10 @@ const DreamDetail = () => {
                       <Button 
                         size="sm" 
                         variant="outline"
-                        onClick={() => navigate("/subscriptions")}
+                        onClick={handleRemoveWatermark}
                         className="flex-1"
                       >
-                        Remove Watermark
+                        Remove Watermark (£0.49)
                       </Button>
                       <Button 
                         size="sm"

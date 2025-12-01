@@ -204,10 +204,13 @@ const DreamResult = () => {
                       <Button 
                         size="sm" 
                         variant="outline"
-                        onClick={() => navigate("/subscriptions")}
+                        onClick={async () => {
+                          await handleSave();
+                          navigate("/subscriptions");
+                        }}
                         className="flex-1"
                       >
-                        Remove Watermark
+                        Save & Remove Watermark
                       </Button>
                       <Button 
                         size="sm"

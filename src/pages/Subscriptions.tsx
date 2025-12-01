@@ -49,6 +49,7 @@ const Subscriptions = () => {
       name: "Free",
       price: "£0",
       period: "forever",
+      priceId: null,
       icon: Sparkles,
       color: "text-muted-foreground",
       features: [
@@ -68,6 +69,7 @@ const Subscriptions = () => {
       name: "Premium",
       price: "£4.99",
       period: "month",
+      priceId: "price_1SZUJtApqtTDRZX8YWAvq6Vb",
       icon: Zap,
       color: "text-secondary",
       features: [
@@ -87,6 +89,7 @@ const Subscriptions = () => {
       name: "Ultra",
       price: "£8.99",
       period: "month",
+      priceId: "price_1SZUKAApqtTDRZX80YAraO0n",
       icon: Crown,
       color: "text-primary",
       features: [
@@ -104,7 +107,7 @@ const Subscriptions = () => {
     },
   ];
 
-  const handleUpgrade = (tier: string) => {
+  const handleUpgrade = async (tier: string, priceId: string | null) => {
     if (tier === currentTier) {
       toast({
         title: "Already subscribed",
@@ -113,10 +116,45 @@ const Subscriptions = () => {
       return;
     }
 
-    toast({
-      title: "Coming soon!",
-      description: "In-app purchases will be available in the native app version",
-    });
+    if (!priceId) {
+      toast({
+        title: "Invalid plan",
+        description: "Cannot upgrade to this plan",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        toast({
+          title: "Not authenticated",
+          description: "Please log in to upgrade your subscription",
+          variant: "destructive",
+        });
+        navigate("/auth");
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
+        body: { priceId },
+      });
+
+      if (error) throw error;
+
+      if (data?.url) {
+        window.open(data.url, "_blank");
+      }
+    } catch (error) {
+      console.error("Error creating checkout:", error);
+      toast({
+        title: "Error",
+        description: "Failed to start checkout process",
+        variant: "destructive",
+      });
+    }
   };
 
   if (loading) {
@@ -201,8 +239,8 @@ const Subscriptions = () => {
                     </div>
 
                     <Button
-                      onClick={() => handleUpgrade(plan.tier)}
-                      disabled={isCurrent}
+                      onClick={() => handleUpgrade(plan.tier, plan.priceId)}
+                      disabled={isCurrent || plan.tier === "free"}
                       variant={plan.highlight ? "default" : "outline"}
                       className={plan.highlight ? "shadow-glow" : ""}
                     >
@@ -224,7 +262,7 @@ const Subscriptions = () => {
               </div>
               <div className="space-y-1">
                 <p className="font-medium">Remove Watermark</p>
-                <p className="text-2xl font-bold">£0.50</p>
+                <p className="text-2xl font-bold">£0.49</p>
                 <p className="text-sm text-muted-foreground">per image</p>
               </div>
               <div className="space-y-1">
