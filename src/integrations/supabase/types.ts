@@ -110,6 +110,7 @@ export type Database = {
             | null
           updated_at: string
           username: string | null
+          video_feature_unlocked: boolean | null
           weekly_generations_used: number | null
           weekly_reset_date: string | null
         }
@@ -124,6 +125,7 @@ export type Database = {
             | null
           updated_at?: string
           username?: string | null
+          video_feature_unlocked?: boolean | null
           weekly_generations_used?: number | null
           weekly_reset_date?: string | null
         }
@@ -138,6 +140,7 @@ export type Database = {
             | null
           updated_at?: string
           username?: string | null
+          video_feature_unlocked?: boolean | null
           weekly_generations_used?: number | null
           weekly_reset_date?: string | null
         }

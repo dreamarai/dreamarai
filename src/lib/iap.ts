@@ -14,6 +14,10 @@ export const IAP_PRODUCTS = {
     ios: 'com.dreamarai.watermark.removal',
     android: 'com.dreamarai.watermark.removal',
   },
+  videoGeneration: {
+    ios: 'com.dreamarai.video.generation',
+    android: 'com.dreamarai.video.generation',
+  },
 };
 
 export async function initializeIAP(revenueCatApiKey: string) {
