@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, X, Upload } from "lucide-react";
+import { Plus, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -215,7 +215,7 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
                 onClick={() => toggleFaceSelection(face.id)}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className={`w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
+                className={`relative w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
                   selectedFaces.includes(face.id)
                     ? "border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.6)]"
                     : "border-border hover:border-primary/50"
@@ -226,6 +226,13 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
                   alt={face.face_name || "Face"}
                   className="w-full h-full object-cover"
                 />
+                {selectedFaces.includes(face.id) && (
+                  <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
+                    <div className="bg-purple-500 rounded-full p-1">
+                      <Check className="w-6 h-6 text-white" />
+                    </div>
+                  </div>
+                )}
               </motion.button>
               <button
                 onClick={() => removeFace(face.id, face.face_image_url)}
