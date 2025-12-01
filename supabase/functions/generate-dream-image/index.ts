@@ -103,10 +103,11 @@ serve(async (req) => {
     console.log("Calling Lovable AI with prompt:", prompt);
 
     // Select model based on subscription tier for speed optimization
+    // Use the correct model name: google/gemini-2.5-flash-image (Nano banana)
     const modelMap: Record<string, string> = {
-      free: "google/gemini-2.5-flash-image",      // Standard speed
-      premium: "google/gemini-3-pro-image-preview", // Faster processing
-      ultra: "google/gemini-3-pro-image-preview",   // Fastest (same as premium but prioritized)
+      free: "google/gemini-2.5-flash-image",
+      premium: "google/gemini-2.5-flash-image",
+      ultra: "google/gemini-2.5-flash-image",
     };
     const selectedModel = modelMap[tier] || modelMap.free;
     console.log(`Using model ${selectedModel} for tier ${tier}`);
@@ -168,10 +169,16 @@ serve(async (req) => {
     }
 
     const data = await response.json();
+    console.log("AI Response structure:", JSON.stringify(data, null, 2));
+    
     const imageBase64 = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
 
     if (!imageBase64) {
-      throw new Error("No image generated");
+      console.error("No image found in response. Full response:", JSON.stringify(data));
+      console.error("Choices:", data.choices);
+      console.error("Message:", data.choices?.[0]?.message);
+      console.error("Images:", data.choices?.[0]?.message?.images);
+      throw new Error("No image generated - check logs for response details");
     }
 
     console.log("Image generated successfully");
