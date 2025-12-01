@@ -102,6 +102,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          face_feature_unlocked: boolean | null
           id: string
           notification_time: string | null
           subscription_tier:
@@ -115,6 +116,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          face_feature_unlocked?: boolean | null
           id: string
           notification_time?: string | null
           subscription_tier?:
@@ -128,6 +130,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          face_feature_unlocked?: boolean | null
           id?: string
           notification_time?: string | null
           subscription_tier?:
@@ -137,6 +140,33 @@ export type Database = {
           username?: string | null
           weekly_generations_used?: number | null
           weekly_reset_date?: string | null
+        }
+        Relationships: []
+      }
+      user_faces: {
+        Row: {
+          created_at: string | null
+          face_image_url: string
+          face_name: string | null
+          id: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          face_image_url: string
+          face_name?: string | null
+          id?: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          face_image_url?: string
+          face_name?: string | null
+          id?: string
+          updated_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
