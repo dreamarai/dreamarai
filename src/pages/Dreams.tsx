@@ -59,12 +59,12 @@ const Dreams = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
             <Button variant="ghost" onClick={() => navigate("/")}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <Button variant="outline" size="sm">
                 <Calendar className="h-4 w-4 mr-2" />
                 Calendar
@@ -75,7 +75,7 @@ const Dreams = () => {
               </Button>
               <Button
                 onClick={() => navigate("/journal")}
-                className="bg-primary hover:bg-primary/90 shadow-glow"
+                className="bg-primary hover:bg-primary/90 shadow-glow w-full sm:w-auto"
               >
                 <Plus className="mr-2 h-4 w-4" />
                 New Dream
