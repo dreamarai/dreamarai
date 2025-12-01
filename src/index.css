@@ -50,6 +50,9 @@ All colors MUST be HSL.
 
     /* Transitions */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* RGB values for CSS functions */
+    --primary-rgb: 165 91 255;
   }
 }
 

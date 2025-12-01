@@ -15,13 +15,10 @@ import { Switch } from "@/components/ui/switch";
 const DreamJournal = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [tags, setTags] = useState("");
   const [emotion, setEmotion] = useState(50);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [suggestingTags, setSuggestingTags] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [imageStyle, setImageStyle] = useState<"animated" | "real">("animated");
@@ -31,10 +28,10 @@ const DreamJournal = () => {
   const handleSaveOnly = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!title || !description) {
+    if (!description) {
       toast({
-        title: "Missing information",
-        description: "Please provide a title and description for your dream",
+        title: "Missing description",
+        description: "Please describe your dream first",
         variant: "destructive",
       });
       return;
@@ -49,6 +46,36 @@ const DreamJournal = () => {
         return;
       }
 
+      // Generate title
+      let finalTitle = "";
+      try {
+        const { data: titleData, error: titleError } = await supabase.functions.invoke("generate-dream-title", {
+          body: { dreamText: description },
+        });
+        
+        if (!titleError && titleData?.title) {
+          finalTitle = titleData.title;
+        } else {
+          const now = new Date();
+          finalTitle = now.toLocaleString('en-US', { 
+            month: 'short', 
+            day: 'numeric', 
+            hour: 'numeric', 
+            minute: '2-digit',
+            hour12: true 
+          });
+        }
+      } catch (error) {
+        const now = new Date();
+        finalTitle = now.toLocaleString('en-US', { 
+          month: 'short', 
+          day: 'numeric', 
+          hour: 'numeric', 
+          minute: '2-digit',
+          hour12: true 
+        });
+      }
+
       const emotionMap: Record<number, string> = {
         0: "scary",
         25: "sad",
@@ -57,17 +84,12 @@ const DreamJournal = () => {
         100: "happy",
       };
 
-      const tagsArray = tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter((tag) => tag.length > 0);
-
       const { error } = await supabase.from("dreams").insert({
         user_id: user.id,
-        title,
+        title: finalTitle,
         description,
         emotion: emotionMap[emotion],
-        tags: tagsArray,
+        tags: [],
       });
 
       if (error) throw error;
@@ -77,9 +99,7 @@ const DreamJournal = () => {
         description: "Your dream has been added to your journal",
       });
 
-      setTitle("");
       setDescription("");
-      setTags("");
       setEmotion(50);
       navigate("/dreams");
     } catch (error: any) {
@@ -112,30 +132,16 @@ const DreamJournal = () => {
         return;
       }
 
-      // Auto-generate title if empty
-      let finalTitle = title.trim();
-      if (!finalTitle) {
-        try {
-          const { data: titleData, error: titleError } = await supabase.functions.invoke("generate-dream-title", {
-            body: { dreamText: description },
-          });
-          
-          if (!titleError && titleData?.title) {
-            finalTitle = titleData.title;
-          } else {
-            // Fallback to date/time if title generation fails
-            const now = new Date();
-            finalTitle = now.toLocaleString('en-US', { 
-              month: 'short', 
-              day: 'numeric', 
-              hour: 'numeric', 
-              minute: '2-digit',
-              hour12: true 
-            });
-          }
-          setTitle(finalTitle);
-        } catch (error) {
-          // Fallback to date/time if title generation fails
+      // Auto-generate title
+      let finalTitle = "";
+      try {
+        const { data: titleData, error: titleError } = await supabase.functions.invoke("generate-dream-title", {
+          body: { dreamText: description },
+        });
+        
+        if (!titleError && titleData?.title) {
+          finalTitle = titleData.title;
+        } else {
           const now = new Date();
           finalTitle = now.toLocaleString('en-US', { 
             month: 'short', 
@@ -144,14 +150,31 @@ const DreamJournal = () => {
             minute: '2-digit',
             hour12: true 
           });
-          setTitle(finalTitle);
         }
+      } catch (error) {
+        const now = new Date();
+        finalTitle = now.toLocaleString('en-US', { 
+          month: 'short', 
+          day: 'numeric', 
+          hour: 'numeric', 
+          minute: '2-digit',
+          hour12: true 
+        });
       }
 
-      const tagsArray = tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter((tag) => tag.length > 0);
+      // Auto-generate tags
+      let tagsArray: string[] = [];
+      try {
+        const { data: tagsData, error: tagsError } = await supabase.functions.invoke("suggest-tags", {
+          body: { dreamText: description },
+        });
+        
+        if (!tagsError && tagsData?.tags) {
+          tagsArray = tagsData.tags;
+        }
+      } catch (error) {
+        console.error("Error generating tags:", error);
+      }
 
       const { data, error } = await supabase.functions.invoke("generate-dream-image", {
         body: {
@@ -164,14 +187,12 @@ const DreamJournal = () => {
       });
 
       if (error) {
-        // Check if it's a generation limit error (429)
         if (error.message?.includes("429") || data?.error === "Generation limit reached") {
           toast({
             title: "You're out of free dream captures! 🌙",
             description: "Upgrade to Premium (15/week) or Ultra (unlimited) to keep capturing your dreams. Or grab individual images for £0.99 each!",
             variant: "destructive",
           });
-          // Navigate after showing toast
           setTimeout(() => navigate("/subscriptions"), 2000);
           return;
         }
@@ -187,7 +208,6 @@ const DreamJournal = () => {
         return;
       }
 
-      // Navigate to result page with the generated image
       navigate("/dream-result", {
         state: {
           imageUrl: data.imageUrl,
@@ -212,49 +232,6 @@ const DreamJournal = () => {
     }
   };
 
-  const handleSuggestTags = async () => {
-    if (!description) {
-      toast({
-        title: "Missing description",
-        description: "Please write your dream description first",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setSuggestingTags(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("suggest-tags", {
-        body: { dreamText: description },
-      });
-
-      if (error) throw error;
-
-      if (data.error) {
-        toast({
-          title: "Error",
-          description: data.error,
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setTags(data.tags.join(", "));
-      toast({
-        title: "Tags suggested!",
-        description: "Feel free to edit or add more",
-      });
-    } catch (error: any) {
-      console.error("Error suggesting tags:", error);
-      toast({
-        title: "Error",
-        description: error.message || "Could not suggest tags",
-        variant: "destructive",
-      });
-    } finally {
-      setSuggestingTags(false);
-    }
-  };
 
   const startRecording = async () => {
     try {
@@ -364,43 +341,32 @@ const DreamJournal = () => {
             </div>
 
             <form onSubmit={handleSaveOnly} className="space-y-6">
-              <div>
-                <Label htmlFor="title">Dream Title (optional)</Label>
-                <Input
-                  id="title"
-                  placeholder="Leave blank for AI-generated title..."
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  AI will create a title if left blank, or we'll use the date & time
-                </p>
-              </div>
-
               <div className="flex flex-col items-center gap-4">
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={isRecording ? stopRecording : startRecording}
-                  disabled={isTranscribing}
-                  className={`
-                    w-40 h-40 rounded-full shadow-2xl transition-all duration-300 ease-out
-                    ${isRecording 
-                      ? "bg-destructive hover:bg-destructive/90 scale-95 animate-pulse" 
-                      : "bg-primary hover:bg-primary/90 hover:scale-105"
-                    }
-                    ${isTranscribing ? "opacity-50 cursor-not-allowed" : ""}
-                  `}
-                >
-                  {isRecording ? (
-                    <StopCircle className="w-16 h-16" />
-                  ) : isTranscribing ? (
-                    <Mic className="w-16 h-16 animate-pulse" />
-                  ) : (
-                    <Mic className="w-16 h-16" />
-                  )}
-                </Button>
+                <div className="relative">
+                  <div className="absolute inset-0 rounded-full bg-primary/20 animate-[pulse_2s_ease-in-out_infinite] blur-xl" />
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={isRecording ? stopRecording : startRecording}
+                    disabled={isTranscribing}
+                    className={`
+                      relative w-40 h-40 rounded-full shadow-[0_0_30px_rgba(var(--primary-rgb),0.4)] transition-all duration-300 ease-out
+                      ${isRecording 
+                        ? "bg-destructive hover:bg-destructive/90 scale-95 animate-pulse shadow-[0_0_40px_rgba(239,68,68,0.6)]" 
+                        : "bg-primary hover:bg-primary/90 hover:scale-105"
+                      }
+                      ${isTranscribing ? "opacity-50 cursor-not-allowed" : ""}
+                    `}
+                  >
+                    {isRecording ? (
+                      <StopCircle className="w-16 h-16" />
+                    ) : isTranscribing ? (
+                      <Mic className="w-16 h-16 animate-pulse" />
+                    ) : (
+                      <Mic className="w-16 h-16" />
+                    )}
+                  </Button>
+                </div>
                 
                 <p className="text-sm font-medium text-muted-foreground">
                   {isRecording 
@@ -456,29 +422,6 @@ const DreamJournal = () => {
                     </div>
                   </div>
                 )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <Label htmlFor="tags">Tags (comma-separated)</Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleSuggestTags}
-                    disabled={suggestingTags || !description}
-                  >
-                    <Tag className="mr-2 h-4 w-4" />
-                    {suggestingTags ? "Suggesting..." : "AI Suggest"}
-                  </Button>
-                </div>
-                <Input
-                  id="tags"
-                  placeholder="e.g., flying, ocean, adventure"
-                  value={tags}
-                  onChange={(e) => setTags(e.target.value)}
-                  className="mt-1"
-                />
               </div>
 
               <div className="flex gap-3">

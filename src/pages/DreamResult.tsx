@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Share2, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePlatform } from "@/hooks/usePlatform";
 import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -21,6 +23,11 @@ const DreamResult = () => {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const { isNative } = usePlatform();
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editedTitle, setEditedTitle] = useState("");
+  const [currentTags, setCurrentTags] = useState<string[]>([]);
+  const [newTag, setNewTag] = useState("");
+  const [showAddTag, setShowAddTag] = useState(false);
 
   const dreamData = location.state as {
     imageUrl: string;
@@ -36,6 +43,14 @@ const DreamResult = () => {
   if (!dreamData) {
     navigate("/journal");
     return null;
+  }
+
+  // Initialize states
+  if (!isEditingTitle && !editedTitle) {
+    setEditedTitle(dreamData.title);
+  }
+  if (currentTags.length === 0 && dreamData.tags.length > 0) {
+    setCurrentTags(dreamData.tags);
   }
 
   const handleSave = async () => {
@@ -62,10 +77,10 @@ const DreamResult = () => {
 
       const { error } = await supabase.from("dreams").insert({
         user_id: user.id,
-        title: dreamData.title,
+        title: editedTitle || dreamData.title,
         description: dreamData.dreamText,
         emotion: emotionMap[parseInt(dreamData.emotion)],
-        tags: dreamData.tags,
+        tags: currentTags,
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
         has_watermark: dreamData.hasWatermark,
@@ -187,6 +202,18 @@ const DreamResult = () => {
     }
   };
 
+  const handleAddTag = () => {
+    if (newTag.trim() && !currentTags.includes(newTag.trim().toLowerCase())) {
+      setCurrentTags([...currentTags, newTag.trim().toLowerCase()]);
+      setNewTag("");
+      setShowAddTag(false);
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setCurrentTags(currentTags.filter(tag => tag !== tagToRemove));
+  };
+  
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
       <div className="max-w-3xl mx-auto">
@@ -216,8 +243,79 @@ const DreamResult = () => {
 
             <div className="p-6 space-y-4">
               <div>
-                <h2 className="text-2xl font-bold mb-2">{dreamData.title}</h2>
-                <p className="text-muted-foreground">{dreamData.dreamText}</p>
+                {isEditingTitle ? (
+                  <div className="flex items-center gap-2 mb-2">
+                    <Input
+                      value={editedTitle}
+                      onChange={(e) => setEditedTitle(e.target.value)}
+                      className="text-2xl font-bold"
+                      autoFocus
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setIsEditingTitle(false)}
+                    >
+                      <Check className="h-5 w-5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 mb-2 group">
+                    <h2 className="text-2xl font-bold">{editedTitle || dreamData.title}</h2>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setIsEditingTitle(true)}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+                <p className="text-muted-foreground mb-3">{dreamData.dreamText}</p>
+                
+                {/* Tags Section */}
+                <div className="flex flex-wrap gap-2 items-center">
+                  {currentTags.map((tag, index) => (
+                    <Badge
+                      key={index}
+                      variant="secondary"
+                      className="cursor-pointer hover:bg-destructive/20"
+                      onClick={() => handleRemoveTag(tag)}
+                    >
+                      {tag} ×
+                    </Badge>
+                  ))}
+                  
+                  {showAddTag ? (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={newTag}
+                        onChange={(e) => setNewTag(e.target.value)}
+                        placeholder="new tag"
+                        className="h-8 w-32"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleAddTag();
+                          if (e.key === "Escape") setShowAddTag(false);
+                        }}
+                        autoFocus
+                      />
+                      <Button size="sm" onClick={handleAddTag}>
+                        <Check className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowAddTag(true)}
+                      className="h-7"
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      Add Tag
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {dreamData.hasWatermark && (
