@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
+import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle, Image, Palette, Users } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
@@ -113,6 +114,16 @@ const DreamJournal = () => {
       toast({
         title: "Missing description",
         description: "Please describe your dream first",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate face selection if toggle is on
+    if (insertFace && selectedFaces.length === 0) {
+      toast({
+        title: "No face selected",
+        description: "Please select at least one face or turn off face insertion",
         variant: "destructive",
       });
       return;
@@ -341,8 +352,11 @@ const DreamJournal = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4">
-      <div className="max-w-2xl mx-auto">
+    <>
+      {generating && <DreamLoadingAnimation />}
+      
+      <div className="min-h-screen bg-gradient-nebula p-4">
+        <div className="max-w-2xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -503,6 +517,7 @@ const DreamJournal = () => {
         </motion.div>
       </div>
     </div>
+    </>
   );
 };
 
