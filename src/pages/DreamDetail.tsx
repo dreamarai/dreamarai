@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2 } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const DreamDetail = () => {
@@ -147,6 +147,39 @@ const DreamDetail = () => {
                     </Badge>
                   ))}
                 </div>
+              )}
+
+              {dream.has_watermark && (
+                <Card className="p-4 bg-primary/10 border-primary/20">
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium mb-1">This dream has a watermark</p>
+                        <p className="text-xs text-muted-foreground">
+                          Upgrade to Premium or Ultra to remove watermarks from your dream images
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => navigate("/subscriptions")}
+                        className="flex-1"
+                      >
+                        Remove Watermark
+                      </Button>
+                      <Button 
+                        size="sm"
+                        onClick={() => navigate("/subscriptions")}
+                        className="flex-1 bg-primary hover:bg-primary/90"
+                      >
+                        Upgrade to Remove Permanently
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
               )}
 
               <div className="flex gap-2 pt-4 border-t border-border">
