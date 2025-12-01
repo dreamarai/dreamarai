@@ -8,17 +8,17 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    /* Cosmic color palette */
-    --background: 240 30% 8%;
+    /* Dreamarai cosmic color palette - Brand: #A55BFF */
+    --background: 240 35% 6%;
     --foreground: 240 20% 98%;
 
-    --card: 240 25% 12%;
+    --card: 240 30% 10%;
     --card-foreground: 240 20% 98%;
 
     --popover: 240 28% 10%;
     --popover-foreground: 240 20% 98%;
 
-    --primary: 270 80% 65%;
+    --primary: 271 100% 68%;
     --primary-foreground: 240 20% 98%;
 
     --secondary: 220 70% 55%;
@@ -39,14 +39,14 @@ All colors MUST be HSL.
 
     --radius: 1rem;
 
-    /* Cosmic gradients */
-    --gradient-cosmic: linear-gradient(135deg, hsl(270 80% 45%), hsl(240 70% 35%), hsl(220 60% 30%));
-    --gradient-nebula: linear-gradient(180deg, hsl(270 70% 25%), hsl(240 60% 15%));
-    --gradient-starfield: radial-gradient(circle at 50% 50%, hsl(270 80% 65% / 0.1), transparent 50%);
+    /* Dreamarai cosmic gradients */
+    --gradient-cosmic: linear-gradient(135deg, hsl(271 100% 68%), hsl(255 85% 60%), hsl(240 70% 50%));
+    --gradient-nebula: linear-gradient(180deg, hsl(271 80% 30%), hsl(240 60% 15%));
+    --gradient-starfield: radial-gradient(circle at 50% 50%, hsl(271 100% 68% / 0.15), transparent 50%);
     
-    /* Cosmic shadows */
-    --shadow-glow: 0 0 30px hsl(270 80% 65% / 0.3);
-    --shadow-deep: 0 10px 40px hsl(240 80% 10% / 0.8);
+    /* Dreamarai shadows with purple glow */
+    --shadow-glow: 0 0 40px hsl(271 100% 68% / 0.4);
+    --shadow-deep: 0 10px 50px hsl(271 100% 20% / 0.6);
 
     /* Transitions */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);

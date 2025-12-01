@@ -1,0 +1,166 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { dreamText, emotion, tags, userId } = await req.json();
+    
+    console.log("Generating dream image for user:", userId);
+    console.log("Dream text:", dreamText);
+    console.log("Emotion:", emotion);
+
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      throw new Error("LOVABLE_API_KEY not configured");
+    }
+
+    // Create Supabase client to check user's subscription tier
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // Get user's profile and subscription tier
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("subscription_tier, weekly_generations_used, weekly_reset_date")
+      .eq("id", userId)
+      .single();
+
+    if (profileError) {
+      console.error("Profile error:", profileError);
+      throw new Error("Could not fetch user profile");
+    }
+
+    // Define limits once at top level
+    const limits: Record<string, number> = {
+      free: 3,
+      premium: 15,
+      ultra: 999999,
+    };
+    
+    // Check generation limits
+    const tier = profile.subscription_tier || "free";
+
+    if (profile.weekly_generations_used >= limits[tier]) {
+      return new Response(
+        JSON.stringify({
+          error: "Generation limit reached",
+          message: `You've reached your weekly limit of ${limits[tier]} generations. Upgrade to generate more!`,
+        }),
+        {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Build the dream image prompt
+    const emotionDescriptors = {
+      happy: "joyful, bright, colorful, uplifting",
+      calm: "peaceful, serene, soft, tranquil",
+      neutral: "balanced, clear, subtle",
+      sad: "melancholic, blue tones, somber, reflective",
+      scary: "dark, mysterious, intense, dramatic",
+    };
+
+    const emotionDesc = emotionDescriptors[emotion as keyof typeof emotionDescriptors] || "dreamlike";
+    
+    const prompt = `Create a ${emotionDesc} dreamscape image representing: ${dreamText}. 
+    Style: cosmic, ethereal, surreal, magical, with purple and blue cosmic tones. 
+    Ultra high resolution dream visualization. ${tags ? `Theme elements: ${tags.join(", ")}` : ""}`;
+
+    console.log("Calling Lovable AI with prompt:", prompt);
+
+    // Call Lovable AI image generation
+    const response = await fetch(
+      "https://ai.gateway.lovable.dev/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-2.5-flash-image",
+          messages: [
+            {
+              role: "user",
+              content: prompt,
+            },
+          ],
+          modalities: ["image", "text"],
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("AI gateway error:", response.status, errorText);
+      
+      if (response.status === 429) {
+        return new Response(
+          JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
+          {
+            status: 429,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+      
+      throw new Error(`AI gateway error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const imageBase64 = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+
+    if (!imageBase64) {
+      throw new Error("No image generated");
+    }
+
+    console.log("Image generated successfully");
+
+    // Update user's generation count
+    await supabase
+      .from("profiles")
+      .update({
+        weekly_generations_used: profile.weekly_generations_used + 1,
+      })
+      .eq("id", userId);
+
+    // Determine if watermark should be applied
+    const hasWatermark = tier === "free";
+
+    return new Response(
+      JSON.stringify({
+        imageUrl: imageBase64,
+        hasWatermark,
+        generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
+        tier,
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+  } catch (error) {
+    console.error("Error in generate-dream-image:", error);
+    return new Response(
+      JSON.stringify({
+        error: error instanceof Error ? error.message : "Unknown error",
+      }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+  }
+});

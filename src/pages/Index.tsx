@@ -2,20 +2,22 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { BookOpen, Map, Settings, User, Sparkles, Moon } from "lucide-react";
+import { BookOpen, Map, Settings, User, Sparkles, Eye, TrendingUp } from "lucide-react";
+import logo from "@/assets/logo.png";
 
 const Index = () => {
   const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check current session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
+      setLoading(false);
     });
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setUser(session?.user ?? null);
@@ -25,133 +27,175 @@ const Index = () => {
     return () => subscription.unsubscribe();
   }, []);
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <img src={logo} alt="Dreamarai" className="h-24 w-24 animate-pulse" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center p-4 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-starfield animate-pulse" />
+        <div className="absolute inset-0 bg-gradient-starfield opacity-50" />
         
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
+          initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8 }}
-          className="text-center relative z-10"
+          transition={{ duration: 0.7 }}
+          className="relative text-center space-y-8 max-w-2xl"
         >
-          <motion.div
-            initial={{ y: -20 }}
-            animate={{ y: 0 }}
-            transition={{ delay: 0.2, duration: 0.6 }}
-          >
-            <Moon className="h-24 w-24 mx-auto mb-6 text-primary animate-pulse" />
-            <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-4">
+          <motion.img 
+            src={logo} 
+            alt="Dreamarai" 
+            className="h-32 w-32 mx-auto"
+            initial={{ scale: 0, rotate: -180 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ duration: 0.8, type: "spring" }}
+          />
+          
+          <div className="space-y-4">
+            <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
               Dreamarai
             </h1>
-            <p className="text-xl text-muted-foreground mb-8 max-w-md mx-auto">
-              Capture your dreams. Visualize your subconscious. Explore the collective dreamscape.
+            <p className="text-xl text-muted-foreground max-w-lg mx-auto leading-relaxed">
+              Transform your dreams into stunning visual art with AI. Record, visualize, and explore the cosmos of your subconscious.
             </p>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.6 }}
-          >
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
-              onClick={() => navigate("/auth")}
               size="lg"
+              onClick={() => navigate("/auth")}
               className="bg-primary hover:bg-primary/90 shadow-glow text-lg px-8"
             >
-              Begin Your Journey
+              <Eye className="mr-2 h-5 w-5" />
+              Start Dreaming
             </Button>
-          </motion.div>
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={() => navigate("/auth")}
+              className="text-lg px-8"
+            >
+              Sign In
+            </Button>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-6 pt-8">
+            <Card className="p-4 bg-card/40 backdrop-blur-sm border-border/50">
+              <Sparkles className="h-8 w-8 text-primary mb-2 mx-auto" />
+              <p className="text-sm font-medium">AI Dream Art</p>
+            </Card>
+            <Card className="p-4 bg-card/40 backdrop-blur-sm border-border/50">
+              <BookOpen className="h-8 w-8 text-accent mb-2 mx-auto" />
+              <p className="text-sm font-medium">Dream Journal</p>
+            </Card>
+            <Card className="p-4 bg-card/40 backdrop-blur-sm border-border/50">
+              <TrendingUp className="h-8 w-8 text-secondary mb-2 mx-auto" />
+              <p className="text-sm font-medium">Global Trends</p>
+            </Card>
+          </div>
         </motion.div>
       </div>
     );
   }
 
+  const features = [
+    {
+      icon: Sparkles,
+      title: "Record Dream",
+      description: "Capture your latest vision",
+      path: "/journal",
+      gradient: "from-primary via-accent to-primary",
+      primary: true,
+    },
+    {
+      icon: BookOpen,
+      title: "My Journal",
+      description: "View your collection",
+      path: "/dreams",
+      gradient: "from-accent to-secondary",
+    },
+    {
+      icon: Map,
+      title: "Trending Map",
+      description: "Global dream insights",
+      path: "/map",
+      gradient: "from-secondary to-primary",
+    },
+    {
+      icon: User,
+      title: "Profile",
+      description: "Your account",
+      path: "/profile",
+      gradient: "from-primary to-accent",
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4">
-      <div className="max-w-4xl mx-auto">
+    <div className="min-h-screen bg-gradient-nebula p-4 relative overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-starfield opacity-30" />
+      
+      <div className="max-w-6xl mx-auto relative">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <div className="text-center mb-12 pt-8">
-            <h1 className="text-5xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
-              Dreamarai
-            </h1>
-            <p className="text-muted-foreground">Welcome back, dreamer</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => navigate("/journal")}
-              className="bg-card border border-border rounded-2xl p-6 shadow-deep hover:border-primary transition-all text-left"
-            >
-              <Sparkles className="h-8 w-8 text-primary mb-3" />
-              <h2 className="text-2xl font-semibold mb-2">Record Dream</h2>
-              <p className="text-muted-foreground">
-                Capture your latest dream and generate AI visuals
-              </p>
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => navigate("/dreams")}
-              className="bg-card border border-border rounded-2xl p-6 shadow-deep hover:border-primary transition-all text-left"
-            >
-              <BookOpen className="h-8 w-8 text-secondary mb-3" />
-              <h2 className="text-2xl font-semibold mb-2">Dream Log</h2>
-              <p className="text-muted-foreground">
-                View and explore your dream history
-              </p>
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => navigate("/map")}
-              className="bg-card border border-border rounded-2xl p-6 shadow-deep hover:border-primary transition-all text-left"
-            >
-              <Map className="h-8 w-8 text-accent mb-3" />
-              <h2 className="text-2xl font-semibold mb-2">Dream Map</h2>
-              <p className="text-muted-foreground">
-                Explore global dream trends
-              </p>
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => navigate("/profile")}
-              className="bg-card border border-border rounded-2xl p-6 shadow-deep hover:border-primary transition-all text-left"
-            >
-              <User className="h-8 w-8 text-primary mb-3" />
-              <h2 className="text-2xl font-semibold mb-2">Profile</h2>
-              <p className="text-muted-foreground">
-                Manage your account and settings
-              </p>
-            </motion.button>
-          </div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6, duration: 0.5 }}
-            className="text-center"
-          >
+          <div className="flex items-center justify-between mb-12">
+            <div className="flex items-center gap-4">
+              <img src={logo} alt="Dreamarai" className="h-16 w-16" />
+              <div>
+                <h1 className="text-4xl font-bold">Dreamarai</h1>
+                <p className="text-muted-foreground">Welcome back, dreamer</p>
+              </div>
+            </div>
             <Button
-              variant="ghost"
+              variant="outline"
               onClick={() => navigate("/settings")}
-              className="text-muted-foreground"
+              className="hover:border-primary/50"
             >
-              <Settings className="mr-2 h-4 w-4" />
+              <Settings className="h-4 w-4 mr-2" />
               Settings
             </Button>
-          </motion.div>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            {features.map((feature, index) => {
+              const Icon = feature.icon;
+              return (
+                <motion.div
+                  key={feature.path}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                >
+                  <Card
+                    className={`p-6 backdrop-blur-sm cursor-pointer transition-all group relative overflow-hidden ${
+                      feature.primary
+                        ? "bg-primary/10 border-primary shadow-glow"
+                        : "bg-card/80 border-border hover:border-primary/50 hover:shadow-glow"
+                    }`}
+                    onClick={() => navigate(feature.path)}
+                  >
+                    <div className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-0 group-hover:opacity-10 transition-opacity`} />
+                    <div className="relative">
+                      <div className={`bg-gradient-to-br ${feature.gradient} p-3 rounded-lg w-fit mb-4 group-hover:scale-110 transition-transform`}>
+                        <Icon className="h-6 w-6 text-foreground" />
+                      </div>
+                      <h3 className="text-xl font-semibold mb-1">{feature.title}</h3>
+                      <p className="text-sm text-muted-foreground">{feature.description}</p>
+                    </div>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
         </motion.div>
       </div>
     </div>

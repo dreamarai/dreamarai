@@ -14,12 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
+      dream_trends: {
+        Row: {
+          count: number | null
+          country: string | null
+          created_at: string | null
+          date: string
+          id: string
+          tag: string
+        }
+        Insert: {
+          count?: number | null
+          country?: string | null
+          created_at?: string | null
+          date?: string
+          id?: string
+          tag: string
+        }
+        Update: {
+          count?: number | null
+          country?: string | null
+          created_at?: string | null
+          date?: string
+          id?: string
+          tag?: string
+        }
+        Relationships: []
+      }
       dreams: {
         Row: {
           ai_image_url: string | null
           ai_video_url: string | null
           created_at: string
           description: string
+          emotion: string | null
+          generation_count: number | null
+          has_face: boolean | null
+          has_watermark: boolean | null
           id: string
           is_public: boolean | null
           mood: string | null
@@ -33,6 +64,10 @@ export type Database = {
           ai_video_url?: string | null
           created_at?: string
           description: string
+          emotion?: string | null
+          generation_count?: number | null
+          has_face?: boolean | null
+          has_watermark?: boolean | null
           id?: string
           is_public?: boolean | null
           mood?: string | null
@@ -46,6 +81,10 @@ export type Database = {
           ai_video_url?: string | null
           created_at?: string
           description?: string
+          emotion?: string | null
+          generation_count?: number | null
+          has_face?: boolean | null
+          has_watermark?: boolean | null
           id?: string
           is_public?: boolean | null
           mood?: string | null
@@ -61,22 +100,40 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           id: string
+          notification_time: string | null
+          subscription_tier:
+            | Database["public"]["Enums"]["subscription_tier"]
+            | null
           updated_at: string
           username: string | null
+          weekly_generations_used: number | null
+          weekly_reset_date: string | null
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
           id: string
+          notification_time?: string | null
+          subscription_tier?:
+            | Database["public"]["Enums"]["subscription_tier"]
+            | null
           updated_at?: string
           username?: string | null
+          weekly_generations_used?: number | null
+          weekly_reset_date?: string | null
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
           id?: string
+          notification_time?: string | null
+          subscription_tier?:
+            | Database["public"]["Enums"]["subscription_tier"]
+            | null
           updated_at?: string
           username?: string | null
+          weekly_generations_used?: number | null
+          weekly_reset_date?: string | null
         }
         Relationships: []
       }
@@ -85,10 +142,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      reset_weekly_generations: { Args: never; Returns: undefined }
     }
     Enums: {
-      [_ in never]: never
+      subscription_tier: "free" | "premium" | "ultra"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -215,6 +272,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      subscription_tier: ["free", "premium", "ultra"],
+    },
   },
 } as const

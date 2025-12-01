@@ -3,17 +3,18 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
+import { DreamCard } from "@/components/DreamCard";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Tag } from "lucide-react";
-import { format } from "date-fns";
+import { ArrowLeft, Plus, Calendar, Filter } from "lucide-react";
 
 interface Dream {
   id: string;
   title: string;
   description: string;
-  mood: string;
-  tags: string[];
+  emotion?: string;
+  tags?: string[];
+  ai_image_url?: string;
+  has_watermark?: boolean;
   created_at: string;
 }
 
@@ -21,7 +22,6 @@ const Dreams = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
-  const { toast } = useToast();
 
   useEffect(() => {
     fetchDreams();
@@ -43,14 +43,9 @@ const Dreams = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-
       setDreams(data || []);
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+    } catch (error) {
+      console.error("Error fetching dreams:", error);
     } finally {
       setLoading(false);
     }
@@ -58,7 +53,7 @@ const Dreams = () => {
 
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -69,65 +64,55 @@ const Dreams = () => {
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back
             </Button>
-            <h1 className="text-3xl font-bold">Dream Log</h1>
-            <div className="w-20" />
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm">
+                <Calendar className="h-4 w-4 mr-2" />
+                Calendar
+              </Button>
+              <Button variant="outline" size="sm">
+                <Filter className="h-4 w-4 mr-2" />
+                Filter
+              </Button>
+              <Button
+                onClick={() => navigate("/journal")}
+                className="bg-primary hover:bg-primary/90 shadow-glow"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                New Dream
+              </Button>
+            </div>
           </div>
 
+          <h1 className="text-4xl font-bold mb-8">My Dream Journal</h1>
+
           {loading ? (
-            <div className="text-center py-12">
+            <div className="flex items-center justify-center py-12">
               <p className="text-muted-foreground">Loading dreams...</p>
             </div>
           ) : dreams.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground mb-4">
-                No dreams recorded yet
-              </p>
-              <Button onClick={() => navigate("/journal")} className="shadow-glow">
-                Record Your First Dream
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {dreams.map((dream, index) => (
-                <motion.div
-                  key={dream.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.1 }}
+            <Card className="p-12 text-center bg-card/80 backdrop-blur-sm border-border shadow-deep">
+              <div className="max-w-md mx-auto space-y-4">
+                <div className="text-6xl mb-4">💭</div>
+                <h3 className="text-2xl font-bold">No dreams yet</h3>
+                <p className="text-muted-foreground">
+                  Start recording your dreams and watch them come to life with AI-generated visuals
+                </p>
+                <Button 
+                  onClick={() => navigate("/journal")}
+                  className="bg-primary hover:bg-primary/90 shadow-glow"
                 >
-                  <Card className="p-6 bg-card/80 backdrop-blur-sm border-border hover:border-primary transition-colors">
-                    <h3 className="text-xl font-semibold mb-2">{dream.title}</h3>
-                    <p className="text-muted-foreground mb-4 line-clamp-3">
-                      {dream.description}
-                    </p>
-                    
-                    <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-                      {dream.mood && (
-                        <span className="flex items-center gap-1">
-                          💭 {dream.mood}
-                        </span>
-                      )}
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-4 w-4" />
-                        {format(new Date(dream.created_at), "MMM d, yyyy")}
-                      </span>
-                    </div>
-
-                    {dream.tags && dream.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-3">
-                        {dream.tags.map((tag, i) => (
-                          <span
-                            key={i}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs"
-                          >
-                            <Tag className="h-3 w-3" />
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </Card>
-                </motion.div>
+                  Record Your First Dream
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {dreams.map((dream) => (
+                <DreamCard
+                  key={dream.id}
+                  dream={dream}
+                  onClick={() => navigate(`/dream/${dream.id}`)}
+                />
               ))}
             </div>
           )}

@@ -1,27 +1,39 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
+import { EmotionSlider } from "@/components/EmotionSlider";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2 } from "lucide-react";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 const DreamJournal = () => {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [mood, setMood] = useState("");
-  const [tags, setTags] = useState("");
-  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [tags, setTags] = useState("");
+  const [emotion, setEmotion] = useState(50);
+  const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSaveOnly = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    
+    if (!title || !description) {
+      toast({
+        title: "Missing information",
+        description: "Please provide a title and description for your dream",
+        variant: "destructive",
+      });
+      return;
+    }
 
+    setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
@@ -30,23 +42,38 @@ const DreamJournal = () => {
         return;
       }
 
-      const tagsArray = tags.split(",").map(tag => tag.trim()).filter(Boolean);
+      const emotionMap: Record<number, string> = {
+        0: "scary",
+        25: "sad",
+        50: "neutral",
+        75: "calm",
+        100: "happy",
+      };
+
+      const tagsArray = tags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter((tag) => tag.length > 0);
 
       const { error } = await supabase.from("dreams").insert({
         user_id: user.id,
         title,
         description,
-        mood,
+        emotion: emotionMap[emotion],
         tags: tagsArray,
       });
 
       if (error) throw error;
 
       toast({
-        title: "Dream recorded",
-        description: "Your dream has been saved to your journal.",
+        title: "Dream saved!",
+        description: "Your dream has been added to your journal",
       });
 
+      setTitle("");
+      setDescription("");
+      setTags("");
+      setEmotion(50);
       navigate("/dreams");
     } catch (error: any) {
       toast({
@@ -59,6 +86,74 @@ const DreamJournal = () => {
     }
   };
 
+  const handleGenerateImage = async () => {
+    if (!title || !description) {
+      toast({
+        title: "Missing information",
+        description: "Please provide a title and description first",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        navigate("/auth");
+        return;
+      }
+
+      const tagsArray = tags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter((tag) => tag.length > 0);
+
+      const { data, error } = await supabase.functions.invoke("generate-dream-image", {
+        body: {
+          dreamText: description,
+          emotion: emotion.toString(),
+          tags: tagsArray,
+          userId: user.id,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data.error) {
+        toast({
+          title: "Generation Error",
+          description: data.message || data.error,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Navigate to result page with the generated image
+      navigate("/dream-result", {
+        state: {
+          imageUrl: data.imageUrl,
+          hasWatermark: data.hasWatermark,
+          tier: data.tier,
+          dreamText: description,
+          emotion: emotion.toString(),
+          tags: tagsArray,
+          title,
+        },
+      });
+    } catch (error: any) {
+      console.error("Error generating dream image:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Could not generate dream image",
+        variant: "destructive",
+      });
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
       <div className="max-w-2xl mx-auto">
@@ -67,78 +162,73 @@ const DreamJournal = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Button
-            variant="ghost"
-            onClick={() => navigate("/")}
-            className="mb-4"
-          >
+          <Button variant="ghost" onClick={() => navigate("/")} className="mb-4">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
 
-          <div className="bg-card border border-border rounded-2xl p-6 shadow-deep">
+          <Card className="p-6 bg-card/80 backdrop-blur-sm border-border shadow-deep">
             <div className="flex items-center gap-2 mb-6">
               <Sparkles className="h-6 w-6 text-primary" />
               <h1 className="text-3xl font-bold">Record Your Dream</h1>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSaveOnly} className="space-y-6">
               <div>
                 <Label htmlFor="title">Dream Title</Label>
                 <Input
                   id="title"
-                  placeholder="Give your dream a name..."
+                  placeholder="Give your dream a title..."
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  required
                   className="mt-1"
                 />
               </div>
 
               <div>
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description">Dream Description</Label>
                 <Textarea
                   id="description"
                   placeholder="Describe your dream in detail..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  required
-                  rows={6}
-                  className="mt-1"
+                  className="mt-1 min-h-[200px]"
                 />
               </div>
 
-              <div>
-                <Label htmlFor="mood">Mood</Label>
-                <Input
-                  id="mood"
-                  placeholder="How did you feel? (e.g., peaceful, anxious, excited)"
-                  value={mood}
-                  onChange={(e) => setMood(e.target.value)}
-                  className="mt-1"
-                />
-              </div>
+              <EmotionSlider value={emotion} onChange={setEmotion} />
 
               <div>
-                <Label htmlFor="tags">Tags</Label>
+                <Label htmlFor="tags">Tags (comma-separated)</Label>
                 <Input
                   id="tags"
-                  placeholder="flying, ocean, family (separate with commas)"
+                  placeholder="e.g., flying, ocean, adventure"
                   value={tags}
                   onChange={(e) => setTags(e.target.value)}
                   className="mt-1"
                 />
               </div>
 
-              <Button
-                type="submit"
-                className="w-full bg-primary hover:bg-primary/90 shadow-glow"
-                disabled={loading}
-              >
-                {loading ? "Saving..." : "Save Dream"}
-              </Button>
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  onClick={handleGenerateImage}
+                  disabled={generating || loading}
+                  className="flex-1 bg-primary hover:bg-primary/90 shadow-glow"
+                >
+                  <Wand2 className="mr-2 h-4 w-4" />
+                  {generating ? "Generating..." : "Generate Dream Image"}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={loading || generating}
+                >
+                  {loading ? "Saving..." : "Save Only"}
+                </Button>
+              </div>
             </form>
-          </div>
+          </Card>
         </motion.div>
       </div>
     </div>
