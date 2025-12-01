@@ -17,24 +17,53 @@ export interface DetectedFace {
  */
 export async function detectAndExtractFaces(imageFile: File): Promise<DetectedFace[]> {
   try {
+    // Check file size (limit to 10MB to prevent memory issues)
+    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+    if (imageFile.size > MAX_FILE_SIZE) {
+      throw new Error('Image is too large. Please use an image smaller than 10MB.');
+    }
+
     console.log('Loading face detection model...');
     
-    // Load the face detection pipeline
-    const detector = await pipeline(
-      'object-detection',
-      'Xenova/yolos-tiny',
-      { device: 'webgpu' }
-    );
+    // Try WebGPU first, fallback to WASM if not available
+    let detector;
+    try {
+      detector = await pipeline(
+        'object-detection',
+        'Xenova/yolos-tiny',
+        { device: 'webgpu' }
+      );
+      console.log('Using WebGPU for face detection');
+    } catch (webgpuError) {
+      console.log('WebGPU not available, falling back to WASM');
+      detector = await pipeline(
+        'object-detection',
+        'Xenova/yolos-tiny',
+        { device: 'wasm' }
+      );
+    }
 
-    // Load image to canvas
+    // Load image to canvas with size limits
     const img = await loadImage(imageFile);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not get canvas context');
 
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    ctx.drawImage(img, 0, 0);
+    // Limit canvas size to prevent memory issues
+    const MAX_DIMENSION = 1920;
+    let width = img.naturalWidth;
+    let height = img.naturalHeight;
+    
+    if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+      const scale = MAX_DIMENSION / Math.max(width, height);
+      width = Math.floor(width * scale);
+      height = Math.floor(height * scale);
+      console.log(`Resizing image from ${img.naturalWidth}x${img.naturalHeight} to ${width}x${height}`);
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    ctx.drawImage(img, 0, 0, width, height);
 
     console.log('Detecting faces...');
     
