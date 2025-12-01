@@ -124,10 +124,12 @@ const DreamJournal = () => {
         // Check if it's a generation limit error (429)
         if (error.message?.includes("429") || data?.error === "Generation limit reached") {
           toast({
-            title: "Generation Limit Reached",
-            description: data?.message || "You've reached your weekly generation limit. Visit Settings > Subscriptions to upgrade!",
+            title: "You're out of free dream captures! 🌙",
+            description: "Upgrade to Premium (15/week) or Ultra (unlimited) to keep capturing your dreams. Or grab individual images for £0.99 each!",
             variant: "destructive",
           });
+          // Navigate after showing toast
+          setTimeout(() => navigate("/subscriptions"), 2000);
           return;
         }
         throw error;
