@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { usePlatform } from "@/hooks/usePlatform";
+import { initializeIAP } from "@/lib/iap";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import DreamJournal from "./pages/DreamJournal";
@@ -17,7 +20,23 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+  const { isNative } = usePlatform();
+
+  useEffect(() => {
+    if (isNative) {
+      const apiKey = import.meta.env.VITE_REVENUECAT_PUBLIC_API_KEY;
+      if (apiKey) {
+        initializeIAP(apiKey).catch(error => {
+          console.error('Failed to initialize IAP:', error);
+        });
+      } else {
+        console.warn('REVENUECAT_PUBLIC_API_KEY not found');
+      }
+    }
+  }, [isNative]);
+
+  return (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
@@ -40,6 +59,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
-);
+  );
+};
 
 export default App;
