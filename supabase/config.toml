@@ -31,6 +31,9 @@ verify_jwt = false
 [functions.suggest-tags]
 verify_jwt = false
 
+[functions.transcribe-audio]
+verify_jwt = false
+
 [realtime]
 enabled = true
 ip_version = "ipv4"
