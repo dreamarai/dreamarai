@@ -152,15 +152,28 @@ const DreamDetail = () => {
           </Button>
 
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
-            {dream.ai_image_url && (
+            {(dream.ai_video_url || dream.ai_image_url) && (
               <div className="relative aspect-video rounded-t-3xl overflow-hidden">
-                <img
-                  src={dream.ai_image_url}
-                  alt={dream.title}
-                  className="w-full h-full object-cover"
-                />
+                {dream.ai_video_url ? (
+                  <video
+                    src={dream.ai_video_url}
+                    controls
+                    autoPlay
+                    loop
+                    muted
+                    className="w-full h-full object-cover"
+                  >
+                    Your browser does not support the video tag.
+                  </video>
+                ) : (
+                  <img
+                    src={dream.ai_image_url}
+                    alt={dream.title}
+                    className="w-full h-full object-cover"
+                  />
+                )}
                 {dream.has_watermark && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px]">
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px] pointer-events-none">
                     <span className="text-white/50 text-2xl font-bold tracking-wider">DREAMARAI</span>
                   </div>
                 )}

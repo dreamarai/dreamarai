@@ -297,6 +297,7 @@ const DreamJournal = () => {
         state: {
           imageUrl: data.imageUrl,
           imageUrlOriginal: data.imageUrlOriginal,
+          videoUrl: data.videoUrl,
           hasWatermark: data.hasWatermark,
           tier: data.tier,
           dreamText: description,
