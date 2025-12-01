@@ -168,12 +168,12 @@ const DreamResult = () => {
             New Dream
           </Button>
 
-          <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep">
+          <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             <div className="relative">
               <img
                 src={dreamData.imageUrl}
                 alt="Generated dream"
-                className="w-full aspect-square object-cover"
+                className="w-full aspect-square object-cover rounded-t-3xl"
               />
               {dreamData.hasWatermark && (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px] pointer-events-none">
