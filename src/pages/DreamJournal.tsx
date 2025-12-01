@@ -11,10 +11,13 @@ import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
+import { Haptics, ImpactStyle } from "@capacitor/haptics";
+import { usePlatform } from "@/hooks/usePlatform";
 
 const DreamJournal = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isNative } = usePlatform();
   const [description, setDescription] = useState("");
   const [emotion, setEmotion] = useState(50);
   const [loading, setLoading] = useState(false);
@@ -235,6 +238,11 @@ const DreamJournal = () => {
 
   const startRecording = async () => {
     try {
+      // Haptic feedback on start
+      if (isNative) {
+        await Haptics.impact({ style: ImpactStyle.Medium });
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
@@ -268,8 +276,13 @@ const DreamJournal = () => {
     }
   };
 
-  const stopRecording = () => {
+  const stopRecording = async () => {
     if (mediaRecorderRef.current && isRecording) {
+      // Haptic feedback on stop
+      if (isNative) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+      }
+      
       mediaRecorderRef.current.stop();
       setIsRecording(false);
     }
@@ -341,31 +354,43 @@ const DreamJournal = () => {
             </div>
 
             <form onSubmit={handleSaveOnly} className="space-y-6">
-              <div className="flex flex-col items-center gap-4">
+              <div className="flex flex-col items-center gap-6">
                 <div className="relative">
-                  <div className="absolute inset-0 rounded-full bg-primary/20 animate-[pulse_2s_ease-in-out_infinite] blur-xl" />
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={isRecording ? stopRecording : startRecording}
-                    disabled={isTranscribing}
-                    className={`
-                      relative w-40 h-40 rounded-full shadow-[0_0_30px_rgba(var(--primary-rgb),0.4)] transition-all duration-300 ease-out
-                      ${isRecording 
-                        ? "bg-destructive hover:bg-destructive/90 scale-95 animate-pulse shadow-[0_0_40px_rgba(239,68,68,0.6)]" 
-                        : "bg-primary hover:bg-primary/90 hover:scale-105"
-                      }
-                      ${isTranscribing ? "opacity-50 cursor-not-allowed" : ""}
-                    `}
-                  >
-                    {isRecording ? (
-                      <StopCircle className="w-16 h-16" />
-                    ) : isTranscribing ? (
-                      <Mic className="w-16 h-16 animate-pulse" />
-                    ) : (
-                      <Mic className="w-16 h-16" />
-                    )}
-                  </Button>
+                  {/* Outer pulsating glow rings */}
+                  <div className="absolute inset-0 rounded-full bg-primary/30 animate-[pulse_2s_ease-in-out_infinite] blur-2xl scale-150" />
+                  <div className="absolute inset-0 rounded-full bg-primary/20 animate-[pulse_2.5s_ease-in-out_infinite] blur-xl scale-125" />
+                  
+                  {/* Button container with 3D effect */}
+                  <div className="relative">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={isRecording ? stopRecording : startRecording}
+                      disabled={isTranscribing}
+                      className={`
+                        relative w-44 h-44 rounded-full transition-all duration-300 ease-out
+                        shadow-[0_8px_0_hsl(var(--primary)/0.5),0_15px_30px_hsl(var(--primary)/0.4)]
+                        active:shadow-[0_4px_0_hsl(var(--primary)/0.5),0_8px_15px_hsl(var(--primary)/0.4)]
+                        active:translate-y-1
+                        ${isRecording 
+                          ? "bg-gradient-to-br from-destructive via-destructive to-destructive/80 shadow-[0_8px_0_hsl(0_75%_45%),0_15px_40px_rgba(239,68,68,0.6)] hover:shadow-[0_10px_0_hsl(0_75%_45%),0_20px_50px_rgba(239,68,68,0.7)]" 
+                          : "bg-gradient-to-br from-primary via-primary to-primary/80 hover:shadow-[0_10px_0_hsl(var(--primary)/0.6),0_20px_40px_hsl(var(--primary)/0.5)] hover:scale-105"
+                        }
+                        ${isTranscribing ? "opacity-50 cursor-not-allowed" : ""}
+                        before:absolute before:inset-0 before:rounded-full before:bg-gradient-to-t before:from-transparent before:to-white/20
+                      `}
+                    >
+                      <span className="relative z-10 drop-shadow-lg">
+                        {isRecording ? (
+                          <StopCircle className="w-20 h-20 animate-pulse" />
+                        ) : isTranscribing ? (
+                          <Mic className="w-20 h-20 animate-pulse" />
+                        ) : (
+                          <Mic className="w-20 h-20" />
+                        )}
+                      </span>
+                    </Button>
+                  </div>
                 </div>
                 
                 <p className="text-sm font-medium text-muted-foreground">
