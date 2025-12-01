@@ -82,21 +82,19 @@ serve(async (req) => {
     // Build prompt based on chosen style
     let prompt: string;
     const faceInstruction = faceUrls && faceUrls.length > 0 
-      ? `IMPORTANT: Include the face(s) from the provided reference image(s) in the scene. Make sure the face(s) are clearly visible and integrated naturally into the dream scenario.` 
+      ? `\n\nCRITICAL REQUIREMENT: You MUST use the EXACT face(s) shown in the reference image(s) provided. The person's facial features, structure, and likeness from the uploaded photo MUST be prominently featured and clearly recognizable in the generated image. Place this person as the main subject in the scene described. Do not generate a generic face - use the specific face from the reference image.` 
       : "";
     
     if (style === "real") {
       prompt = `Create a photorealistic, Instagram-worthy image of: ${dreamText}. 
       Style: Cinematic photography, ultra high resolution, sharp details, ${emotionDesc}. 
-      Professional photography quality with natural colors and realistic lighting. ${tags ? `Include these elements naturally: ${tags.join(", ")}` : ""}
-      ${faceInstruction}
+      Professional photography quality with natural colors and realistic lighting. ${tags ? `Include these elements naturally: ${tags.join(", ")}` : ""}${faceInstruction}
       Make it look like a real photograph, not a painting or illustration.`;
     } else {
       // Animated style - more artistic and dream-like
       prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. 
       Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. 
-      High quality digital art with painterly effects and magical atmosphere. ${tags ? `Include these elements: ${tags.join(", ")}` : ""}
-      ${faceInstruction}
+      High quality digital art with painterly effects and magical atmosphere. ${tags ? `Include these elements: ${tags.join(", ")}` : ""}${faceInstruction}
       Make it look like a stylized animated dream sequence with rich visual storytelling.`;
     }
 
