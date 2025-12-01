@@ -335,38 +335,45 @@ const DreamJournal = () => {
                 />
               </div>
 
+              <div className="flex flex-col items-center gap-4">
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={isRecording ? stopRecording : startRecording}
+                  disabled={isTranscribing}
+                  className={`
+                    w-40 h-40 rounded-full shadow-2xl transition-all duration-300 ease-out
+                    ${isRecording 
+                      ? "bg-destructive hover:bg-destructive/90 scale-95 animate-pulse" 
+                      : "bg-primary hover:bg-primary/90 hover:scale-105"
+                    }
+                    ${isTranscribing ? "opacity-50 cursor-not-allowed" : ""}
+                  `}
+                >
+                  {isRecording ? (
+                    <StopCircle className="w-16 h-16" />
+                  ) : isTranscribing ? (
+                    <Mic className="w-16 h-16 animate-pulse" />
+                  ) : (
+                    <Mic className="w-16 h-16" />
+                  )}
+                </Button>
+                
+                <p className="text-sm font-medium text-muted-foreground">
+                  {isRecording 
+                    ? "Recording... Tap to stop" 
+                    : isTranscribing 
+                    ? "Transcribing your dream..." 
+                    : "Tap to record your dream"
+                  }
+                </p>
+              </div>
+
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <Label htmlFor="description">Dream Description</Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={isRecording ? stopRecording : startRecording}
-                    disabled={isTranscribing}
-                    className={isRecording ? "text-destructive" : ""}
-                  >
-                    {isRecording ? (
-                      <>
-                        <StopCircle className="mr-2 h-4 w-4 animate-pulse" />
-                        Stop Recording
-                      </>
-                    ) : isTranscribing ? (
-                      <>
-                        <Mic className="mr-2 h-4 w-4" />
-                        Transcribing...
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="mr-2 h-4 w-4" />
-                        Record
-                      </>
-                    )}
-                  </Button>
-                </div>
+                <Label htmlFor="description">Dream Description</Label>
                 <Textarea
                   id="description"
-                  placeholder="Describe your dream in detail or use voice recording..."
+                  placeholder="Your recorded dream will appear here, or type manually..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1 min-h-[200px]"
