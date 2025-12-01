@@ -44,6 +44,7 @@ export type Database = {
       dreams: {
         Row: {
           ai_image_url: string | null
+          ai_image_url_original: string | null
           ai_video_url: string | null
           created_at: string
           description: string
@@ -61,6 +62,7 @@ export type Database = {
         }
         Insert: {
           ai_image_url?: string | null
+          ai_image_url_original?: string | null
           ai_video_url?: string | null
           created_at?: string
           description: string
@@ -78,6 +80,7 @@ export type Database = {
         }
         Update: {
           ai_image_url?: string | null
+          ai_image_url_original?: string | null
           ai_video_url?: string | null
           created_at?: string
           description?: string

@@ -21,6 +21,7 @@ const DreamResult = () => {
 
   const dreamData = location.state as {
     imageUrl: string;
+    imageUrlOriginal: string;
     hasWatermark: boolean;
     tier: string;
     dreamText: string;
@@ -63,6 +64,7 @@ const DreamResult = () => {
         emotion: emotionMap[parseInt(dreamData.emotion)],
         tags: dreamData.tags,
         ai_image_url: dreamData.imageUrl,
+        ai_image_url_original: dreamData.imageUrlOriginal,
         has_watermark: dreamData.hasWatermark,
         is_public: false,
       });
