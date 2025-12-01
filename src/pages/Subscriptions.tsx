@@ -216,7 +216,12 @@ const Subscriptions = () => {
 
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">Bolt-Ons (Available for Free & Premium)</h3>
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <p className="font-medium">Additional Image</p>
+                <p className="text-2xl font-bold">£0.99</p>
+                <p className="text-sm text-muted-foreground">per image</p>
+              </div>
               <div className="space-y-1">
                 <p className="font-medium">Remove Watermark</p>
                 <p className="text-2xl font-bold">£0.50</p>
