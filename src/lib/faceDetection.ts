@@ -41,15 +41,34 @@ export async function detectAndExtractFaces(imageFile: File): Promise<DetectedFa
     // Detect objects (including faces/people)
     const result = await detector(canvas.toDataURL());
     const detections = Array.isArray(result) ? result : [result];
-    console.log('Detections:', detections);
+    
+    // Log all detections for debugging
+    console.log('All detections:', detections.map((d: any) => ({
+      label: d.label,
+      score: d.score,
+      box: d.box
+    })));
 
-    // Filter for person detections (which typically include faces)
+    // Filter for person detections with lower threshold for better face detection
+    // We look for person detections and will crop the upper portion (where faces are)
     const faceDetections = detections.filter((d: any) => 
-      d.label === 'person' && d.score > 0.5
+      d.label === 'person' && d.score > 0.3
     );
 
+    console.log(`Found ${faceDetections.length} person detection(s) with score > 0.3`);
+
     if (faceDetections.length === 0) {
-      throw new Error('No faces detected in the image');
+      // Try even lower threshold as fallback
+      const lowThresholdDetections = detections.filter((d: any) => 
+        d.label === 'person' && d.score > 0.15
+      );
+      
+      if (lowThresholdDetections.length > 0) {
+        console.log(`Using lower threshold - found ${lowThresholdDetections.length} detection(s)`);
+        faceDetections.push(...lowThresholdDetections);
+      } else {
+        throw new Error('No faces detected in the image. Please try a photo with clear, front-facing faces.');
+      }
     }
 
     console.log(`Found ${faceDetections.length} face(s)`);
@@ -60,12 +79,20 @@ export async function detectAndExtractFaces(imageFile: File): Promise<DetectedFa
       const box = (detection as any).box;
       if (!box) continue;
       
-      // Add padding around the detected box for better face framing
-      const padding = 20;
+      // Since we're detecting "person", focus on upper 40% where face typically is
+      const boxWidth = box.xmax - box.xmin;
+      const boxHeight = box.ymax - box.ymin;
+      
+      // Calculate face region (upper 40% of detected person)
+      const faceHeight = boxHeight * 0.4;
+      
+      // Add padding for better face framing
+      const padding = Math.max(boxWidth, boxHeight) * 0.15;
+      
       const x = Math.max(0, box.xmin - padding);
       const y = Math.max(0, box.ymin - padding);
-      const width = Math.min(canvas.width - x, box.xmax - box.xmin + padding * 2);
-      const height = Math.min(canvas.height - y, box.ymax - box.ymin + padding * 2);
+      const width = Math.min(canvas.width - x, boxWidth + padding * 2);
+      const height = Math.min(canvas.height - y, faceHeight + padding * 2);
 
       // Create a new canvas for this face
       const faceCanvas = document.createElement('canvas');
