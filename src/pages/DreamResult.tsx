@@ -16,6 +16,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { purchaseProduct } from "@/lib/iap";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -169,10 +170,13 @@ const DreamResult = () => {
   };
 
   const handleDownload = async () => {
+    // Always use watermarked version if it exists
+    const downloadUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
+    
     if (isNative) {
       // Native: Save to camera roll
       try {
-        const base64Data = dreamData.imageUrl.split(',')[1];
+        const base64Data = downloadUrl.split(',')[1];
         const fileName = `dream-${Date.now()}.png`;
         
         await Filesystem.writeFile({
@@ -196,9 +200,37 @@ const DreamResult = () => {
     } else {
       // Web: Download as file
       const link = document.createElement("a");
-      link.href = dreamData.imageUrl;
+      link.href = downloadUrl;
       link.download = `dream-${Date.now()}.png`;
       link.click();
+    }
+  };
+
+  const handleWatermarkRemoval = async () => {
+    try {
+      const platform = isNative ? (usePlatform().isIOS ? 'ios' : 'android') : 'web';
+      
+      if (isNative) {
+        // Trigger IAP for watermark removal
+        await purchaseProduct('com.dreamarai.watermark.removal');
+        toast({
+          title: "Purchase successful!",
+          description: "Watermark removed from this dream",
+        });
+        // Save the dream with watermark removed
+        await handleSave();
+      } else {
+        // Web users go to subscription page
+        await handleSave();
+        navigate("/subscriptions");
+      }
+    } catch (error) {
+      console.error("Purchase error:", error);
+      toast({
+        title: "Purchase failed",
+        description: "Could not complete watermark removal",
+        variant: "destructive",
+      });
     }
   };
 
@@ -330,24 +362,21 @@ const DreamResult = () => {
                         </p>
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={async () => {
-                          await handleSave();
-                          navigate("/subscriptions");
-                        }}
-                        className="flex-1"
-                      >
-                        Save & Remove Watermark
-                      </Button>
+                    <div className="flex flex-col gap-2">
                       <Button 
                         size="sm"
                         onClick={() => navigate("/subscriptions")}
-                        className="flex-1 bg-primary hover:bg-primary/90"
+                        className="w-full bg-primary hover:bg-primary/90"
                       >
                         Upgrade to Remove Permanently
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={handleWatermarkRemoval}
+                        className="w-full"
+                      >
+                        Save & Remove Watermark (£0.49)
                       </Button>
                     </div>
                   </div>
