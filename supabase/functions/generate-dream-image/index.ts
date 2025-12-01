@@ -51,8 +51,8 @@ serve(async (req) => {
     // Check generation limits
     const tier = profile.subscription_tier || "free";
 
-    // TESTING MODE: Limits disabled for unlimited generation testing
-    // Uncomment the block below to re-enable limits
+    // DEVELOPMENT MODE: Limits disabled for unlimited generation testing
+    // To re-enable limits, uncomment the block below
     /*
     if (profile.weekly_generations_used >= limits[tier]) {
       return new Response(
