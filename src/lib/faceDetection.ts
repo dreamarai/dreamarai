@@ -25,6 +25,18 @@ export async function detectAndExtractFaces(imageFile: File): Promise<DetectedFa
 
     console.log('Loading face detection model...');
     
+    // Detect constrained environments (like iOS Safari) and fail fast
+    const ua = navigator.userAgent || '';
+    const isIOS = /iP(hone|ad|od)/i.test(ua);
+    const isSafari = /^((?!chrome|android).)*safari/i.test(ua);
+
+    if (isIOS && isSafari) {
+      console.warn('Face detection disabled on iOS Safari due to memory limits');
+      throw new Error(
+        'Face detection is not supported on this device yet. Please try on a desktop browser for now.'
+      );
+    }
+    
     // Try WebGPU first, fallback to WASM if not available
     let detector;
     try {
@@ -50,7 +62,7 @@ export async function detectAndExtractFaces(imageFile: File): Promise<DetectedFa
     if (!ctx) throw new Error('Could not get canvas context');
 
     // Limit canvas size to prevent memory issues
-    const MAX_DIMENSION = 1920;
+    const MAX_DIMENSION = 1280;
     let width = img.naturalWidth;
     let height = img.naturalHeight;
     
