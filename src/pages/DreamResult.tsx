@@ -351,18 +351,18 @@ const DreamResult = () => {
               </div>
 
               {dreamData.hasWatermark && (
-                <Card className="p-4 bg-primary/10 border-primary/20">
-                  <div className="space-y-3">
+                <Card className="p-4 bg-primary/10 border-primary/20 overflow-hidden">
+                  <div className="space-y-3 w-full">
                     <div className="flex items-start gap-3">
                       <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-                      <div>
+                      <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium mb-1">Free Tier Watermark</p>
                         <p className="text-xs text-muted-foreground">
                           Upgrade to Premium or Ultra to remove watermarks from your dream images
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 w-full">
                       <Button 
                         size="sm"
                         onClick={() => navigate("/subscriptions")}
