@@ -191,6 +191,7 @@ const DreamJournal = () => {
       navigate("/dream-result", {
         state: {
           imageUrl: data.imageUrl,
+          imageUrlOriginal: data.imageUrlOriginal,
           hasWatermark: data.hasWatermark,
           tier: data.tier,
           dreamText: description,

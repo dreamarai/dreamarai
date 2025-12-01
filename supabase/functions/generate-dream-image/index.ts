@@ -158,6 +158,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         imageUrl: imageBase64,
+        imageUrlOriginal: imageBase64, // Store original for later watermark removal
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
         tier,
