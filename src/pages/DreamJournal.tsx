@@ -6,10 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle, Image, Palette } from "lucide-react";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { Switch } from "@/components/ui/switch";
 
 const DreamJournal = () => {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ const DreamJournal = () => {
   const [suggestingTags, setSuggestingTags] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [imageStyle, setImageStyle] = useState<"animated" | "real">("animated");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -92,10 +94,10 @@ const DreamJournal = () => {
   };
 
   const handleGenerateImage = async () => {
-    if (!title || !description) {
+    if (!description) {
       toast({
-        title: "Missing information",
-        description: "Please provide a title and description first",
+        title: "Missing description",
+        description: "Please describe your dream first",
         variant: "destructive",
       });
       return;
@@ -110,6 +112,42 @@ const DreamJournal = () => {
         return;
       }
 
+      // Auto-generate title if empty
+      let finalTitle = title.trim();
+      if (!finalTitle) {
+        try {
+          const { data: titleData, error: titleError } = await supabase.functions.invoke("generate-dream-title", {
+            body: { dreamText: description },
+          });
+          
+          if (!titleError && titleData?.title) {
+            finalTitle = titleData.title;
+          } else {
+            // Fallback to date/time if title generation fails
+            const now = new Date();
+            finalTitle = now.toLocaleString('en-US', { 
+              month: 'short', 
+              day: 'numeric', 
+              hour: 'numeric', 
+              minute: '2-digit',
+              hour12: true 
+            });
+          }
+          setTitle(finalTitle);
+        } catch (error) {
+          // Fallback to date/time if title generation fails
+          const now = new Date();
+          finalTitle = now.toLocaleString('en-US', { 
+            month: 'short', 
+            day: 'numeric', 
+            hour: 'numeric', 
+            minute: '2-digit',
+            hour12: true 
+          });
+          setTitle(finalTitle);
+        }
+      }
+
       const tagsArray = tags
         .split(",")
         .map((tag) => tag.trim())
@@ -121,6 +159,7 @@ const DreamJournal = () => {
           emotion: emotion.toString(),
           tags: tagsArray,
           userId: user.id,
+          style: imageStyle,
         },
       });
 
@@ -157,7 +196,7 @@ const DreamJournal = () => {
           dreamText: description,
           emotion: emotion.toString(),
           tags: tagsArray,
-          title,
+          title: finalTitle,
         },
       });
     } catch (error: any) {
@@ -325,14 +364,17 @@ const DreamJournal = () => {
 
             <form onSubmit={handleSaveOnly} className="space-y-6">
               <div>
-                <Label htmlFor="title">Dream Title</Label>
+                <Label htmlFor="title">Dream Title (optional)</Label>
                 <Input
                   id="title"
-                  placeholder="Give your dream a title..."
+                  placeholder="Leave blank for AI-generated title..."
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="mt-1"
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  AI will create a title if left blank, or we'll use the date & time
+                </p>
               </div>
 
               <div className="flex flex-col items-center gap-4">
@@ -381,6 +423,39 @@ const DreamJournal = () => {
               </div>
 
               <EmotionSlider value={emotion} onChange={setEmotion} />
+
+              <div>
+                <Label className="mb-3 block">Image Style</Label>
+                <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
+                  <div className="flex items-center gap-3">
+                    <Palette className="h-5 w-5 text-primary" />
+                    <div>
+                      <p className="font-medium">
+                        {imageStyle === "animated" ? "Animated" : "Real Photo"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {imageStyle === "animated" 
+                          ? "Artistic, dreamy illustrations" 
+                          : "Photorealistic images"}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch 
+                    checked={imageStyle === "real"}
+                    onCheckedChange={(checked) => setImageStyle(checked ? "real" : "animated")}
+                  />
+                </div>
+                {imageStyle === "real" && (
+                  <div className="mt-2 p-3 bg-primary/10 border border-primary/20 rounded-lg">
+                    <div className="flex items-start gap-2">
+                      <Image className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                      <p className="text-xs text-foreground">
+                        <strong>Tip:</strong> Real images work best when uploading faces or creating images with specific people
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">

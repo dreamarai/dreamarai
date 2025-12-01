@@ -13,7 +13,7 @@ serve(async (req) => {
   }
 
   try {
-    const { dreamText, emotion, tags, userId } = await req.json();
+    const { dreamText, emotion, tags, userId, style } = await req.json();
     
     console.log("Generating dream image for user:", userId);
     console.log("Dream text:", dreamText);
@@ -68,7 +68,7 @@ serve(async (req) => {
     }
     */
 
-    // Build the dream image prompt - realistic and Instagram-ready
+    // Build the dream image prompt based on style
     const emotionDescriptors = {
       happy: "bright natural lighting, warm golden hour tones, joyful atmosphere",
       calm: "soft diffused lighting, peaceful ambiance, serene natural colors",
@@ -79,10 +79,20 @@ serve(async (req) => {
 
     const emotionDesc = emotionDescriptors[emotion as keyof typeof emotionDescriptors] || "natural lighting";
     
-    const prompt = `Create a photorealistic, Instagram-worthy image of: ${dreamText}. 
-    Style: Cinematic photography, ultra high resolution, sharp details, ${emotionDesc}. 
-    Professional photography quality with natural colors and realistic lighting. ${tags ? `Include these elements naturally: ${tags.join(", ")}` : ""}
-    Make it look like a real photograph, not a painting or illustration.`;
+    // Build prompt based on chosen style
+    let prompt: string;
+    if (style === "real") {
+      prompt = `Create a photorealistic, Instagram-worthy image of: ${dreamText}. 
+      Style: Cinematic photography, ultra high resolution, sharp details, ${emotionDesc}. 
+      Professional photography quality with natural colors and realistic lighting. ${tags ? `Include these elements naturally: ${tags.join(", ")}` : ""}
+      Make it look like a real photograph, not a painting or illustration.`;
+    } else {
+      // Animated style - more artistic and dream-like
+      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. 
+      Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. 
+      High quality digital art with painterly effects and magical atmosphere. ${tags ? `Include these elements: ${tags.join(", ")}` : ""}
+      Make it look like a stylized animated dream sequence with rich visual storytelling.`;
+    }
 
     console.log("Calling Lovable AI with prompt:", prompt);
 
