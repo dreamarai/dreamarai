@@ -120,7 +120,18 @@ const DreamJournal = () => {
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        // Check if it's a generation limit error (429)
+        if (error.message?.includes("429") || data?.error === "Generation limit reached") {
+          toast({
+            title: "Generation Limit Reached",
+            description: data?.message || "You've reached your weekly generation limit. Visit Settings > Subscriptions to upgrade!",
+            variant: "destructive",
+          });
+          return;
+        }
+        throw error;
+      }
 
       if (data.error) {
         toast({
