@@ -1,0 +1,192 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { motion } from "framer-motion";
+import { ArrowLeft, Calendar, Trash2, Download, Share2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+const DreamDetail = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [dream, setDream] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchDream();
+  }, [id]);
+
+  const fetchDream = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("dreams")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      if (error) throw error;
+      setDream(data);
+    } catch (error) {
+      console.error("Error fetching dream:", error);
+      toast({
+        title: "Error",
+        description: "Could not load dream",
+        variant: "destructive",
+      });
+      navigate("/dreams");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("Are you sure you want to delete this dream?")) return;
+
+    try {
+      const { error } = await supabase.from("dreams").delete().eq("id", id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Dream deleted",
+        description: "Your dream has been removed from your journal",
+      });
+      navigate("/dreams");
+    } catch (error) {
+      console.error("Error deleting dream:", error);
+      toast({
+        title: "Error",
+        description: "Could not delete dream",
+        variant: "destructive",
+      });
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
+        <p className="text-muted-foreground">Loading dream...</p>
+      </div>
+    );
+  }
+
+  if (!dream) return null;
+
+  const emotionEmojis: Record<string, string> = {
+    scary: "😱",
+    sad: "😢",
+    neutral: "😐",
+    calm: "😌",
+    happy: "😊",
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-nebula p-4">
+      <div className="max-w-3xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          <Button variant="ghost" onClick={() => navigate("/dreams")} className="mb-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dreams
+          </Button>
+
+          <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep">
+            {dream.ai_image_url && (
+              <div className="relative aspect-video">
+                <img
+                  src={dream.ai_image_url}
+                  alt={dream.title}
+                  className="w-full h-full object-cover"
+                />
+                {dream.has_watermark && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px]">
+                    <span className="text-white/50 text-2xl font-bold tracking-wider">DREAMARAI</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="p-6 space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2 flex-1">
+                  <div className="flex items-center gap-3">
+                    <h1 className="text-3xl font-bold">{dream.title}</h1>
+                    {dream.emotion && (
+                      <span className="text-3xl">
+                        {emotionEmojis[dream.emotion] || "💭"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Calendar className="h-4 w-4" />
+                    {new Date(dream.created_at).toLocaleDateString("en-US", {
+                      weekday: "long",
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="prose prose-invert max-w-none">
+                <p className="text-foreground whitespace-pre-wrap">{dream.description}</p>
+              </div>
+
+              {dream.tags && dream.tags.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap pt-2">
+                  {dream.tags.map((tag: string, idx: number) => (
+                    <Badge key={idx} variant="secondary">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-4 border-t border-border">
+                {dream.ai_image_url && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const link = document.createElement("a");
+                        link.href = dream.ai_image_url;
+                        link.download = `dream-${dream.id}.png`;
+                        link.click();
+                      }}
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      Download
+                    </Button>
+                    <Button variant="outline" size="sm">
+                      <Share2 className="h-4 w-4 mr-2" />
+                      Share
+                    </Button>
+                  </>
+                )}
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleDelete}
+                  className="ml-auto"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
+      </div>
+    </div>
+  );
+};
+
+export default DreamDetail;
