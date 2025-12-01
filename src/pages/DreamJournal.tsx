@@ -20,101 +20,12 @@ const DreamJournal = () => {
   const { isNative } = usePlatform();
   const [description, setDescription] = useState("");
   const [emotion, setEmotion] = useState(50);
-  const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [imageStyle, setImageStyle] = useState<"animated" | "real">("animated");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-
-  const handleSaveOnly = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!description) {
-      toast({
-        title: "Missing description",
-        description: "Please describe your dream first",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      if (!user) {
-        navigate("/auth");
-        return;
-      }
-
-      // Generate title
-      let finalTitle = "";
-      try {
-        const { data: titleData, error: titleError } = await supabase.functions.invoke("generate-dream-title", {
-          body: { dreamText: description },
-        });
-        
-        if (!titleError && titleData?.title) {
-          finalTitle = titleData.title;
-        } else {
-          const now = new Date();
-          finalTitle = now.toLocaleString('en-US', { 
-            month: 'short', 
-            day: 'numeric', 
-            hour: 'numeric', 
-            minute: '2-digit',
-            hour12: true 
-          });
-        }
-      } catch (error) {
-        const now = new Date();
-        finalTitle = now.toLocaleString('en-US', { 
-          month: 'short', 
-          day: 'numeric', 
-          hour: 'numeric', 
-          minute: '2-digit',
-          hour12: true 
-        });
-      }
-
-      const emotionMap: Record<number, string> = {
-        0: "scary",
-        25: "sad",
-        50: "neutral",
-        75: "calm",
-        100: "happy",
-      };
-
-      const { error } = await supabase.from("dreams").insert({
-        user_id: user.id,
-        title: finalTitle,
-        description,
-        emotion: emotionMap[emotion],
-        tags: [],
-      });
-
-      if (error) throw error;
-
-      toast({
-        title: "Dream saved!",
-        description: "Your dream has been added to your journal",
-      });
-
-      setDescription("");
-      setEmotion(50);
-      navigate("/dreams");
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleGenerateImage = async () => {
     if (!description) {
@@ -353,7 +264,7 @@ const DreamJournal = () => {
               <h1 className="text-3xl font-bold">Record Your Dream</h1>
             </div>
 
-            <form onSubmit={handleSaveOnly} className="space-y-6">
+            <div className="space-y-6">
               <div className="flex flex-col items-center gap-6">
                 <div className="relative">
                   {/* Outer pulsating glow rings */}
@@ -449,25 +360,16 @@ const DreamJournal = () => {
                 )}
               </div>
 
-              <div className="flex gap-3">
-                <Button
-                  type="button"
-                  onClick={handleGenerateImage}
-                  disabled={generating || loading}
-                  className="flex-1 bg-primary hover:bg-primary/90 shadow-glow"
-                >
-                  <Wand2 className="mr-2 h-4 w-4" />
-                  {generating ? "Generating..." : "Generate Dream Image"}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  disabled={loading || generating}
-                >
-                  {loading ? "Saving..." : "Save Only"}
-                </Button>
-              </div>
-            </form>
+              <Button
+                type="button"
+                onClick={handleGenerateImage}
+                disabled={generating}
+                className="w-full bg-primary hover:bg-primary/90 shadow-glow"
+              >
+                <Wand2 className="mr-2 h-4 w-4" />
+                {generating ? "Generating..." : "Generate Dream Image"}
+              </Button>
+            </div>
           </Card>
         </motion.div>
       </div>
