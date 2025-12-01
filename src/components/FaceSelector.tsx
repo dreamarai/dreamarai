@@ -215,9 +215,9 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
                 onClick={() => toggleFaceSelection(face.id)}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className={`w-16 h-16 rounded-full overflow-hidden border-2 transition-all ${
+                className={`w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
                   selectedFaces.includes(face.id)
-                    ? "border-primary shadow-glow"
+                    ? "border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.6)]"
                     : "border-border hover:border-primary/50"
                 }`}
               >
