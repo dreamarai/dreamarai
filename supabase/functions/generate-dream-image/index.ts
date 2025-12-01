@@ -13,11 +13,13 @@ serve(async (req) => {
   }
 
   try {
-    const { dreamText, emotion, tags, userId, style, faceUrls } = await req.json();
+    const { dreamText, emotion, tags, userId, style, faceUrls, generateVideo, videoLength } = await req.json();
     
     console.log("Generating dream image for user:", userId);
     console.log("Dream text:", dreamText);
     console.log("Emotion:", emotion);
+    console.log("Generate video:", generateVideo);
+    console.log("Video length:", videoLength);
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -174,6 +176,66 @@ serve(async (req) => {
 
     console.log("Image generated successfully");
 
+    // Generate video if requested
+    let videoBase64 = null;
+    if (generateVideo && videoLength) {
+      console.log(`Generating ${videoLength}s video...`);
+      
+      const videoPrompt = style === "real"
+        ? `Create a cinematic ${videoLength}-second video sequence of: ${dreamText}. 
+           Style: Photorealistic, smooth camera movements, ${emotionDesc}. 
+           Professional videography with natural motion and realistic lighting. ${tags ? `Include these elements: ${tags.join(", ")}` : ""}${faceInstruction}
+           Make it look like real footage with smooth transitions.`
+        : `Create a ${videoLength}-second animated video sequence of: ${dreamText}. 
+           Style: Dreamy animation, flowing movements, ${emotionDesc}. 
+           High quality animated video with smooth transitions and magical atmosphere. ${tags ? `Include these elements: ${tags.join(", ")}` : ""}${faceInstruction}
+           Make it look like an animated dream sequence with fluid motion.`;
+
+      const videoMessageContent = faceUrls && faceUrls.length > 0
+        ? [
+            { type: "text", text: videoPrompt },
+            ...faceUrls.map((url: string) => ({
+              type: "image_url",
+              image_url: { url },
+            })),
+          ]
+        : videoPrompt;
+
+      const videoResponse = await fetch(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: selectedModel,
+            messages: [
+              {
+                role: "user",
+                content: videoMessageContent,
+              }
+            ],
+            modalities: ["video", "text"],
+            video_duration: videoLength,
+          }),
+        }
+      );
+
+      if (videoResponse.ok) {
+        const videoData = await videoResponse.json();
+        videoBase64 = videoData.choices?.[0]?.message?.videos?.[0]?.video_url?.url;
+        if (videoBase64) {
+          console.log("Video generated successfully");
+        } else {
+          console.log("Video generation failed - no video in response");
+        }
+      } else {
+        console.error("Video generation failed:", await videoResponse.text());
+      }
+    }
+
     // Update user's generation count
     await supabase
       .from("profiles")
@@ -188,7 +250,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         imageUrl: imageBase64,
-        imageUrlOriginal: imageBase64, // Store original for later watermark removal
+        imageUrlOriginal: imageBase64,
+        videoUrl: videoBase64,
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
         tier,

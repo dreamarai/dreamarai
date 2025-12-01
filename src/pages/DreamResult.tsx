@@ -33,6 +33,7 @@ const DreamResult = () => {
   const dreamData = location.state as {
     imageUrl: string;
     imageUrlOriginal: string;
+    videoUrl?: string;
     hasWatermark: boolean;
     tier: string;
     dreamText: string;
@@ -84,6 +85,7 @@ const DreamResult = () => {
         tags: currentTags,
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
+        ai_video_url: dreamData.videoUrl || null,
         has_watermark: dreamData.hasWatermark,
         is_public: false,
       });
@@ -261,11 +263,24 @@ const DreamResult = () => {
 
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             <div className="relative">
-              <img
-                src={dreamData.imageUrl}
-                alt="Generated dream"
-                className="w-full aspect-square object-cover rounded-t-3xl"
-              />
+              {dreamData.videoUrl ? (
+                <video
+                  src={dreamData.videoUrl}
+                  controls
+                  autoPlay
+                  loop
+                  muted
+                  className="w-full aspect-square object-cover rounded-t-3xl"
+                >
+                  Your browser does not support the video tag.
+                </video>
+              ) : (
+                <img
+                  src={dreamData.imageUrl}
+                  alt="Generated dream"
+                  className="w-full aspect-square object-cover rounded-t-3xl"
+                />
+              )}
               {dreamData.hasWatermark && (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px] pointer-events-none">
                   <span className="text-white/50 text-2xl font-bold tracking-wider">DREAMARAI</span>
