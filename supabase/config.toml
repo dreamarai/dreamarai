@@ -28,6 +28,9 @@ enabled = true
 [functions.generate-dream-image]
 verify_jwt = false
 
+[functions.generate-dream-title]
+verify_jwt = false
+
 [functions.suggest-tags]
 verify_jwt = false
 
