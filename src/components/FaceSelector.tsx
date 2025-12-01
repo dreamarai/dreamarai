@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { detectAndExtractFaces } from "@/lib/faceDetection";
 
 interface Face {
   id: string;
@@ -61,11 +60,11 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       return;
     }
 
-    // Validate file size (5MB)
-    if (file.size > 5 * 1024 * 1024) {
+    // Validate file size (10MB to match server-side limit)
+    if (file.size > 10 * 1024 * 1024) {
       toast({
         title: "File too large",
-        description: "Please upload an image smaller than 5MB",
+        description: "Please upload an image smaller than 10MB",
         variant: "destructive",
       });
       return;
@@ -73,98 +72,51 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
 
     setUploading(true);
     try {
-      // Detect faces in the image
       toast({
         title: "Detecting faces...",
         description: "Analyzing your photo for faces",
       });
 
-      const detectedFaces = await detectAndExtractFaces(file);
-      
-      toast({
-        title: `Found ${detectedFaces.length} face${detectedFaces.length > 1 ? 's' : ''}!`,
-        description: "Uploading to your collection...",
+      // Create form data for the edge function
+      const formData = new FormData();
+      formData.append('image', file);
+
+      // Call server-side face detection
+      const { data, error } = await supabase.functions.invoke('detect-faces', {
+        body: formData,
       });
 
-      // Upload each detected face
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        toast({
-          title: "Not authenticated",
-          description: "Please sign in to upload faces",
-          variant: "destructive",
-        });
-        return;
+      if (error) {
+        throw error;
       }
 
-      const newFaces: any[] = [];
-      const baseName = file.name.split(".")[0];
-
-      // Upload each detected face
-      for (let i = 0; i < detectedFaces.length; i++) {
-        const face = detectedFaces[i];
-        const faceBlob = face.blob;
-        
-        // Upload to storage
-        const fileName = `${user.id}/${Date.now()}_face${i + 1}.jpg`;
-        
-        const { error: uploadError } = await supabase.storage
-          .from("face-images")
-          .upload(fileName, faceBlob);
-
-        if (uploadError) {
-          console.error(`Error uploading face ${i + 1}:`, uploadError);
-          continue;
-        }
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from("face-images")
-          .getPublicUrl(fileName);
-
-        // Save to database
-        const faceName = detectedFaces.length > 1 
-          ? `${baseName} - Face ${i + 1}`
-          : baseName;
-
-        const { data: faceData, error: dbError } = await supabase
-          .from("user_faces")
-          .insert({
-            user_id: user.id,
-            face_image_url: publicUrl,
-            face_name: faceName,
-          })
-          .select()
-          .single();
-
-        if (!dbError && faceData) {
-          newFaces.push(faceData);
-        }
+      if (data.error) {
+        throw new Error(data.error);
       }
 
-      if (newFaces.length > 0) {
-        setFaces([...newFaces, ...faces]);
-        toast({
-          title: `${newFaces.length} face${newFaces.length > 1 ? 's' : ''} uploaded!`,
-          description: "Your faces have been saved successfully",
-        });
-      }
-    } catch (error: any) {
-      console.error("Error uploading face:", error);
-      
-      if (error.message?.includes('No faces detected')) {
+      if (!data.faces || data.faces.length === 0) {
         toast({
           title: "No faces detected",
           description: "Try a clear, well-lit photo with visible faces. Group photos work best when faces are facing the camera.",
           variant: "destructive",
         });
-      } else {
-        toast({
-          title: "Upload failed",
-          description: error.message || "Could not process the image. Please try another photo.",
-          variant: "destructive",
-        });
+        return;
       }
+
+      toast({
+        title: data.message || `${data.faces.length} face${data.faces.length > 1 ? 's' : ''} detected!`,
+        description: "Your faces have been saved successfully",
+      });
+      
+      await fetchFaces(); // Refresh the face list
+    } catch (error: any) {
+      console.error("Error processing image:", error);
+      
+      toast({
+        title: "Upload failed",
+        description: error.message || "Could not process the image. Please try another photo.",
+        variant: "destructive",
+      });
     } finally {
       setUploading(false);
       // Reset input
