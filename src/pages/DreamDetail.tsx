@@ -96,9 +96,9 @@ const DreamDetail = () => {
             Back to Dreams
           </Button>
 
-          <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep">
+          <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             {dream.ai_image_url && (
-              <div className="relative aspect-video">
+              <div className="relative aspect-video rounded-t-3xl overflow-hidden">
                 <img
                   src={dream.ai_image_url}
                   alt={dream.title}

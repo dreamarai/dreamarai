@@ -6,23 +6,27 @@ import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { BookOpen, Map, Settings, User, Sparkles, Eye, TrendingUp } from "lucide-react";
 import logo from "@/assets/logo.png";
+import { Session } from "@supabase/supabase-js";
 
 const Index = () => {
-  const [user, setUser] = useState<any>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-
+    // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setUser(session?.user ?? null);
+      (event, currentSession) => {
+        setSession(currentSession);
+        setLoading(false);
       }
     );
+
+    // THEN check for existing session
+    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+      setSession(currentSession);
+      setLoading(false);
+    });
 
     return () => subscription.unsubscribe();
   }, []);
@@ -38,7 +42,7 @@ const Index = () => {
     );
   }
 
-  if (!user) {
+  if (!session) {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center p-4 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-starfield opacity-50" />

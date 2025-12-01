@@ -34,11 +34,11 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
       transition={{ duration: 0.2 }}
     >
       <Card
-        className="overflow-hidden cursor-pointer bg-card/80 backdrop-blur-sm border-border hover:border-primary/50 transition-all shadow-deep hover:shadow-glow"
+        className="overflow-hidden cursor-pointer bg-card/80 backdrop-blur-sm border-border hover:border-primary/50 transition-all shadow-deep hover:shadow-glow rounded-2xl"
         onClick={onClick}
       >
         {dream.ai_image_url && (
-          <div className="relative aspect-video overflow-hidden">
+          <div className="relative aspect-video overflow-hidden rounded-t-2xl">
             <img
               src={dream.ai_image_url}
               alt={dream.title}
