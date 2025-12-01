@@ -7,11 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { usePlatform } from "@/hooks/usePlatform";
+import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 
 const DreamDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isNative } = usePlatform();
   const [dream, setDream] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -79,17 +82,33 @@ const DreamDetail = () => {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke("create-payment", {
-        body: { 
-          priceId: "price_1SZUKTApqtTDRZX8dTdnP52W",
-          dreamId: id,
-        },
-      });
+      // Use native IAP on mobile, Stripe on web
+      if (isNative) {
+        // Native in-app purchase
+        const result = await purchaseProduct(IAP_PRODUCTS.watermarkRemoval.ios);
+        
+        if (result) {
+          toast({
+            title: "Purchase successful!",
+            description: "Watermark has been removed from your dream",
+          });
+          // Refresh dream to show without watermark
+          await fetchDream();
+        }
+      } else {
+        // Web Stripe checkout
+        const { data, error } = await supabase.functions.invoke("create-payment", {
+          body: { 
+            priceId: "price_1SZUKTApqtTDRZX8dTdnP52W",
+            dreamId: id,
+          },
+        });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      if (data?.url) {
-        window.open(data.url, "_blank");
+        if (data?.url) {
+          window.open(data.url, "_blank");
+        }
       }
     } catch (error) {
       console.error("Error creating payment:", error);
