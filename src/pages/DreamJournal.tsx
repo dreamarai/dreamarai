@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Tag } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle } from "lucide-react";
+import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -21,6 +21,10 @@ const DreamJournal = () => {
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [suggestingTags, setSuggestingTags] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const handleSaveOnly = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,6 +216,94 @@ const DreamJournal = () => {
     }
   };
 
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        await transcribeAudio(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      toast({
+        title: "Recording started",
+        description: "Speak your dream clearly...",
+      });
+    } catch (error: any) {
+      console.error("Error starting recording:", error);
+      toast({
+        title: "Microphone Error",
+        description: "Could not access microphone. Please grant permission.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const transcribeAudio = async (audioBlob: Blob) => {
+    setIsTranscribing(true);
+    try {
+      // Convert blob to base64
+      const reader = new FileReader();
+      reader.readAsDataURL(audioBlob);
+      
+      reader.onloadend = async () => {
+        const base64Audio = (reader.result as string).split(',')[1];
+
+        const { data, error } = await supabase.functions.invoke("transcribe-audio", {
+          body: { audio: base64Audio },
+        });
+
+        if (error) throw error;
+
+        if (data.error) {
+          toast({
+            title: "Transcription Error",
+            description: data.error,
+            variant: "destructive",
+          });
+          return;
+        }
+
+        // Append transcribed text to description
+        const newText = data.text;
+        setDescription(prev => prev ? `${prev}\n\n${newText}` : newText);
+        
+        toast({
+          title: "Transcription complete!",
+          description: "Your voice has been converted to text",
+        });
+      };
+    } catch (error: any) {
+      console.error("Error transcribing audio:", error);
+      toast({
+        title: "Transcription Error",
+        description: error.message || "Could not transcribe audio",
+        variant: "destructive",
+      });
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
       <div className="max-w-2xl mx-auto">
@@ -244,10 +336,37 @@ const DreamJournal = () => {
               </div>
 
               <div>
-                <Label htmlFor="description">Dream Description</Label>
+                <div className="flex items-center justify-between mb-1">
+                  <Label htmlFor="description">Dream Description</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={isRecording ? stopRecording : startRecording}
+                    disabled={isTranscribing}
+                    className={isRecording ? "text-destructive" : ""}
+                  >
+                    {isRecording ? (
+                      <>
+                        <StopCircle className="mr-2 h-4 w-4 animate-pulse" />
+                        Stop Recording
+                      </>
+                    ) : isTranscribing ? (
+                      <>
+                        <Mic className="mr-2 h-4 w-4" />
+                        Transcribing...
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="mr-2 h-4 w-4" />
+                        Record
+                      </>
+                    )}
+                  </Button>
+                </div>
                 <Textarea
                   id="description"
-                  placeholder="Describe your dream in detail..."
+                  placeholder="Describe your dream in detail or use voice recording..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1 min-h-[200px]"
