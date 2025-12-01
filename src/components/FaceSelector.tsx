@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
-import { Plus, X, Check, Users } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Plus, X, Check, Users, Crop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
+import Cropper, { Area } from "react-easy-crop";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Face {
   id: string;
@@ -16,11 +18,60 @@ interface FaceSelectorProps {
   onFacesChange: (faceIds: string[]) => void;
 }
 
+// Helper function to create cropped image
+const createCroppedImage = async (
+  imageSrc: string,
+  pixelCrop: Area
+): Promise<Blob> => {
+  const image = await createImage(imageSrc);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  if (!ctx) throw new Error("Could not get canvas context");
+
+  canvas.width = pixelCrop.width;
+  canvas.height = pixelCrop.height;
+
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    pixelCrop.width,
+    pixelCrop.height
+  );
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Failed to create blob"));
+    }, "image/jpeg", 0.95);
+  });
+};
+
+const createImage = (url: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", (error) => reject(error));
+    image.src = url;
+  });
+
 export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps) => {
   const { toast } = useToast();
   const [faces, setFaces] = useState<Face[]>([]);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
+  
+  // Crop state
+  const [showCropDialog, setShowCropDialog] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
 
   useEffect(() => {
     fetchFaces();
@@ -60,7 +111,7 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       return;
     }
 
-    // Validate file size (10MB to match server-side limit)
+    // Validate file size (10MB)
     if (file.size > 10 * 1024 * 1024) {
       toast({
         title: "File too large",
@@ -70,57 +121,81 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       return;
     }
 
+    // Read file and show crop dialog
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImageToCrop(reader.result as string);
+      setShowCropDialog(true);
+    };
+    reader.readAsDataURL(file);
+    
+    // Reset input
+    event.target.value = "";
+  };
+
+  const onCropComplete = useCallback((croppedArea: Area, croppedAreaPixels: Area) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  }, []);
+
+  const handleSaveCrop = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return;
+
     setUploading(true);
+    setShowCropDialog(false);
+
     try {
-      toast({
-        title: "Detecting faces...",
-        description: "Analyzing your photo for faces",
-      });
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
 
-      // Create form data for the edge function
-      const formData = new FormData();
-      formData.append('image', file);
+      // Create cropped image
+      const croppedBlob = await createCroppedImage(imageToCrop, croppedAreaPixels);
 
-      // Call server-side face detection
-      const { data, error } = await supabase.functions.invoke('detect-faces', {
-        body: formData,
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      if (data.error) {
-        throw new Error(data.error);
-      }
-
-      if (!data.faces || data.faces.length === 0) {
-        toast({
-          title: "No faces detected",
-          description: "Try a clear, well-lit photo with visible faces. Group photos work best when faces are facing the camera.",
-          variant: "destructive",
+      // Upload to storage
+      const fileName = `${user.id}/${Date.now()}.jpg`;
+      const { error: uploadError } = await supabase.storage
+        .from("face-images")
+        .upload(fileName, croppedBlob, {
+          contentType: "image/jpeg",
+          upsert: false,
         });
-        return;
-      }
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from("face-images")
+        .getPublicUrl(fileName);
+
+      // Save to database
+      const { error: dbError } = await supabase
+        .from("user_faces")
+        .insert({
+          user_id: user.id,
+          face_image_url: publicUrl,
+          face_name: null,
+        });
+
+      if (dbError) throw dbError;
 
       toast({
-        title: data.message || `${data.faces.length} face${data.faces.length > 1 ? 's' : ''} detected!`,
-        description: "Your faces have been saved successfully",
+        title: "Face saved!",
+        description: "Your cropped face has been saved successfully",
       });
-      
-      await fetchFaces(); // Refresh the face list
+
+      await fetchFaces();
     } catch (error: any) {
-      console.error("Error processing image:", error);
-      
+      console.error("Error saving face:", error);
       toast({
-        title: "Upload failed",
-        description: error.message || "Could not process the image. Please try another photo.",
+        title: "Save failed",
+        description: error.message || "Could not save the cropped face",
         variant: "destructive",
       });
     } finally {
       setUploading(false);
-      // Reset input
-      event.target.value = "";
+      setImageToCrop(null);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCroppedAreaPixels(null);
     }
   };
 
@@ -171,83 +246,136 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-primary scrollbar-track-muted">
-        {/* Upload new face button */}
-        <label htmlFor="face-upload" className="cursor-pointer">
-          <input
-            id="face-upload"
-            type="file"
-            accept="image/*"
-            onChange={handleFileSelect}
-            disabled={uploading}
-            className="hidden"
-          />
-          <motion.div
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="flex-shrink-0 w-16 h-16 rounded-full bg-primary/20 border-2 border-dashed border-primary flex items-center justify-center hover:bg-primary/30 transition-colors"
-          >
-            {uploading ? (
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-            ) : (
-              <Users className="w-6 h-6 text-primary" />
-            )}
-          </motion.div>
-        </label>
-        <p className="text-xs text-muted-foreground text-center mt-2">
-          Upload group photos - we'll detect and save each face separately
-        </p>
-
-        {/* Existing faces */}
-        <AnimatePresence>
-          {faces.map((face) => (
+    <>
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-primary scrollbar-track-muted">
+          {/* Upload new face button */}
+          <label htmlFor="face-upload" className="cursor-pointer">
+            <input
+              id="face-upload"
+              type="file"
+              accept="image/*"
+              onChange={handleFileSelect}
+              disabled={uploading}
+              className="hidden"
+            />
             <motion.div
-              key={face.id}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="relative flex-shrink-0 group"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="flex-shrink-0 w-16 h-16 rounded-full bg-primary/20 border-2 border-dashed border-primary flex items-center justify-center hover:bg-primary/30 transition-colors"
             >
-              <motion.button
-                onClick={() => toggleFaceSelection(face.id)}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className={`relative w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
-                  selectedFaces.includes(face.id)
-                    ? "border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.6)]"
-                    : "border-border hover:border-primary/50"
-                }`}
-              >
-                <img
-                  src={face.face_image_url}
-                  alt={face.face_name || "Face"}
-                  className="w-full h-full object-cover"
-                />
-                {selectedFaces.includes(face.id) && (
-                  <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
-                    <div className="bg-purple-500 rounded-full p-1">
-                      <Check className="w-6 h-6 text-white" />
-                    </div>
-                  </div>
-                )}
-              </motion.button>
-              <button
-                onClick={() => removeFace(face.id, face.face_image_url)}
-                className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-              >
-                <X className="w-3 h-3" />
-              </button>
+              {uploading ? (
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+              ) : (
+                <Crop className="w-6 h-6 text-primary" />
+              )}
             </motion.div>
-          ))}
-        </AnimatePresence>
+          </label>
+          <p className="text-xs text-muted-foreground text-center mt-2">
+            Upload a photo and manually crop the face you want
+          </p>
+
+          {/* Existing faces */}
+          <AnimatePresence>
+            {faces.map((face) => (
+              <motion.div
+                key={face.id}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                className="relative flex-shrink-0 group"
+              >
+                <motion.button
+                  onClick={() => toggleFaceSelection(face.id)}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className={`relative w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
+                    selectedFaces.includes(face.id)
+                      ? "border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.6)]"
+                      : "border-border hover:border-primary/50"
+                  }`}
+                >
+                  <img
+                    src={face.face_image_url}
+                    alt={face.face_name || "Face"}
+                    className="w-full h-full object-cover"
+                  />
+                  {selectedFaces.includes(face.id) && (
+                    <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
+                      <div className="bg-purple-500 rounded-full p-1">
+                        <Check className="w-6 h-6 text-white" />
+                      </div>
+                    </div>
+                  )}
+                </motion.button>
+                <button
+                  onClick={() => removeFace(face.id, face.face_image_url)}
+                  className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+
+        {selectedFaces.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {selectedFaces.length} face{selectedFaces.length > 1 ? "s" : ""} selected
+          </p>
+        )}
       </div>
 
-      {selectedFaces.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {selectedFaces.length} face{selectedFaces.length > 1 ? "s" : ""} selected
-        </p>
-      )}
-    </div>
+      {/* Crop Dialog */}
+      <Dialog open={showCropDialog} onOpenChange={setShowCropDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Crop Face</DialogTitle>
+          </DialogHeader>
+          <div className="relative h-[400px] w-full bg-black">
+            {imageToCrop && (
+              <Cropper
+                image={imageToCrop}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={onCropComplete}
+                cropShape="round"
+              />
+            )}
+          </div>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Zoom</label>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.1}
+                value={zoom}
+                onChange={(e) => setZoom(Number(e.target.value))}
+                className="w-full"
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCropDialog(false);
+                  setImageToCrop(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleSaveCrop}>
+                Save Face
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
