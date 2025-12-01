@@ -51,6 +51,9 @@ serve(async (req) => {
     // Check generation limits
     const tier = profile.subscription_tier || "free";
 
+    // TESTING MODE: Limits disabled for unlimited generation testing
+    // Uncomment the block below to re-enable limits
+    /*
     if (profile.weekly_generations_used >= limits[tier]) {
       return new Response(
         JSON.stringify({
@@ -63,6 +66,7 @@ serve(async (req) => {
         }
       );
     }
+    */
 
     // Build the dream image prompt - realistic and Instagram-ready
     const emotionDescriptors = {
