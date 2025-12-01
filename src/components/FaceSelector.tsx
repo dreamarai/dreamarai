@@ -155,13 +155,13 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       if (error.message?.includes('No faces detected')) {
         toast({
           title: "No faces detected",
-          description: "Could not detect any faces in this image. Try a photo with clear faces.",
+          description: "Try a clear, well-lit photo with visible faces. Group photos work best when faces are facing the camera.",
           variant: "destructive",
         });
       } else {
         toast({
           title: "Upload failed",
-          description: error.message || "Could not upload face",
+          description: error.message || "Could not process the image. Please try another photo.",
           variant: "destructive",
         });
       }
