@@ -6,6 +6,12 @@ import { ArrowLeft, Download, Share2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -81,11 +87,65 @@ const DreamResult = () => {
     }
   };
 
-  const handleShare = () => {
+  const handleShare = async () => {
+    // Try native Web Share API first
+    if (navigator.share) {
+      try {
+        const blob = await fetch(dreamData.imageUrl).then(r => r.blob());
+        const file = new File([blob], "dream.png", { type: "image/png" });
+        
+        await navigator.share({
+          title: dreamData.title,
+          text: dreamData.dreamText,
+          files: [file],
+        });
+      } catch (error) {
+        console.log("Share cancelled or failed:", error);
+      }
+    } else {
+      toast({
+        title: "Share",
+        description: "Use the menu below to share to your favorite platform",
+      });
+    }
+  };
+
+  const shareToInstagram = () => {
+    handleDownload();
     toast({
-      title: "Coming soon!",
-      description: "Dream sharing will be available in the next update",
+      title: "Downloaded!",
+      description: "Open Instagram and upload the image from your gallery",
     });
+  };
+
+  const shareToFacebook = () => {
+    const url = encodeURIComponent(window.location.href);
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, "_blank");
+  };
+
+  const shareToTwitter = () => {
+    const text = encodeURIComponent(`Just visualized my dream: "${dreamData.title}"`);
+    const url = encodeURIComponent(window.location.href);
+    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank");
+  };
+
+  const copyToClipboard = async () => {
+    try {
+      const blob = await fetch(dreamData.imageUrl).then(r => r.blob());
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": blob })
+      ]);
+      toast({
+        title: "Copied!",
+        description: "Image copied to clipboard",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Could not copy image",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleDownload = () => {
@@ -150,9 +210,33 @@ const DreamResult = () => {
                 >
                   {saving ? "Saving..." : "Save to Log"}
                 </Button>
-                <Button onClick={handleShare} variant="outline">
-                  <Share2 className="h-4 w-4" />
-                </Button>
+                
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      <Share2 className="h-4 w-4 mr-2" />
+                      Share
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={shareToInstagram}>
+                      Instagram
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={shareToFacebook}>
+                      Facebook
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={shareToTwitter}>
+                      Twitter/X
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={copyToClipboard}>
+                      Copy Image
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleShare}>
+                      More...
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 <Button onClick={handleDownload} variant="outline">
                   <Download className="h-4 w-4" />
                 </Button>

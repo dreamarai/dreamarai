@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Tag } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +20,7 @@ const DreamJournal = () => {
   const [emotion, setEmotion] = useState(50);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [suggestingTags, setSuggestingTags] = useState(false);
 
   const handleSaveOnly = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,6 +155,50 @@ const DreamJournal = () => {
     }
   };
 
+  const handleSuggestTags = async () => {
+    if (!description) {
+      toast({
+        title: "Missing description",
+        description: "Please write your dream description first",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSuggestingTags(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("suggest-tags", {
+        body: { dreamText: description },
+      });
+
+      if (error) throw error;
+
+      if (data.error) {
+        toast({
+          title: "Error",
+          description: data.error,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setTags(data.tags.join(", "));
+      toast({
+        title: "Tags suggested!",
+        description: "Feel free to edit or add more",
+      });
+    } catch (error: any) {
+      console.error("Error suggesting tags:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Could not suggest tags",
+        variant: "destructive",
+      });
+    } finally {
+      setSuggestingTags(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
       <div className="max-w-2xl mx-auto">
@@ -199,7 +244,19 @@ const DreamJournal = () => {
               <EmotionSlider value={emotion} onChange={setEmotion} />
 
               <div>
-                <Label htmlFor="tags">Tags (comma-separated)</Label>
+                <div className="flex items-center justify-between mb-1">
+                  <Label htmlFor="tags">Tags (comma-separated)</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleSuggestTags}
+                    disabled={suggestingTags || !description}
+                  >
+                    <Tag className="mr-2 h-4 w-4" />
+                    {suggestingTags ? "Suggesting..." : "AI Suggest"}
+                  </Button>
+                </div>
                 <Input
                   id="tags"
                   placeholder="e.g., flying, ocean, adventure"
