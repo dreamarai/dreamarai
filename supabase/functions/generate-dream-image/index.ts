@@ -64,20 +64,21 @@ serve(async (req) => {
       );
     }
 
-    // Build the dream image prompt
+    // Build the dream image prompt - realistic and Instagram-ready
     const emotionDescriptors = {
-      happy: "joyful, bright, colorful, uplifting",
-      calm: "peaceful, serene, soft, tranquil",
-      neutral: "balanced, clear, subtle",
-      sad: "melancholic, blue tones, somber, reflective",
-      scary: "dark, mysterious, intense, dramatic",
+      happy: "bright natural lighting, warm golden hour tones, joyful atmosphere",
+      calm: "soft diffused lighting, peaceful ambiance, serene natural colors",
+      neutral: "balanced natural lighting, clear and realistic",
+      sad: "overcast lighting, muted natural colors, melancholic mood",
+      scary: "dramatic shadows, intense contrast, moody atmosphere",
     };
 
-    const emotionDesc = emotionDescriptors[emotion as keyof typeof emotionDescriptors] || "dreamlike";
+    const emotionDesc = emotionDescriptors[emotion as keyof typeof emotionDescriptors] || "natural lighting";
     
-    const prompt = `Create a ${emotionDesc} dreamscape image representing: ${dreamText}. 
-    Style: cosmic, ethereal, surreal, magical, with purple and blue cosmic tones. 
-    Ultra high resolution dream visualization. ${tags ? `Theme elements: ${tags.join(", ")}` : ""}`;
+    const prompt = `Create a photorealistic, Instagram-worthy image of: ${dreamText}. 
+    Style: Cinematic photography, ultra high resolution, sharp details, ${emotionDesc}. 
+    Professional photography quality with natural colors and realistic lighting. ${tags ? `Include these elements naturally: ${tags.join(", ")}` : ""}
+    Make it look like a real photograph, not a painting or illustration.`;
 
     console.log("Calling Lovable AI with prompt:", prompt);
 
@@ -91,12 +92,12 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash-image",
+          model: "google/gemini-3-pro-image-preview",
           messages: [
             {
               role: "user",
               content: prompt,
-            },
+            }
           ],
           modalities: ["image", "text"],
         }),
