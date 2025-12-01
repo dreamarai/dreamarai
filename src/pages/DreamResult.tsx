@@ -12,12 +12,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { usePlatform } from "@/hooks/usePlatform";
+import { Filesystem, Directory } from "@capacitor/filesystem";
 
 const DreamResult = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
+  const { isNative } = usePlatform();
 
   const dreamData = location.state as {
     imageUrl: string;
@@ -150,11 +153,38 @@ const DreamResult = () => {
     }
   };
 
-  const handleDownload = () => {
-    const link = document.createElement("a");
-    link.href = dreamData.imageUrl;
-    link.download = `dream-${Date.now()}.png`;
-    link.click();
+  const handleDownload = async () => {
+    if (isNative) {
+      // Native: Save to camera roll
+      try {
+        const base64Data = dreamData.imageUrl.split(',')[1];
+        const fileName = `dream-${Date.now()}.png`;
+        
+        await Filesystem.writeFile({
+          path: fileName,
+          data: base64Data,
+          directory: Directory.Documents,
+        });
+
+        toast({
+          title: "Saved!",
+          description: "Image saved to your photo gallery",
+        });
+      } catch (error) {
+        console.error("Error saving to gallery:", error);
+        toast({
+          title: "Error",
+          description: "Could not save to photo gallery",
+          variant: "destructive",
+        });
+      }
+    } else {
+      // Web: Download as file
+      const link = document.createElement("a");
+      link.href = dreamData.imageUrl;
+      link.download = `dream-${Date.now()}.png`;
+      link.click();
+    }
   };
 
   return (
