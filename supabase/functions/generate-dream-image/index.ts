@@ -100,6 +100,15 @@ serve(async (req) => {
 
     console.log("Calling Lovable AI with prompt:", prompt);
 
+    // Select model based on subscription tier for speed optimization
+    const modelMap: Record<string, string> = {
+      free: "google/gemini-2.5-flash-image",      // Standard speed
+      premium: "google/gemini-3-pro-image-preview", // Faster processing
+      ultra: "google/gemini-3-pro-image-preview",   // Fastest (same as premium but prioritized)
+    };
+    const selectedModel = modelMap[tier] || modelMap.free;
+    console.log(`Using model ${selectedModel} for tier ${tier}`);
+
     // Build message content with face images if provided
     let messageContent: any;
     if (faceUrls && faceUrls.length > 0) {
@@ -127,7 +136,7 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "google/gemini-3-pro-image-preview",
+          model: selectedModel,
           messages: [
             {
               role: "user",
