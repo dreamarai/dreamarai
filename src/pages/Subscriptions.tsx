@@ -7,10 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { ArrowLeft, Check, Crown, Sparkles, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { usePlatform } from "@/hooks/usePlatform";
+import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 
 const Subscriptions = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isNative, isIOS, isAndroid, platform } = usePlatform();
   const [currentTier, setCurrentTier] = useState<string>("free");
   const [loading, setLoading] = useState(true);
 
@@ -126,34 +129,80 @@ const Subscriptions = () => {
     }
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session) {
-        toast({
-          title: "Not authenticated",
-          description: "Please log in to upgrade your subscription",
-          variant: "destructive",
-        });
-        navigate("/auth");
-        return;
-      }
-
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId },
-      });
-
-      if (error) throw error;
-
-      if (data?.url) {
-        window.open(data.url, "_blank");
+      // Use native IAP on mobile, Stripe on web
+      if (isNative) {
+        await handleNativeIAP(tier);
+      } else {
+        await handleStripeCheckout(priceId);
       }
     } catch (error) {
-      console.error("Error creating checkout:", error);
+      console.error("Error during upgrade:", error);
       toast({
         title: "Error",
         description: "Failed to start checkout process",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleNativeIAP = async (tier: string) => {
+    try {
+      let productId: string;
+      
+      if (tier === "premium") {
+        productId = isIOS ? IAP_PRODUCTS.premium.ios : IAP_PRODUCTS.premium.android;
+      } else if (tier === "ultra") {
+        productId = isIOS ? IAP_PRODUCTS.ultra.ios : IAP_PRODUCTS.ultra.android;
+      } else {
+        throw new Error("Invalid tier for IAP");
+      }
+
+      toast({
+        title: "Opening purchase flow",
+        description: `Connecting to ${isIOS ? 'App Store' : 'Google Play'}...`,
+      });
+
+      await purchaseProduct(productId);
+
+      toast({
+        title: "Purchase successful!",
+        description: "Your subscription has been activated.",
+      });
+
+      await fetchProfile();
+    } catch (error: any) {
+      if (error.message?.includes('cancelled')) {
+        toast({
+          title: "Purchase cancelled",
+          description: "You cancelled the purchase.",
+        });
+      } else {
+        throw error;
+      }
+    }
+  };
+
+  const handleStripeCheckout = async (priceId: string) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    if (!session) {
+      toast({
+        title: "Not authenticated",
+        description: "Please log in to upgrade your subscription",
+        variant: "destructive",
+      });
+      navigate("/auth");
+      return;
+    }
+
+    const { data, error } = await supabase.functions.invoke("create-checkout", {
+      body: { priceId },
+    });
+
+    if (error) throw error;
+
+    if (data?.url) {
+      window.open(data.url, "_blank");
     }
   };
 
@@ -183,6 +232,11 @@ const Subscriptions = () => {
             <p className="text-muted-foreground">
               Unlock the full power of your dreams
             </p>
+            {isNative && (
+              <Badge variant="secondary" className="mt-2">
+                {isIOS ? 'App Store' : 'Google Play'} Billing
+              </Badge>
+            )}
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
