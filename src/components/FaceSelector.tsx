@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { Plus, X, Check } from "lucide-react";
+import { Plus, X, Check, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
+import { detectAndExtractFaces } from "@/lib/faceDetection";
 
 interface Face {
   id: string;
@@ -72,6 +73,20 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
 
     setUploading(true);
     try {
+      // Detect faces in the image
+      toast({
+        title: "Detecting faces...",
+        description: "Analyzing your photo for faces",
+      });
+
+      const detectedFaces = await detectAndExtractFaces(file);
+      
+      toast({
+        title: `Found ${detectedFaces.length} face${detectedFaces.length > 1 ? 's' : ''}!`,
+        description: "Uploading to your collection...",
+      });
+
+      // Upload each detected face
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         toast({
@@ -82,46 +97,74 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
         return;
       }
 
-      // Upload to storage
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
-      
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("face-images")
-        .upload(fileName, file);
+      const newFaces: any[] = [];
+      const baseName = file.name.split(".")[0];
 
-      if (uploadError) throw uploadError;
+      // Upload each detected face
+      for (let i = 0; i < detectedFaces.length; i++) {
+        const face = detectedFaces[i];
+        const faceBlob = face.blob;
+        
+        // Upload to storage
+        const fileName = `${user.id}/${Date.now()}_face${i + 1}.jpg`;
+        
+        const { error: uploadError } = await supabase.storage
+          .from("face-images")
+          .upload(fileName, faceBlob);
 
-      // Get public URL
-      const { data: { publicUrl } } = supabase.storage
-        .from("face-images")
-        .getPublicUrl(fileName);
+        if (uploadError) {
+          console.error(`Error uploading face ${i + 1}:`, uploadError);
+          continue;
+        }
 
-      // Save to database
-      const { data: faceData, error: dbError } = await supabase
-        .from("user_faces")
-        .insert({
-          user_id: user.id,
-          face_image_url: publicUrl,
-          face_name: file.name.split(".")[0],
-        })
-        .select()
-        .single();
+        // Get public URL
+        const { data: { publicUrl } } = supabase.storage
+          .from("face-images")
+          .getPublicUrl(fileName);
 
-      if (dbError) throw dbError;
+        // Save to database
+        const faceName = detectedFaces.length > 1 
+          ? `${baseName} - Face ${i + 1}`
+          : baseName;
 
-      setFaces([faceData, ...faces]);
-      toast({
-        title: "Face uploaded!",
-        description: "Your face has been saved successfully",
-      });
+        const { data: faceData, error: dbError } = await supabase
+          .from("user_faces")
+          .insert({
+            user_id: user.id,
+            face_image_url: publicUrl,
+            face_name: faceName,
+          })
+          .select()
+          .single();
+
+        if (!dbError && faceData) {
+          newFaces.push(faceData);
+        }
+      }
+
+      if (newFaces.length > 0) {
+        setFaces([...newFaces, ...faces]);
+        toast({
+          title: `${newFaces.length} face${newFaces.length > 1 ? 's' : ''} uploaded!`,
+          description: "Your faces have been saved successfully",
+        });
+      }
     } catch (error: any) {
       console.error("Error uploading face:", error);
-      toast({
-        title: "Upload failed",
-        description: error.message || "Could not upload face",
-        variant: "destructive",
-      });
+      
+      if (error.message?.includes('No faces detected')) {
+        toast({
+          title: "No faces detected",
+          description: "Could not detect any faces in this image. Try a photo with clear faces.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Upload failed",
+          description: error.message || "Could not upload face",
+          variant: "destructive",
+        });
+      }
     } finally {
       setUploading(false);
       // Reset input
@@ -196,10 +239,13 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
             {uploading ? (
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
             ) : (
-              <Plus className="w-6 h-6 text-primary" />
+              <Users className="w-6 h-6 text-primary" />
             )}
           </motion.div>
         </label>
+        <p className="text-xs text-muted-foreground text-center mt-2">
+          Upload group photos - we'll detect and save each face separately
+        </p>
 
         {/* Existing faces */}
         <AnimatePresence>
