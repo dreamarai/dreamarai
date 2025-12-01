@@ -13,7 +13,7 @@ serve(async (req) => {
   }
 
   try {
-    const { dreamText, emotion, tags, userId, style } = await req.json();
+    const { dreamText, emotion, tags, userId, style, faceUrls } = await req.json();
     
     console.log("Generating dream image for user:", userId);
     console.log("Dream text:", dreamText);
@@ -81,20 +81,43 @@ serve(async (req) => {
     
     // Build prompt based on chosen style
     let prompt: string;
+    const faceInstruction = faceUrls && faceUrls.length > 0 
+      ? `IMPORTANT: Include the face(s) from the provided reference image(s) in the scene. Make sure the face(s) are clearly visible and integrated naturally into the dream scenario.` 
+      : "";
+    
     if (style === "real") {
       prompt = `Create a photorealistic, Instagram-worthy image of: ${dreamText}. 
       Style: Cinematic photography, ultra high resolution, sharp details, ${emotionDesc}. 
       Professional photography quality with natural colors and realistic lighting. ${tags ? `Include these elements naturally: ${tags.join(", ")}` : ""}
+      ${faceInstruction}
       Make it look like a real photograph, not a painting or illustration.`;
     } else {
       // Animated style - more artistic and dream-like
       prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. 
       Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. 
       High quality digital art with painterly effects and magical atmosphere. ${tags ? `Include these elements: ${tags.join(", ")}` : ""}
+      ${faceInstruction}
       Make it look like a stylized animated dream sequence with rich visual storytelling.`;
     }
 
     console.log("Calling Lovable AI with prompt:", prompt);
+
+    // Build message content with face images if provided
+    let messageContent: any;
+    if (faceUrls && faceUrls.length > 0) {
+      messageContent = [
+        {
+          type: "text",
+          text: prompt,
+        },
+        ...faceUrls.map((url: string) => ({
+          type: "image_url",
+          image_url: { url },
+        })),
+      ];
+    } else {
+      messageContent = prompt;
+    }
 
     // Call Lovable AI image generation
     const response = await fetch(
@@ -110,7 +133,7 @@ serve(async (req) => {
           messages: [
             {
               role: "user",
-              content: prompt,
+              content: messageContent,
             }
           ],
           modalities: ["image", "text"],

@@ -5,14 +5,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
+import { FaceSelector } from "@/components/FaceSelector";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle, Image, Palette } from "lucide-react";
-import { useState, useRef } from "react";
+import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle, Image, Palette, Users } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
+import { purchaseProduct } from "@/lib/iap";
 
 const DreamJournal = () => {
   const navigate = useNavigate();
@@ -24,8 +26,87 @@ const DreamJournal = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [imageStyle, setImageStyle] = useState<"animated" | "real">("animated");
+  const [insertFace, setInsertFace] = useState(false);
+  const [selectedFaces, setSelectedFaces] = useState<string[]>([]);
+  const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
+  const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    checkUserTier();
+  }, []);
+
+  const checkUserTier = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("subscription_tier, face_feature_unlocked")
+        .eq("id", user.id)
+        .single();
+
+      if (profile) {
+        setUserTier(profile.subscription_tier || "free");
+        setFaceFeatureUnlocked(profile.face_feature_unlocked || false);
+      }
+    } catch (error) {
+      console.error("Error checking user tier:", error);
+    }
+  };
+
+  const handleFaceToggle = async (checked: boolean) => {
+    if (userTier === "free" && !faceFeatureUnlocked) {
+      // Show IAP prompt
+      toast({
+        title: "Unlock Face Insertion",
+        description: "Add faces to your dreams for £0.99",
+      });
+
+      try {
+        // Attempt IAP purchase
+        if (isNative) {
+          const result = await purchaseProduct("com.dreamarai.watermark.removal");
+          if (result) {
+            // Update database
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+              await supabase
+                .from("profiles")
+                .update({ face_feature_unlocked: true })
+                .eq("id", user.id);
+              
+              setFaceFeatureUnlocked(true);
+              setInsertFace(true);
+              toast({
+                title: "Feature unlocked!",
+                description: "You can now add faces to your dreams",
+              });
+            }
+          }
+        } else {
+          // Web fallback - show message
+          toast({
+            title: "Feature unavailable",
+            description: "Face insertion is only available via in-app purchase on mobile",
+            variant: "destructive",
+          });
+        }
+      } catch (error: any) {
+        console.error("IAP error:", error);
+        toast({
+          title: "Purchase failed",
+          description: "Could not complete purchase",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    setInsertFace(checked);
+  };
 
   const handleGenerateImage = async () => {
     if (!description) {
@@ -90,6 +171,19 @@ const DreamJournal = () => {
         console.error("Error generating tags:", error);
       }
 
+      // Get face URLs if faces are selected
+      let faceUrls: string[] = [];
+      if (insertFace && selectedFaces.length > 0) {
+        const { data: facesData } = await supabase
+          .from("user_faces")
+          .select("face_image_url")
+          .in("id", selectedFaces);
+        
+        if (facesData) {
+          faceUrls = facesData.map(f => f.face_image_url);
+        }
+      }
+
       const { data, error } = await supabase.functions.invoke("generate-dream-image", {
         body: {
           dreamText: description,
@@ -97,6 +191,7 @@ const DreamJournal = () => {
           tags: tagsArray,
           userId: user.id,
           style: imageStyle,
+          faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
         },
       });
 
@@ -356,6 +451,40 @@ const DreamJournal = () => {
                         <strong>Tip:</strong> Real images work best when uploading faces or creating images with specific people
                       </p>
                     </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <Label className="mb-3 block">Insert Face</Label>
+                <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
+                  <div className="flex items-center gap-3">
+                    <Users className="h-5 w-5 text-primary" />
+                    <div>
+                      <p className="font-medium">
+                        Add faces to your dream
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {userTier === "free" && !faceFeatureUnlocked
+                          ? "£0.99 one-time unlock"
+                          : "Include specific people"}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch 
+                    checked={insertFace}
+                    onCheckedChange={handleFaceToggle}
+                    disabled={userTier === "free" && !faceFeatureUnlocked}
+                    className={userTier === "free" && !faceFeatureUnlocked ? "opacity-50" : ""}
+                  />
+                </div>
+                
+                {insertFace && (userTier !== "free" || faceFeatureUnlocked) && (
+                  <div className="mt-4">
+                    <FaceSelector 
+                      selectedFaces={selectedFaces}
+                      onFacesChange={setSelectedFaces}
+                    />
                   </div>
                 )}
               </div>
