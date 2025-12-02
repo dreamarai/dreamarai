@@ -63,9 +63,10 @@ const Subscriptions = () => {
         "Basic dream journal",
       ],
       boltOns: [
+        "Extra dreams: £0.24 (watermarked)",
+        "Remove watermark: +£0.49",
+        "Add face: +£0.99 per image",
         "Videos: £2.99 each",
-        "Remove watermark: £0.49 each",
-        "Add face: £0.99 per image",
       ],
     },
     {
@@ -79,13 +80,16 @@ const Subscriptions = () => {
       features: [
         "30 dreams per month",
         "No watermarks",
+        "Free face insertion included",
         "Faster generation",
         "Full trending map access",
       ],
       boltOns: [
+        "Extra dreams: £0.24 (no watermark)",
+        "Add face to extras: +£0.99",
         "Videos: £2.99 each",
-        "Add face: £0.99 per image",
       ],
+      note: "Face insertion included in your 30 monthly dreams",
     },
     {
       tier: "ultra",
@@ -295,6 +299,12 @@ const Subscriptions = () => {
                       </div>
                     )}
 
+                    {plan.note && (
+                      <div className="mb-4 p-2 bg-secondary/20 rounded-md">
+                        <p className="text-xs text-secondary font-medium">✨ {plan.note}</p>
+                      </div>
+                    )}
+
                     <Button
                       onClick={() => handleUpgrade(plan.tier, plan.priceId)}
                       disabled={isCurrent || plan.tier === "free"}
@@ -311,7 +321,12 @@ const Subscriptions = () => {
 
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">All Bolt-On Prices</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="space-y-1">
+                <p className="font-medium">Extra Dream</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.additionalDream.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">per image</p>
+              </div>
               <div className="space-y-1">
                 <p className="font-medium">Remove Watermark</p>
                 <p className="text-2xl font-bold">£{BOLT_ONS.watermarkRemoval.price.toFixed(2)}</p>
@@ -331,6 +346,23 @@ const Subscriptions = () => {
                 <p className="font-medium">Video</p>
                 <p className="text-2xl font-bold">£{BOLT_ONS.videoUltra.price.toFixed(2)}</p>
                 <p className="text-sm text-muted-foreground">Ultra tier</p>
+              </div>
+            </div>
+
+            <div className="mt-6 p-4 bg-muted/30 rounded-lg">
+              <h4 className="font-medium mb-2">How Extra Dreams Work</h4>
+              <div className="grid md:grid-cols-2 gap-4 text-sm text-muted-foreground">
+                <div>
+                  <p className="font-medium text-foreground">Free Members</p>
+                  <p>£0.24 = watermarked image</p>
+                  <p>+£0.49 to remove watermark</p>
+                  <p>+£0.99 to add faces</p>
+                </div>
+                <div>
+                  <p className="font-medium text-foreground">Premium Members</p>
+                  <p>£0.24 = unwatermarked image</p>
+                  <p>+£0.99 to add faces</p>
+                </div>
               </div>
             </div>
           </Card>
