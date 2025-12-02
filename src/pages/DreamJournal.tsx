@@ -7,7 +7,7 @@ import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
 import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Film } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,9 +33,6 @@ const DreamJournal = () => {
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
   const [hasPaidFace, setHasPaidFace] = useState(false); // One-time face payment for this session
-  const [generateVideo, setGenerateVideo] = useState(false);
-  const [videoLength, setVideoLength] = useState(5);
-  const [videoFeatureUnlocked, setVideoFeatureUnlocked] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -61,14 +58,13 @@ const DreamJournal = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier, face_feature_unlocked, video_feature_unlocked")
+        .select("subscription_tier, face_feature_unlocked")
         .eq("id", user.id)
         .single();
 
       if (profile) {
         setUserTier(profile.subscription_tier || "free");
         setFaceFeatureUnlocked(profile.face_feature_unlocked || false);
-        setVideoFeatureUnlocked(profile.video_feature_unlocked || false);
       }
     } catch (error) {
       console.error("Error checking user tier:", error);
@@ -145,55 +141,6 @@ const DreamJournal = () => {
         });
       }
     }
-  };
-
-  const handleVideoToggle = async (checked: boolean) => {
-    const canAccessVideo = userTier === "ultra" || videoFeatureUnlocked;
-    
-    if (!canAccessVideo) {
-      toast({
-        title: "Unlock Video Generation",
-        description: "Create 5-10 second dream videos for £1.99 (one-time use)",
-      });
-
-      try {
-        if (isNative) {
-          const result = await purchaseProduct("com.dreamarai.video.generation");
-          if (result) {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-              await supabase
-                .from("profiles")
-                .update({ video_feature_unlocked: true })
-                .eq("id", user.id);
-              
-              setVideoFeatureUnlocked(true);
-              setGenerateVideo(true);
-              toast({
-                title: "Video unlocked!",
-                description: "You can now generate one video",
-              });
-            }
-          }
-        } else {
-          toast({
-            title: "Feature unavailable",
-            description: "Video generation is only available via in-app purchase on mobile or Ultra subscription",
-            variant: "destructive",
-          });
-        }
-      } catch (error: any) {
-        console.error("IAP error:", error);
-        toast({
-          title: "Purchase failed",
-          description: "Could not complete purchase",
-          variant: "destructive",
-        });
-      }
-      return;
-    }
-
-    setGenerateVideo(checked);
   };
 
   const handleGenerateImage = async () => {
@@ -290,21 +237,9 @@ const DreamJournal = () => {
           userId: user.id,
           style: imageStyle,
           faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
-          hasPaidFace: hasPaidFace, // Pass face payment status
-          generateVideo: generateVideo,
-          videoLength: generateVideo ? videoLength : undefined,
+          hasPaidFace: hasPaidFace,
         },
       });
-
-      // Reset video consumable if used
-      if (generateVideo && videoFeatureUnlocked && userTier !== "ultra") {
-        await supabase
-          .from("profiles")
-          .update({ video_feature_unlocked: false })
-          .eq("id", user.id);
-        setVideoFeatureUnlocked(false);
-        setGenerateVideo(false);
-      }
 
       if (error) {
         if (error.message?.includes("429") || data?.error === "Generation limit reached") {
@@ -603,52 +538,6 @@ const DreamJournal = () => {
                   </div>
                 )}
 
-                <Label className="mb-3 block mt-4">Generate Video</Label>
-                <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
-                  <div className="flex items-center gap-3">
-                    <Film className="h-5 w-5 text-primary" />
-                    <div>
-                      <p className="font-medium">
-                        Create animated video
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {userTier === "ultra" 
-                          ? "5-10 second dream videos"
-                          : videoFeatureUnlocked
-                          ? "One-time use available"
-                          : "£1.99 per video (Ultra unlimited)"}
-                      </p>
-                    </div>
-                  </div>
-                  <Switch 
-                    checked={generateVideo}
-                    onCheckedChange={handleVideoToggle}
-                    disabled={userTier !== "ultra" && !videoFeatureUnlocked}
-                    className={(userTier !== "ultra" && !videoFeatureUnlocked) ? "opacity-50" : ""}
-                  />
-                </div>
-                
-                {generateVideo && (userTier === "ultra" || videoFeatureUnlocked) && (
-                  <div className="mt-4 p-4 border border-border rounded-lg bg-card/50">
-                    <Label htmlFor="video-length" className="mb-2 block">
-                      Video Length: {videoLength} seconds
-                    </Label>
-                    <input
-                      id="video-length"
-                      type="range"
-                      min="5"
-                      max="10"
-                      step="1"
-                      value={videoLength}
-                      onChange={(e) => setVideoLength(Number(e.target.value))}
-                      className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
-                    />
-                    <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                      <span>5s</span>
-                      <span>10s</span>
-                    </div>
-                  </div>
-                )}
               </div>
 
               <Button
