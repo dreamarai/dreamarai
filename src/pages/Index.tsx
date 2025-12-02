@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { BookOpen, Map, Settings, User, Sparkles, Eye, TrendingUp } from "lucide-react";
+import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
 
@@ -133,10 +133,10 @@ const Index = () => {
       gradient: "from-secondary to-primary",
     },
     {
-      icon: User,
-      title: "Profile",
-      description: "Your account",
-      path: "/profile",
+      icon: Crown,
+      title: "Subscriptions",
+      description: "Plans & bolt-ons",
+      path: "/subscriptions",
       gradient: "from-primary to-accent",
     },
   ];
