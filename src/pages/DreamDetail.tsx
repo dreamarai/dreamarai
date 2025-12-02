@@ -1,26 +1,71 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
+import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 
 const DreamDetail = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { isNative } = usePlatform();
+  const { isNative, isIOS } = usePlatform();
   const [dream, setDream] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchDream();
-  }, [id]);
+    fetchProfile();
+    
+    // Check for bolt-on success
+    const boltOnSuccess = searchParams.get("bolt_on_success");
+    if (boltOnSuccess) {
+      handleBoltOnSuccess(boltOnSuccess);
+    }
+  }, [id, searchParams]);
+
+  const handleBoltOnSuccess = async (boltOnType: string) => {
+    toast({
+      title: "Purchase successful!",
+      description: `Your ${boltOnType.replace("_", " ")} has been applied.`,
+    });
+    
+    // Update dream based on bolt-on type
+    if (boltOnType === "watermark_removal") {
+      await supabase
+        .from("dreams")
+        .update({ has_watermark: false })
+        .eq("id", id);
+    }
+    
+    // Refresh dream data
+    fetchDream();
+  };
+
+  const fetchProfile = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      const { data } = await supabase
+        .from("profiles")
+        .select("subscription_tier, face_feature_unlocked")
+        .eq("id", user.id)
+        .single();
+      
+      setProfile(data);
+    } catch (error) {
+      console.error("Error fetching profile:", error);
+    }
+  };
 
   const fetchDream = async () => {
     try {
@@ -68,39 +113,44 @@ const DreamDetail = () => {
     }
   };
 
-  const handleRemoveWatermark = async () => {
+  const handleBoltOnPurchase = async (boltOnType: string, priceId: string) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
         toast({
           title: "Not authenticated",
-          description: "Please log in to remove watermark",
+          description: "Please log in to make a purchase",
           variant: "destructive",
         });
         navigate("/auth");
         return;
       }
 
-      // Use native IAP on mobile, Stripe on web
       if (isNative) {
         // Native in-app purchase
-        const result = await purchaseProduct(IAP_PRODUCTS.watermarkRemoval.ios);
-        
-        if (result) {
-          toast({
-            title: "Purchase successful!",
-            description: "Watermark has been removed from your dream",
-          });
-          // Refresh dream to show without watermark
-          await fetchDream();
+        let productId: string;
+        if (boltOnType === "watermark_removal") {
+          productId = isIOS ? IAP_PRODUCTS.watermarkRemoval.ios : IAP_PRODUCTS.watermarkRemoval.android;
+        } else if (boltOnType === "video_generation") {
+          productId = isIOS ? IAP_PRODUCTS.videoGeneration.ios : IAP_PRODUCTS.videoGeneration.android;
+        } else {
+          throw new Error("Unknown bolt-on type");
         }
+        
+        await purchaseProduct(productId);
+        toast({
+          title: "Purchase successful!",
+          description: "Your purchase has been applied.",
+        });
+        fetchDream();
       } else {
         // Web Stripe checkout
-        const { data, error } = await supabase.functions.invoke("create-payment", {
+        const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
           body: { 
-            priceId: "price_1SZUKTApqtTDRZX8dTdnP52W",
+            priceId,
             dreamId: id,
+            boltOnType,
           },
         });
 
@@ -120,6 +170,16 @@ const DreamDetail = () => {
     }
   };
 
+  const getVideoPrice = () => {
+    const tier = profile?.subscription_tier || "free";
+    if (tier === "ultra") {
+      return { price: BOLT_ONS.runwayVideo.price, priceId: BOLT_ONS.runwayVideo.priceId, provider: "Runway Gen-3" };
+    } else if (tier === "premium") {
+      return { price: BOLT_ONS.pikaVideoPremium.price, priceId: BOLT_ONS.pikaVideoPremium.priceId, provider: "Pika" };
+    }
+    return { price: BOLT_ONS.pikaVideoFree.price, priceId: BOLT_ONS.pikaVideoFree.priceId, provider: "Pika" };
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
@@ -137,6 +197,9 @@ const DreamDetail = () => {
     calm: "😌",
     happy: "😊",
   };
+
+  const tier = profile?.subscription_tier || "free";
+  const videoInfo = getVideoPrice();
 
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
@@ -173,8 +236,10 @@ const DreamDetail = () => {
                   />
                 )}
                 {dream.has_watermark && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px] pointer-events-none">
-                    <span className="text-white/50 text-2xl font-bold tracking-wider">DREAMARAI</span>
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="text-white/30 text-4xl font-bold tracking-widest rotate-[-15deg]">
+                      DREAMARAI
+                    </span>
                   </div>
                 )}
               </div>
@@ -217,38 +282,79 @@ const DreamDetail = () => {
                 </div>
               )}
 
-              {dream.has_watermark && (
-                <Card className="p-4 bg-primary/10 border-primary/20">
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium mb-1">This dream has a watermark</p>
-                        <p className="text-xs text-muted-foreground">
-                          Upgrade to Premium or Ultra to remove watermarks from your dream images
-                        </p>
+              {/* Bolt-on Options */}
+              <div className="space-y-3 pt-4">
+                {/* Watermark Removal */}
+                {dream.has_watermark && (
+                  <Card className="p-4 bg-primary/5 border-primary/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-start gap-3">
+                        <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Remove Watermark</p>
+                          <p className="text-xs text-muted-foreground">
+                            Get the clean version of this dream image
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex gap-2">
                       <Button 
                         size="sm" 
-                        variant="outline"
-                        onClick={handleRemoveWatermark}
-                        className="flex-1"
+                        onClick={() => handleBoltOnPurchase("watermark_removal", BOLT_ONS.watermarkRemoval.priceId)}
                       >
-                        Remove Watermark (£0.49)
-                      </Button>
-                      <Button 
-                        size="sm"
-                        onClick={() => navigate("/subscriptions")}
-                        className="flex-1 bg-primary hover:bg-primary/90"
-                      >
-                        Upgrade to Remove Permanently
+                        £{BOLT_ONS.watermarkRemoval.price.toFixed(2)}
                       </Button>
                     </div>
-                  </div>
-                </Card>
-              )}
+                  </Card>
+                )}
+
+                {/* Video Generation */}
+                {!dream.ai_video_url && dream.ai_image_url && (
+                  <Card className="p-4 bg-secondary/5 border-secondary/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-start gap-3">
+                        <Video className="h-5 w-5 text-secondary flex-shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Generate Video</p>
+                          <p className="text-xs text-muted-foreground">
+                            Create a video from this dream using {videoInfo.provider}
+                          </p>
+                        </div>
+                      </div>
+                      <Button 
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleBoltOnPurchase("video_generation", videoInfo.priceId)}
+                      >
+                        £{videoInfo.price.toFixed(2)}
+                      </Button>
+                    </div>
+                  </Card>
+                )}
+
+                {/* Face Insertion (if not already applied) */}
+                {!dream.has_face && tier !== "ultra" && (
+                  <Card className="p-4 bg-accent/5 border-accent/20">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-start gap-3">
+                        <User className="h-5 w-5 text-accent flex-shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Add Your Face</p>
+                          <p className="text-xs text-muted-foreground">
+                            Regenerate this dream with your face
+                          </p>
+                        </div>
+                      </div>
+                      <Button 
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleBoltOnPurchase("face_insertion", BOLT_ONS.faceInsertion.priceId)}
+                      >
+                        £{BOLT_ONS.faceInsertion.price.toFixed(2)}
+                      </Button>
+                    </div>
+                  </Card>
+                )}
+              </div>
 
               <div className="flex gap-2 pt-4 border-t border-border">
                 {dream.ai_image_url && (

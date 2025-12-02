@@ -1,14 +1,13 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
 import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Tag, Mic, StopCircle, Image, Palette, Users, Film } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Film } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,11 +15,13 @@ import { Switch } from "@/components/ui/switch";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
+import { BOLT_ONS } from "@/lib/pricing";
 
 const DreamJournal = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { isNative } = usePlatform();
+  const { isNative, isIOS } = usePlatform();
   const [description, setDescription] = useState("");
   const [emotion, setEmotion] = useState(50);
   const [generating, setGenerating] = useState(false);
@@ -31,6 +32,7 @@ const DreamJournal = () => {
   const [selectedFaces, setSelectedFaces] = useState<string[]>([]);
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
+  const [hasPaidFace, setHasPaidFace] = useState(false); // One-time face payment for this session
   const [generateVideo, setGenerateVideo] = useState(false);
   const [videoLength, setVideoLength] = useState(5);
   const [videoFeatureUnlocked, setVideoFeatureUnlocked] = useState(false);
@@ -39,7 +41,18 @@ const DreamJournal = () => {
 
   useEffect(() => {
     checkUserTier();
-  }, []);
+    
+    // Check for face payment success from URL
+    const facePaid = searchParams.get("face_paid");
+    if (facePaid === "true") {
+      setHasPaidFace(true);
+      setInsertFace(true);
+      toast({
+        title: "Face feature unlocked!",
+        description: "You can now add faces to this dream",
+      });
+    }
+  }, [searchParams]);
 
   const checkUserTier = async () => {
     try {
@@ -63,54 +76,75 @@ const DreamJournal = () => {
   };
 
   const handleFaceToggle = async (checked: boolean) => {
-    if (userTier === "free" && !faceFeatureUnlocked) {
-      // Show IAP prompt
+    // Ultra tier gets free face insertion
+    if (userTier === "ultra") {
+      setInsertFace(checked);
+      return;
+    }
+    
+    // If already paid for this session or feature unlocked
+    if (hasPaidFace || faceFeatureUnlocked) {
+      setInsertFace(checked);
+      return;
+    }
+    
+    // Need to pay for face insertion
+    if (checked) {
       toast({
         title: "Unlock Face Insertion",
         description: "Add faces to your dreams for £0.99",
       });
 
       try {
-        // Attempt IAP purchase
         if (isNative) {
-          const result = await purchaseProduct("com.dreamarai.watermark.removal");
+          // Native in-app purchase
+          const result = await purchaseProduct(isIOS ? "com.dreamarai.face.insertion" : "com.dreamarai.face.insertion");
           if (result) {
-            // Update database
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-              await supabase
-                .from("profiles")
-                .update({ face_feature_unlocked: true })
-                .eq("id", user.id);
-              
-              setFaceFeatureUnlocked(true);
-              setInsertFace(true);
-              toast({
-                title: "Feature unlocked!",
-                description: "You can now add faces to your dreams",
-              });
-            }
+            setHasPaidFace(true);
+            setInsertFace(true);
+            toast({
+              title: "Feature unlocked!",
+              description: "You can now add faces to your dreams",
+            });
           }
         } else {
-          // Web fallback - show message
-          toast({
-            title: "Feature unavailable",
-            description: "Face insertion is only available via in-app purchase on mobile",
-            variant: "destructive",
+          // Web Stripe checkout
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!session) {
+            navigate("/auth");
+            return;
+          }
+          
+          const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+            body: { 
+              priceId: BOLT_ONS.faceInsertion.priceId,
+              dreamId: "pending", // Will be created after payment
+              boltOnType: "face_insertion",
+            },
           });
+
+          if (error) throw error;
+
+          if (data?.url) {
+            // Store current state and redirect
+            sessionStorage.setItem("pendingDream", JSON.stringify({
+              description,
+              emotion,
+              imageStyle,
+              selectedFaces,
+            }));
+            window.location.href = data.url.replace("dream/pending", "journal") + "&face_paid=true";
+          }
         }
-      } catch (error: any) {
-        console.error("IAP error:", error);
+      } catch (error) {
+        console.error("Payment error:", error);
         toast({
           title: "Purchase failed",
           description: "Could not complete purchase",
           variant: "destructive",
         });
       }
-      return;
     }
-
-    setInsertFace(checked);
   };
 
   const handleVideoToggle = async (checked: boolean) => {
@@ -256,6 +290,7 @@ const DreamJournal = () => {
           userId: user.id,
           style: imageStyle,
           faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
+          hasPaidFace: hasPaidFace, // Pass face payment status
           generateVideo: generateVideo,
           videoLength: generateVideo ? videoLength : undefined,
         },
@@ -545,21 +580,21 @@ const DreamJournal = () => {
                         Add faces to your dream
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {userTier === "free" && !faceFeatureUnlocked
-                          ? "£0.99 one-time unlock"
-                          : "Include specific people"}
+                        {userTier === "ultra" 
+                          ? "Free with Ultra"
+                          : hasPaidFace || faceFeatureUnlocked
+                          ? "Include specific people"
+                          : "£0.99 per image"}
                       </p>
                     </div>
                   </div>
                   <Switch 
                     checked={insertFace}
                     onCheckedChange={handleFaceToggle}
-                    disabled={userTier === "free" && !faceFeatureUnlocked}
-                    className={userTier === "free" && !faceFeatureUnlocked ? "opacity-50" : ""}
                   />
                 </div>
                 
-                {insertFace && (userTier !== "free" || faceFeatureUnlocked) && (
+                {insertFace && (userTier === "ultra" || hasPaidFace || faceFeatureUnlocked) && (
                   <div className="mt-4">
                     <FaceSelector 
                       selectedFaces={selectedFaces}
