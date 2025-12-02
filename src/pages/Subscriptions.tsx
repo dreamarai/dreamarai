@@ -9,11 +9,12 @@ import { ArrowLeft, Check, Crown, Sparkles, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
+import { SUBSCRIPTION_TIERS, BOLT_ONS } from "@/lib/pricing";
 
 const Subscriptions = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { isNative, isIOS, isAndroid, platform } = usePlatform();
+  const { isNative, isIOS } = usePlatform();
   const [currentTier, setCurrentTier] = useState<string>("free");
   const [loading, setLoading] = useState(true);
 
@@ -56,15 +57,15 @@ const Subscriptions = () => {
       icon: Sparkles,
       color: "text-muted-foreground",
       features: [
-        "3 dream images per week",
-        "Watermark on images",
-        "Basic dream log",
-        "Limited trending map",
+        "3 dreams per week",
+        "Watermarked images",
+        "Ideogram AI images",
+        "Basic dream journal",
       ],
-      limitations: [
-        "No face insertion",
-        "No video generation",
-        "No analytics",
+      boltOns: [
+        "Videos via Pika: £2.49 each",
+        "Remove watermark: £0.49 each",
+        "Add face: £0.99 per image",
       ],
     },
     {
@@ -72,19 +73,18 @@ const Subscriptions = () => {
       name: "Premium",
       price: "£4.99",
       period: "month",
-      priceId: "price_1SZUJtApqtTDRZX8YWAvq6Vb",
+      priceId: SUBSCRIPTION_TIERS.premium.priceId,
       icon: Zap,
       color: "text-secondary",
       features: [
-        "15 dream images per week",
-        "No watermark",
-        "Face insertion included",
+        "30 dreams per month",
+        "No watermarks",
+        "Faster generation",
         "Full trending map access",
-        "Faster generation queue",
-        "Weekly dream analytics",
       ],
-      limitations: [
-        "Video generation: £1.99 each",
+      boltOns: [
+        "Videos via Pika: £1.99 each",
+        "Add face: £0.99 per image",
       ],
     },
     {
@@ -92,20 +92,19 @@ const Subscriptions = () => {
       name: "Ultra",
       price: "£8.99",
       period: "month",
-      priceId: "price_1SZUKAApqtTDRZX80YAraO0n",
+      priceId: SUBSCRIPTION_TIERS.ultra.priceId,
       icon: Crown,
       color: "text-primary",
       features: [
-        "Unlimited dream images",
-        "Unlimited dream videos",
-        "No watermark",
-        "Face insertion included",
-        "4K image generation",
-        "Priority queue",
-        "Exclusive Ultra styles",
-        "Advanced analytics",
+        "Unlimited dreams",
+        "3 Runway Gen-3 videos/month",
+        "No watermarks",
+        "Free face insertion",
+        "Speed priority",
       ],
-      limitations: [],
+      boltOns: [
+        "Additional Runway videos: £1.99 each",
+      ],
       highlight: true,
     },
   ];
@@ -129,7 +128,6 @@ const Subscriptions = () => {
     }
 
     try {
-      // Use native IAP on mobile, Stripe on web
       if (isNative) {
         await handleNativeIAP(tier);
       } else {
@@ -170,8 +168,9 @@ const Subscriptions = () => {
       });
 
       await fetchProfile();
-    } catch (error: any) {
-      if (error.message?.includes('cancelled')) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      if (errorMessage.includes('cancelled')) {
         toast({
           title: "Purchase cancelled",
           description: "You cancelled the purchase.",
@@ -278,19 +277,23 @@ const Subscriptions = () => {
                       </div>
                     </div>
 
-                    <div className="space-y-3 mb-6 flex-1">
+                    <div className="space-y-3 mb-4 flex-1">
                       {plan.features.map((feature, i) => (
                         <div key={i} className="flex items-start gap-2">
                           <Check className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
                           <span className="text-sm">{feature}</span>
                         </div>
                       ))}
-                      {plan.limitations.map((limitation, i) => (
-                        <div key={i} className="flex items-start gap-2 text-muted-foreground">
-                          <span className="text-sm">• {limitation}</span>
-                        </div>
-                      ))}
                     </div>
+
+                    {plan.boltOns.length > 0 && (
+                      <div className="mb-4 pt-3 border-t border-border/50">
+                        <p className="text-xs text-muted-foreground mb-2 font-medium">Bolt-ons:</p>
+                        {plan.boltOns.map((boltOn, i) => (
+                          <p key={i} className="text-xs text-muted-foreground">• {boltOn}</p>
+                        ))}
+                      </div>
+                    )}
 
                     <Button
                       onClick={() => handleUpgrade(plan.tier, plan.priceId)}
@@ -298,7 +301,7 @@ const Subscriptions = () => {
                       variant={plan.highlight ? "default" : "outline"}
                       className={plan.highlight ? "shadow-glow" : ""}
                     >
-                      {isCurrent ? "Current Plan" : `Upgrade to ${plan.name}`}
+                      {isCurrent ? "Current Plan" : plan.tier === "free" ? "Current Plan" : `Upgrade to ${plan.name}`}
                     </Button>
                   </Card>
                 </motion.div>
@@ -307,27 +310,27 @@ const Subscriptions = () => {
           </div>
 
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
-            <h3 className="text-xl font-bold mb-4">Bolt-Ons (Available for Free & Premium)</h3>
-            <div className="grid md:grid-cols-4 gap-4">
-              <div className="space-y-1">
-                <p className="font-medium">Additional Image</p>
-                <p className="text-2xl font-bold">£0.99</p>
-                <p className="text-sm text-muted-foreground">per image</p>
-              </div>
+            <h3 className="text-xl font-bold mb-4">All Bolt-On Prices</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="space-y-1">
                 <p className="font-medium">Remove Watermark</p>
-                <p className="text-2xl font-bold">£0.49</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.watermarkRemoval.price.toFixed(2)}</p>
                 <p className="text-sm text-muted-foreground">per image</p>
               </div>
               <div className="space-y-1">
                 <p className="font-medium">Add Face</p>
-                <p className="text-2xl font-bold">£0.99</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.faceInsertion.price.toFixed(2)}</p>
                 <p className="text-sm text-muted-foreground">per image</p>
               </div>
               <div className="space-y-1">
-                <p className="font-medium">Generate Video</p>
-                <p className="text-2xl font-bold">£1.99</p>
-                <p className="text-sm text-muted-foreground">per video</p>
+                <p className="font-medium">Pika Video</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.pikaVideoFree.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Free tier</p>
+              </div>
+              <div className="space-y-1">
+                <p className="font-medium">Runway Video</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.runwayVideo.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Ultra tier</p>
               </div>
             </div>
           </Card>
