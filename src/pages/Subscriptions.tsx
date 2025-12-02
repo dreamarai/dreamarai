@@ -59,11 +59,11 @@ const Subscriptions = () => {
       features: [
         "3 dreams per week",
         "Watermarked images",
-        "Ideogram AI images",
+        "AI-generated images",
         "Basic dream journal",
       ],
       boltOns: [
-        "Videos via Pika: £2.49 each",
+        "Videos: £2.99 each",
         "Remove watermark: £0.49 each",
         "Add face: £0.99 per image",
       ],
@@ -83,7 +83,7 @@ const Subscriptions = () => {
         "Full trending map access",
       ],
       boltOns: [
-        "Videos via Pika: £1.99 each",
+        "Videos: £2.99 each",
         "Add face: £0.99 per image",
       ],
     },
@@ -97,13 +97,13 @@ const Subscriptions = () => {
       color: "text-primary",
       features: [
         "Unlimited dreams",
-        "3 Runway Gen-3 videos/month",
+        "3 free videos/month",
         "No watermarks",
         "Free face insertion",
         "Speed priority",
       ],
       boltOns: [
-        "Additional Runway videos: £1.99 each",
+        "Additional videos: £1.99 each",
       ],
       highlight: true,
     },
@@ -323,13 +323,13 @@ const Subscriptions = () => {
                 <p className="text-sm text-muted-foreground">per image</p>
               </div>
               <div className="space-y-1">
-                <p className="font-medium">Pika Video</p>
-                <p className="text-2xl font-bold">£{BOLT_ONS.pikaVideoFree.price.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">Free tier</p>
+                <p className="font-medium">Video</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.videoFreePremium.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Free/Premium tier</p>
               </div>
               <div className="space-y-1">
-                <p className="font-medium">Runway Video</p>
-                <p className="text-2xl font-bold">£{BOLT_ONS.runwayVideo.price.toFixed(2)}</p>
+                <p className="font-medium">Video</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.videoUltra.price.toFixed(2)}</p>
                 <p className="text-sm text-muted-foreground">Ultra tier</p>
               </div>
             </div>

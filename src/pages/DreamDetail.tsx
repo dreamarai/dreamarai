@@ -173,11 +173,9 @@ const DreamDetail = () => {
   const getVideoPrice = () => {
     const tier = profile?.subscription_tier || "free";
     if (tier === "ultra") {
-      return { price: BOLT_ONS.runwayVideo.price, priceId: BOLT_ONS.runwayVideo.priceId, provider: "Runway Gen-3" };
-    } else if (tier === "premium") {
-      return { price: BOLT_ONS.pikaVideoPremium.price, priceId: BOLT_ONS.pikaVideoPremium.priceId, provider: "Pika" };
+      return { price: BOLT_ONS.videoUltra.price, priceId: BOLT_ONS.videoUltra.priceId };
     }
-    return { price: BOLT_ONS.pikaVideoFree.price, priceId: BOLT_ONS.pikaVideoFree.priceId, provider: "Pika" };
+    return { price: BOLT_ONS.videoFreePremium.price, priceId: BOLT_ONS.videoFreePremium.priceId };
   };
 
   if (loading) {
@@ -316,7 +314,7 @@ const DreamDetail = () => {
                         <div>
                           <p className="text-sm font-medium">Generate Video</p>
                           <p className="text-xs text-muted-foreground">
-                            Create a video from this dream using {videoInfo.provider}
+                            Create a video from this dream
                           </p>
                         </div>
                       </div>

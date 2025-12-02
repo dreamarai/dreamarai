@@ -7,9 +7,8 @@ export const STRIPE_PRICES = {
   // Bolt-ons (one-time purchases)
   WATERMARK_REMOVAL: "price_1SZUKTApqtTDRZX8dTdnP52W", // £0.49
   FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99
-  PIKA_VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.49 (for free tier)
-  PIKA_VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for premium tier)
-  RUNWAY_VIDEO: "price_1Sa1tFApqtTDRZX87mTLRNLz", // £1.99 (for ultra tier additional)
+  VIDEO_FREE_PREMIUM: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free/premium tier)
+  VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for ultra tier)
 };
 
 // Subscription tiers configuration
@@ -21,7 +20,7 @@ export const SUBSCRIPTION_TIERS = {
     features: [
       "3 dreams per week",
       "Watermarked images",
-      "Ideogram AI images",
+      "AI-generated images",
     ],
     limits: {
       dreamsPerWeek: 3,
@@ -29,8 +28,8 @@ export const SUBSCRIPTION_TIERS = {
       freeVideoGeneration: 0,
       freeFaceInsertion: false,
     },
-    videoPriceId: STRIPE_PRICES.PIKA_VIDEO_FREE,
-    videoPrice: 2.49,
+    videoPriceId: STRIPE_PRICES.VIDEO_FREE_PREMIUM,
+    videoPrice: 2.99,
   },
   premium: {
     name: "Premium",
@@ -40,7 +39,7 @@ export const SUBSCRIPTION_TIERS = {
       "30 dreams per month",
       "No watermarks",
       "Faster generation",
-      "Pika videos at £1.99",
+      "Videos at £2.99",
     ],
     limits: {
       dreamsPerMonth: 30,
@@ -48,8 +47,8 @@ export const SUBSCRIPTION_TIERS = {
       freeVideoGeneration: 0,
       freeFaceInsertion: false,
     },
-    videoPriceId: STRIPE_PRICES.PIKA_VIDEO_PREMIUM,
-    videoPrice: 1.99,
+    videoPriceId: STRIPE_PRICES.VIDEO_FREE_PREMIUM,
+    videoPrice: 2.99,
   },
   ultra: {
     name: "Ultra",
@@ -57,7 +56,7 @@ export const SUBSCRIPTION_TIERS = {
     priceId: STRIPE_PRICES.ULTRA_MONTHLY,
     features: [
       "Unlimited dreams",
-      "3 Runway Gen-3 videos/month",
+      "3 free videos/month",
       "No watermarks",
       "Free face insertion",
       "Speed priority",
@@ -68,7 +67,7 @@ export const SUBSCRIPTION_TIERS = {
       freeVideoGeneration: 3,
       freeFaceInsertion: true,
     },
-    videoPriceId: STRIPE_PRICES.RUNWAY_VIDEO,
+    videoPriceId: STRIPE_PRICES.VIDEO_ULTRA,
     videoPrice: 1.99,
   },
 };
@@ -87,22 +86,16 @@ export const BOLT_ONS = {
     price: 0.99,
     priceId: STRIPE_PRICES.FACE_INSERTION,
   },
-  pikaVideoFree: {
+  videoFreePremium: {
     name: "Generate Video",
-    description: "Create a video from your dream using Pika AI",
-    price: 2.49,
-    priceId: STRIPE_PRICES.PIKA_VIDEO_FREE,
+    description: "Create a video from your dream",
+    price: 2.99,
+    priceId: STRIPE_PRICES.VIDEO_FREE_PREMIUM,
   },
-  pikaVideoPremium: {
+  videoUltra: {
     name: "Generate Video",
-    description: "Create a video from your dream using Pika AI",
+    description: "Create a video from your dream",
     price: 1.99,
-    priceId: STRIPE_PRICES.PIKA_VIDEO_PREMIUM,
-  },
-  runwayVideo: {
-    name: "Generate Video",
-    description: "Create a high-quality video using Runway Gen-3",
-    price: 1.99,
-    priceId: STRIPE_PRICES.RUNWAY_VIDEO,
+    priceId: STRIPE_PRICES.VIDEO_ULTRA,
   },
 };
