@@ -2,10 +2,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check } from "lucide-react";
+import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,18 +17,28 @@ import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { purchaseProduct } from "@/lib/iap";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 const DreamResult = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
-  const { isNative } = usePlatform();
+  const { isNative, isIOS } = usePlatform();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
   const [currentTags, setCurrentTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState("");
   const [showAddTag, setShowAddTag] = useState(false);
+  
+  // Video generation state
+  const [generateVideo, setGenerateVideo] = useState(false);
+  const [videoLength, setVideoLength] = useState(5);
+  const [generatingVideo, setGeneratingVideo] = useState(false);
+  const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
+  const [videoFeatureUnlocked, setVideoFeatureUnlocked] = useState(false);
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
 
   const dreamData = location.state as {
     imageUrl: string;
@@ -40,6 +50,33 @@ const DreamResult = () => {
     emotion: string;
     tags: string[];
     title: string;
+  };
+
+  useEffect(() => {
+    checkUserTier();
+    if (dreamData?.videoUrl) {
+      setGeneratedVideoUrl(dreamData.videoUrl);
+    }
+  }, []);
+
+  const checkUserTier = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("subscription_tier, video_feature_unlocked")
+        .eq("id", user.id)
+        .single();
+
+      if (profile) {
+        setUserTier(profile.subscription_tier || "free");
+        setVideoFeatureUnlocked(profile.video_feature_unlocked || false);
+      }
+    } catch (error) {
+      console.error("Error checking user tier:", error);
+    }
   };
 
   if (!dreamData) {
@@ -54,6 +91,78 @@ const DreamResult = () => {
   if (currentTags.length === 0 && dreamData.tags.length > 0) {
     setCurrentTags(dreamData.tags);
   }
+
+  const handleVideoToggle = async (checked: boolean) => {
+    const canAccessVideo = userTier === "ultra" || videoFeatureUnlocked;
+    
+    if (!canAccessVideo && checked) {
+      toast({
+        title: "Unlock Video Generation",
+        description: "Create 5-10 second dream videos for £1.99",
+      });
+
+      try {
+        if (isNative) {
+          const result = await purchaseProduct("com.dreamarai.video.generation");
+          if (result) {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+              await supabase
+                .from("profiles")
+                .update({ video_feature_unlocked: true })
+                .eq("id", user.id);
+              
+              setVideoFeatureUnlocked(true);
+              setGenerateVideo(true);
+              toast({
+                title: "Video unlocked!",
+                description: "You can now generate a video from this dream",
+              });
+            }
+          }
+        } else {
+          toast({
+            title: "Feature unavailable",
+            description: "Video generation is only available via in-app purchase on mobile or Ultra subscription",
+            variant: "destructive",
+          });
+        }
+      } catch (error: any) {
+        console.error("IAP error:", error);
+        toast({
+          title: "Purchase failed",
+          description: "Could not complete purchase",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    setGenerateVideo(checked);
+  };
+
+  const handleGenerateVideo = async () => {
+    setGeneratingVideo(true);
+    try {
+      toast({
+        title: "Video generation coming soon",
+        description: "This feature is under development",
+      });
+      // TODO: Implement actual video generation
+      // const { data, error } = await supabase.functions.invoke("generate-dream-video", {
+      //   body: { imageUrl: dreamData.imageUrl, length: videoLength },
+      // });
+    } catch (error) {
+      console.error("Error generating video:", error);
+      toast({
+        title: "Error",
+        description: "Could not generate video",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingVideo(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -85,12 +194,20 @@ const DreamResult = () => {
         tags: currentTags,
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
-        ai_video_url: dreamData.videoUrl || null,
+        ai_video_url: generatedVideoUrl || dreamData.videoUrl || null,
         has_watermark: dreamData.hasWatermark,
         is_public: false,
       });
 
       if (error) throw error;
+
+      // Reset video consumable if used
+      if (generatedVideoUrl && videoFeatureUnlocked && userTier !== "ultra") {
+        await supabase
+          .from("profiles")
+          .update({ video_feature_unlocked: false })
+          .eq("id", user.id);
+      }
 
       toast({
         title: "Dream saved!",
@@ -111,7 +228,6 @@ const DreamResult = () => {
   };
 
   const handleShare = async () => {
-    // Try native Web Share API first
     if (navigator.share) {
       try {
         const blob = await fetch(dreamData.imageUrl).then(r => r.blob());
@@ -172,11 +288,9 @@ const DreamResult = () => {
   };
 
   const handleDownload = async () => {
-    // Always use watermarked version if it exists
     const downloadUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
     
     if (isNative) {
-      // Native: Save to camera roll
       try {
         const base64Data = downloadUrl.split(',')[1];
         const fileName = `dream-${Date.now()}.png`;
@@ -200,7 +314,6 @@ const DreamResult = () => {
         });
       }
     } else {
-      // Web: Download as file
       const link = document.createElement("a");
       link.href = downloadUrl;
       link.download = `dream-${Date.now()}.png`;
@@ -210,19 +323,14 @@ const DreamResult = () => {
 
   const handleWatermarkRemoval = async () => {
     try {
-      const platform = isNative ? (usePlatform().isIOS ? 'ios' : 'android') : 'web';
-      
       if (isNative) {
-        // Trigger IAP for watermark removal
         await purchaseProduct('com.dreamarai.watermark.removal');
         toast({
           title: "Purchase successful!",
           description: "Watermark removed from this dream",
         });
-        // Save the dream with watermark removed
         await handleSave();
       } else {
-        // Web users go to subscription page
         await handleSave();
         navigate("/subscriptions");
       }
@@ -263,9 +371,9 @@ const DreamResult = () => {
 
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             <div className="relative">
-              {dreamData.videoUrl ? (
+              {generatedVideoUrl || dreamData.videoUrl ? (
                 <video
-                  src={dreamData.videoUrl}
+                  src={generatedVideoUrl || dreamData.videoUrl}
                   controls
                   autoPlay
                   loop
@@ -364,6 +472,63 @@ const DreamResult = () => {
                   )}
                 </div>
               </div>
+
+              {/* Video Generation Section */}
+              {!generatedVideoUrl && !dreamData.videoUrl && (
+                <Card className="p-4 bg-card/50 border-border">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <Film className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Turn into Video</p>
+                        <p className="text-xs text-muted-foreground">
+                          {userTier === "ultra" 
+                            ? "Create 5-10 second animated video"
+                            : videoFeatureUnlocked
+                            ? "One video credit available"
+                            : "£1.99 per video (Ultra unlimited)"}
+                        </p>
+                      </div>
+                    </div>
+                    <Switch 
+                      checked={generateVideo}
+                      onCheckedChange={handleVideoToggle}
+                    />
+                  </div>
+                  
+                  {generateVideo && (userTier === "ultra" || videoFeatureUnlocked) && (
+                    <div className="space-y-3">
+                      <div>
+                        <Label htmlFor="video-length" className="text-sm">
+                          Video Length: {videoLength} seconds
+                        </Label>
+                        <input
+                          id="video-length"
+                          type="range"
+                          min="5"
+                          max="10"
+                          step="1"
+                          value={videoLength}
+                          onChange={(e) => setVideoLength(Number(e.target.value))}
+                          className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary mt-2"
+                        />
+                        <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                          <span>5s</span>
+                          <span>10s</span>
+                        </div>
+                      </div>
+                      <Button 
+                        onClick={handleGenerateVideo}
+                        disabled={generatingVideo}
+                        className="w-full"
+                      >
+                        <Film className="h-4 w-4 mr-2" />
+                        {generatingVideo ? "Generating Video..." : "Generate Video"}
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              )}
 
               {dreamData.hasWatermark && (
                 <Card className="p-4 bg-primary/10 border-primary/20 overflow-hidden">
