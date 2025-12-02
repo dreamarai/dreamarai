@@ -160,12 +160,12 @@ const Index = () => {
               </div>
             </div>
             <Button
-              variant="outline"
+              variant="ghost"
+              size="icon"
               onClick={() => navigate("/settings")}
-              className="hover:border-primary/50"
+              className="hover:bg-primary/10"
             >
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
+              <Settings className="h-5 w-5" />
             </Button>
           </div>
 
