@@ -113,7 +113,7 @@ serve(async (req) => {
       formData.append("prompt", prompt);
       formData.append("rendering_speed", renderingSpeed);
       formData.append("style_type", style === "real" ? "REALISTIC" : "AUTO");
-      formData.append("aspect_ratio", "ASPECT_1_1");
+      formData.append("aspect_ratio", "1x1");
       
       // Fetch and append face images
       for (const faceUrl of faceUrls) {
@@ -163,7 +163,7 @@ serve(async (req) => {
           prompt: prompt,
           rendering_speed: renderingSpeed,
           style_type: style === "real" ? "REALISTIC" : "AUTO",
-          aspect_ratio: "ASPECT_1_1",
+          aspect_ratio: "1x1",
         }),
       });
 
