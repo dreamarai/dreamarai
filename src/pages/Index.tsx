@@ -178,9 +178,10 @@ const Index = () => {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: index * 0.1 }}
+                  className="h-full"
                 >
                   <Card
-                    className={`p-6 backdrop-blur-sm cursor-pointer transition-all group relative overflow-hidden ${
+                    className={`p-4 md:p-6 backdrop-blur-sm cursor-pointer transition-all group relative overflow-hidden h-full ${
                       feature.primary
                         ? "bg-primary/10 border-primary shadow-glow"
                         : "bg-card/80 border-border hover:border-primary/50 hover:shadow-glow"
