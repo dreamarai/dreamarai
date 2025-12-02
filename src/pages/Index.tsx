@@ -169,7 +169,7 @@ const Index = () => {
             </Button>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
             {features.map((feature, index) => {
               const Icon = feature.icon;
               return (
