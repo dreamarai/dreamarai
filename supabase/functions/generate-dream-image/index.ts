@@ -22,9 +22,9 @@ serve(async (req) => {
     console.log("Face URLs:", faceUrls?.length || 0);
     console.log("Has paid face:", hasPaidFace);
 
-    const IDEOGRAM_API_KEY = Deno.env.get("IDEOGRAM_API_KEY");
-    if (!IDEOGRAM_API_KEY) {
-      throw new Error("IDEOGRAM_API_KEY not configured");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      throw new Error("LOVABLE_API_KEY not configured");
     }
 
     // Create Supabase client to check user's subscription tier
@@ -78,19 +78,6 @@ serve(async (req) => {
 
     const emotionDesc = emotionDescriptors[emotion as string] || "natural lighting";
     
-    // Build prompt based on chosen style
-    let prompt: string;
-    const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
-    
-    if (style === "real") {
-      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.`;
-    } else {
-      // Animated/dreamy style
-      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.`;
-    }
-
-    console.log("Ideogram prompt:", prompt);
-
     // Determine if face insertion is allowed
     const canUseFace = faceUrls && faceUrls.length > 0 && (
       tier === "ultra" || // Ultra gets free face insertion
@@ -98,103 +85,102 @@ serve(async (req) => {
       profile.face_feature_unlocked // Legacy unlock
     );
 
-    // Determine rendering speed based on tier
-    const renderingSpeed = tier === "ultra" ? "DEFAULT" : tier === "premium" ? "DEFAULT" : "TURBO";
+    // Build prompt based on chosen style
+    let prompt: string;
+    const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
     
-    let imageUrl: string;
-    let imageUrlOriginal: string;
-
-    // Generate image with Ideogram API
+    // Add face description if faces are enabled
+    let faceDescription = "";
     if (canUseFace && faceUrls && faceUrls.length > 0) {
-      // Use multipart form data for character reference
-      console.log("Generating with character reference...");
-      
-      const formData = new FormData();
-      formData.append("prompt", prompt);
-      formData.append("rendering_speed", renderingSpeed);
-      formData.append("style_type", style === "real" ? "REALISTIC" : "AUTO");
-      formData.append("aspect_ratio", "1x1");
-      
-      // Fetch and append only the first face image (Ideogram only allows one)
-      try {
-        const faceResponse = await fetch(faceUrls[0]);
-        const faceBlob = await faceResponse.blob();
-        formData.append("character_reference_images", faceBlob, "face.png");
-        console.log("Added character reference image");
-      } catch (e) {
-        console.error("Error fetching face image:", e);
+      const faceCount = faceUrls.length;
+      if (faceCount === 1) {
+        faceDescription = "Feature a person prominently in the scene. ";
+      } else {
+        faceDescription = `Feature ${faceCount} people prominently in the scene. `;
       }
-
-      const response = await fetch("https://api.ideogram.ai/v1/ideogram-v3/generate", {
-        method: "POST",
-        headers: {
-          "Api-Key": IDEOGRAM_API_KEY,
-        },
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Ideogram API error:", response.status, errorText);
-        throw new Error(`Ideogram API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      console.log("Ideogram response:", JSON.stringify(data, null, 2));
-      
-      if (!data.data || !data.data[0] || !data.data[0].url) {
-        throw new Error("No image URL in Ideogram response");
-      }
-      
-      imageUrl = data.data[0].url;
-      imageUrlOriginal = imageUrl;
+    }
+    
+    if (style === "real") {
+      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. ${faceDescription}Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.`;
     } else {
-      // Standard generation without character reference
-      console.log("Generating standard image...");
-      
-      const response = await fetch("https://api.ideogram.ai/v1/ideogram-v3/generate", {
-        method: "POST",
-        headers: {
-          "Api-Key": IDEOGRAM_API_KEY,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          prompt: prompt,
-          rendering_speed: renderingSpeed,
-          style_type: style === "real" ? "REALISTIC" : "AUTO",
-          aspect_ratio: "1x1",
-        }),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Ideogram API error:", response.status, errorText);
-        
-        if (response.status === 429) {
-          return new Response(
-            JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-            {
-              status: 429,
-              headers: { ...corsHeaders, "Content-Type": "application/json" },
-            }
-          );
-        }
-        
-        throw new Error(`Ideogram API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      console.log("Ideogram response:", JSON.stringify(data, null, 2));
-      
-      if (!data.data || !data.data[0] || !data.data[0].url) {
-        throw new Error("No image URL in Ideogram response");
-      }
-      
-      imageUrl = data.data[0].url;
-      imageUrlOriginal = imageUrl;
+      // Animated/dreamy style
+      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. ${faceDescription}Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.`;
     }
 
-    console.log("Image generated successfully:", imageUrl);
+    console.log("Lovable AI prompt:", prompt);
+
+    // Build messages for Lovable AI
+    const messages: any[] = [
+      {
+        role: "user",
+        content: canUseFace && faceUrls && faceUrls.length > 0
+          ? [
+              { type: "text", text: prompt },
+              // Include face images as reference
+              ...faceUrls.map((url: string) => ({
+                type: "image_url",
+                image_url: { url }
+              }))
+            ]
+          : prompt
+      }
+    ];
+
+    console.log("Calling Lovable AI with", faceUrls?.length || 0, "face references");
+
+    // Generate image with Lovable AI
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-image-preview",
+        messages,
+        modalities: ["image", "text"],
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("Lovable AI error:", response.status, errorText);
+      
+      if (response.status === 429) {
+        return new Response(
+          JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
+          {
+            status: 429,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+      
+      if (response.status === 402) {
+        return new Response(
+          JSON.stringify({ error: "AI credits exhausted. Please add credits to continue." }),
+          {
+            status: 402,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+      
+      throw new Error(`Lovable AI error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log("Lovable AI response received");
+    
+    // Extract the generated image from the response
+    const imageData = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
+    if (!imageData) {
+      console.error("No image in response:", JSON.stringify(data, null, 2));
+      throw new Error("No image generated in response");
+    }
+
+    console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
     // Update user's generation count
     await supabase
@@ -211,13 +197,13 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        imageUrl: imageUrl,
-        imageUrlOriginal: imageUrlOriginal, // Store original for watermark removal
-        videoUrl: null, // Video generation handled separately
+        imageUrl: imageData, // Base64 data URL
+        imageUrlOriginal: imageData,
+        videoUrl: null,
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
         tier,
-        canGenerateVideo: true, // Always allow video generation (paid separately)
+        canGenerateVideo: true,
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
