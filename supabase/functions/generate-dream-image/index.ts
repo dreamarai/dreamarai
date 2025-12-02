@@ -115,15 +115,14 @@ serve(async (req) => {
       formData.append("style_type", style === "real" ? "REALISTIC" : "AUTO");
       formData.append("aspect_ratio", "1x1");
       
-      // Fetch and append face images
-      for (const faceUrl of faceUrls) {
-        try {
-          const faceResponse = await fetch(faceUrl);
-          const faceBlob = await faceResponse.blob();
-          formData.append("character_reference_images", faceBlob, "face.png");
-        } catch (e) {
-          console.error("Error fetching face image:", e);
-        }
+      // Fetch and append only the first face image (Ideogram only allows one)
+      try {
+        const faceResponse = await fetch(faceUrls[0]);
+        const faceBlob = await faceResponse.blob();
+        formData.append("character_reference_images", faceBlob, "face.png");
+        console.log("Added character reference image");
+      } catch (e) {
+        console.error("Error fetching face image:", e);
       }
 
       const response = await fetch("https://api.ideogram.ai/v1/ideogram-v3/generate", {
