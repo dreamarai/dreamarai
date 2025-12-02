@@ -106,7 +106,7 @@ const Dreams = () => {
               </div>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
               {dreams.map((dream) => (
                 <DreamCard
                   key={dream.id}
