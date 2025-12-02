@@ -5,6 +5,7 @@ export const STRIPE_PRICES = {
   ULTRA_MONTHLY: "price_1SZUKAApqtTDRZX80YAraO0n", // £8.99/month
 
   // Bolt-ons (one-time purchases)
+  ADDITIONAL_DREAM: "price_additional_dream", // £0.24 - extra dream generation
   WATERMARK_REMOVAL: "price_1SZUKTApqtTDRZX8dTdnP52W", // £0.49
   FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99
   VIDEO_FREE_PREMIUM: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free/premium tier)
@@ -38,6 +39,7 @@ export const SUBSCRIPTION_TIERS = {
     features: [
       "30 dreams per month",
       "No watermarks",
+      "Free face insertion",
       "Faster generation",
       "Videos at £2.99",
     ],
@@ -45,7 +47,7 @@ export const SUBSCRIPTION_TIERS = {
       dreamsPerMonth: 30,
       hasWatermark: false,
       freeVideoGeneration: 0,
-      freeFaceInsertion: false,
+      freeFaceInsertion: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_FREE_PREMIUM,
     videoPrice: 2.99,
@@ -74,6 +76,12 @@ export const SUBSCRIPTION_TIERS = {
 
 // Bolt-on configurations
 export const BOLT_ONS = {
+  additionalDream: {
+    name: "Extra Dream",
+    description: "Generate an additional dream image",
+    price: 0.24,
+    priceId: STRIPE_PRICES.ADDITIONAL_DREAM,
+  },
   watermarkRemoval: {
     name: "Remove Watermark",
     description: "Remove watermark from this dream image",
