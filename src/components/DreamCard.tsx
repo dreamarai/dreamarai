@@ -1,7 +1,9 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
-import { Calendar, Tag } from "lucide-react";
+import { Calendar } from "lucide-react";
+import { useState } from "react";
 
 interface DreamCardProps {
   dream: {
@@ -18,6 +20,8 @@ interface DreamCardProps {
 }
 
 export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
+  const [imageLoaded, setImageLoaded] = useState(false);
+  
   const emotionEmojis: Record<string, string> = {
     scary: "😱",
     sad: "😢",
@@ -38,13 +42,20 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
         onClick={onClick}
       >
         {dream.ai_image_url && (
-          <div className="relative aspect-video overflow-hidden rounded-t-2xl">
+          <div className="relative aspect-video overflow-hidden rounded-t-2xl bg-muted">
+            {!imageLoaded && (
+              <Skeleton className="absolute inset-0 w-full h-full" />
+            )}
             <img
               src={dream.ai_image_url}
               alt={dream.title}
-              className="w-full h-full object-cover"
+              loading="lazy"
+              onLoad={() => setImageLoaded(true)}
+              className={`w-full h-full object-cover transition-opacity duration-300 ${
+                imageLoaded ? "opacity-100" : "opacity-0"
+              }`}
             />
-            {dream.has_watermark && (
+            {dream.has_watermark && imageLoaded && (
               <div className="absolute inset-0 flex items-center justify-center bg-background/20 backdrop-blur-[1px]">
                 <span className="text-white/40 text-sm font-bold">DREAMARAI</span>
               </div>
