@@ -2,6 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import { Play } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 interface DreamCardProps {
   dream: {
@@ -17,10 +18,11 @@ interface DreamCardProps {
 export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
-  const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [imageSrc, setImageSrc] = useState<string | null>(dream.ai_image_url || null);
+  const [fetchedImage, setFetchedImage] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // Use IntersectionObserver for true lazy loading
+  // Use IntersectionObserver for lazy loading
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -29,7 +31,7 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
           observer.disconnect();
         }
       },
-      { rootMargin: "100px", threshold: 0.1 }
+      { rootMargin: "50px", threshold: 0.1 }
     );
 
     if (cardRef.current) {
@@ -39,24 +41,24 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
     return () => observer.disconnect();
   }, []);
 
-  // Load image only when visible
+  // Fetch image URL lazily when card becomes visible (if not already provided)
   useEffect(() => {
-    if (isVisible && dream.ai_image_url) {
-      // For base64 images, load them progressively
-      if (dream.ai_image_url.startsWith('data:')) {
-        // Create a smaller version for initial display
-        const img = new Image();
-        img.onload = () => {
-          setImageSrc(dream.ai_image_url!);
-          setImageLoaded(true);
-        };
-        img.src = dream.ai_image_url;
-      } else {
-        // Storage URLs load quickly, set directly
-        setImageSrc(dream.ai_image_url);
-      }
+    if (isVisible && !imageSrc && !fetchedImage) {
+      setFetchedImage(true);
+      
+      // Fetch just the image URL for this dream
+      supabase
+        .from("dreams")
+        .select("ai_image_url")
+        .eq("id", dream.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.ai_image_url) {
+            setImageSrc(data.ai_image_url);
+          }
+        });
     }
-  }, [isVisible, dream.ai_image_url]);
+  }, [isVisible, imageSrc, fetchedImage, dream.id]);
 
   return (
     <motion.div
@@ -64,30 +66,32 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       whileTap={{ scale: 0.98 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.15 }}
       className="cursor-pointer"
       onClick={onClick}
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-        {/* Show skeleton until image is fully loaded */}
+        {/* Show skeleton until image loads */}
         {!imageLoaded && (
           <Skeleton className="absolute inset-0 w-full h-full" />
         )}
         
-        {isVisible && imageSrc ? (
+        {imageSrc ? (
           <img
             src={imageSrc}
             alt={dream.title}
+            loading="lazy"
+            decoding="async"
             onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-cover transition-opacity duration-300 ${
+            className={`w-full h-full object-cover transition-opacity duration-200 ${
               imageLoaded ? "opacity-100" : "opacity-0"
             }`}
           />
-        ) : !dream.ai_image_url ? (
+        ) : !isVisible ? null : (
           <div className="w-full h-full flex items-center justify-center text-2xl">
             💭
           </div>
-        ) : null}
+        )}
         
         {dream.has_watermark && imageLoaded && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/20 backdrop-blur-[1px]">
