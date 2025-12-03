@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DreamCard } from "@/components/DreamCard";
 import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
+import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { motion } from "framer-motion";
 import { ArrowLeft, Plus, Calendar } from "lucide-react";
 
@@ -24,6 +25,7 @@ const Dreams = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<DreamFilters>({ emotions: [], mediaType: "all" });
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -87,9 +89,9 @@ const Dreams = () => {
     }
   };
 
-  // Filter dreams based on current filters
+  // Filter and sort dreams
   const filteredDreams = useMemo(() => {
-    return dreams.filter(dream => {
+    let result = dreams.filter(dream => {
       // Emotion filter
       if (filters.emotions.length > 0 && !filters.emotions.includes(dream.emotion || "")) {
         return false;
@@ -105,7 +107,32 @@ const Dreams = () => {
       
       return true;
     });
-  }, [dreams, filters]);
+
+    // Sort dreams
+    switch (sortBy) {
+      case "oldest":
+        result = [...result].sort((a, b) => 
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+        break;
+      case "happy-to-scary":
+        result = [...result].sort((a, b) => 
+          getEmotionScore(a.emotion) - getEmotionScore(b.emotion)
+        );
+        break;
+      case "scary-to-happy":
+        result = [...result].sort((a, b) => 
+          getEmotionScore(b.emotion) - getEmotionScore(a.emotion)
+        );
+        break;
+      case "newest":
+      default:
+        // Already sorted by newest from DB
+        break;
+    }
+
+    return result;
+  }, [dreams, filters, sortBy]);
 
   const activeFilterCount = filters.emotions.length + (filters.mediaType !== "all" ? 1 : 0);
 
@@ -122,11 +149,12 @@ const Dreams = () => {
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back
             </Button>
-            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto items-center">
               <Button variant="outline" size="sm">
                 <Calendar className="h-4 w-4 mr-2" />
                 Calendar
               </Button>
+              <DreamSort value={sortBy} onChange={setSortBy} />
               <DreamFiltersSheet 
                 filters={filters} 
                 onChange={setFilters} 
