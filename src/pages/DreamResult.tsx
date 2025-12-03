@@ -38,6 +38,7 @@ const DreamResult = () => {
   const [generatingVideo, setGeneratingVideo] = useState(false);
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
   const [videoFeatureUnlocked, setVideoFeatureUnlocked] = useState(false);
+  const [freeVideosRemaining, setFreeVideosRemaining] = useState(0);
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
 
   const dreamData = location.state as {
@@ -66,13 +67,14 @@ const DreamResult = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier, video_feature_unlocked")
+        .select("subscription_tier, video_feature_unlocked, free_videos_remaining")
         .eq("id", user.id)
         .single();
 
       if (profile) {
         setUserTier(profile.subscription_tier || "free");
         setVideoFeatureUnlocked(profile.video_feature_unlocked || false);
+        setFreeVideosRemaining(profile.free_videos_remaining ?? 0);
       }
     } catch (error) {
       console.error("Error checking user tier:", error);
@@ -93,7 +95,8 @@ const DreamResult = () => {
   }
 
   const handleVideoToggle = async (checked: boolean) => {
-    const canAccessVideo = userTier === "ultra" || videoFeatureUnlocked;
+    // Ultra users have unlimited, or user has free videos remaining, or paid feature unlocked
+    const canAccessVideo = userTier === "ultra" || freeVideosRemaining > 0 || videoFeatureUnlocked;
     
     if (!canAccessVideo && checked) {
       toast({
@@ -175,6 +178,24 @@ const DreamResult = () => {
 
       if (data?.videoUrl) {
         setGeneratedVideoUrl(data.videoUrl);
+        
+        // Decrement free videos if user is not ultra and used a free video
+        if (userTier !== "ultra" && freeVideosRemaining > 0 && !videoFeatureUnlocked) {
+          const newCount = freeVideosRemaining - 1;
+          await supabase
+            .from("profiles")
+            .update({ free_videos_remaining: newCount })
+            .eq("id", user.id);
+          setFreeVideosRemaining(newCount);
+        } else if (videoFeatureUnlocked && userTier !== "ultra") {
+          // Reset the paid unlock after use
+          await supabase
+            .from("profiles")
+            .update({ video_feature_unlocked: false })
+            .eq("id", user.id);
+          setVideoFeatureUnlocked(false);
+        }
+        
         toast({
           title: "Video generated!",
           description: "Your dream video is ready to view",
@@ -513,7 +534,9 @@ const DreamResult = () => {
                         <p className="font-medium">Turn into Video</p>
                         <p className="text-xs text-muted-foreground">
                           {userTier === "ultra" 
-                            ? "Create 5-10 second animated video"
+                            ? "Create 5-10 second animated video (unlimited)"
+                            : freeVideosRemaining > 0
+                            ? `${freeVideosRemaining} free video${freeVideosRemaining !== 1 ? 's' : ''} remaining`
                             : videoFeatureUnlocked
                             ? "One video credit available"
                             : "£1.99 per video (Ultra unlimited)"}
@@ -526,7 +549,7 @@ const DreamResult = () => {
                     />
                   </div>
                   
-                  {generateVideo && (userTier === "ultra" || videoFeatureUnlocked) && (
+                  {generateVideo && (userTier === "ultra" || freeVideosRemaining > 0 || videoFeatureUnlocked) && (
                     <div className="space-y-3">
                       <div>
                         <Label htmlFor="video-length" className="text-sm">

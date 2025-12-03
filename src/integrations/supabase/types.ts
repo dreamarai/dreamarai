@@ -106,6 +106,7 @@ export type Database = {
           ethnicity: string | null
           face_feature_unlocked: boolean | null
           first_name: string | null
+          free_videos_remaining: number | null
           id: string
           last_name: string | null
           notification_time: string | null
@@ -126,6 +127,7 @@ export type Database = {
           ethnicity?: string | null
           face_feature_unlocked?: boolean | null
           first_name?: string | null
+          free_videos_remaining?: number | null
           id: string
           last_name?: string | null
           notification_time?: string | null
@@ -146,6 +148,7 @@ export type Database = {
           ethnicity?: string | null
           face_feature_unlocked?: boolean | null
           first_name?: string | null
+          free_videos_remaining?: number | null
           id?: string
           last_name?: string | null
           notification_time?: string | null
