@@ -35,7 +35,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, weekly_generations_used, weekly_reset_date, face_feature_unlocked, sex, ethnicity")
+      .select("subscription_tier, weekly_generations_used, weekly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url")
       .eq("id", userId)
       .single();
 
@@ -121,6 +121,9 @@ serve(async (req) => {
 
     console.log("Lovable AI prompt:", prompt);
 
+    // Determine if we should use avatar as reference (when no face images)
+    const useAvatarReference = !canUseFace && profile.avatar_url;
+    
     // Build messages for Lovable AI
     const messages: any[] = [
       {
@@ -134,11 +137,16 @@ serve(async (req) => {
                 image_url: { url }
               }))
             ]
-          : prompt
+          : useAvatarReference
+            ? [
+                { type: "text", text: prompt + " Use the provided photo as a visual reference for any person appearing in the dream." },
+                { type: "image_url", image_url: { url: profile.avatar_url } }
+              ]
+            : prompt
       }
     ];
 
-    console.log("Calling Lovable AI with", faceUrls?.length || 0, "face references");
+    console.log("Calling Lovable AI with", faceUrls?.length || 0, "face references", useAvatarReference ? "and avatar reference" : "");
 
     // Generate image with Lovable AI
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
