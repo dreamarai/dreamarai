@@ -162,8 +162,32 @@ const DreamResult = () => {
           description: "You must be logged in to generate videos",
           variant: "destructive",
         });
+        setGeneratingVideo(false);
         return;
       }
+
+      // First, save the dream to get a dreamId for video generation
+      const emotionMap: Record<number, string> = {
+        0: "scary",
+        25: "sad",
+        50: "neutral",
+        75: "calm",
+        100: "happy",
+      };
+
+      const { data: savedDream, error: saveError } = await supabase.from("dreams").insert({
+        user_id: user.id,
+        title: editedTitle || dreamData.title,
+        description: dreamData.dreamText,
+        emotion: emotionMap[parseInt(dreamData.emotion)],
+        tags: currentTags.length > 0 ? currentTags : dreamData.tags,
+        ai_image_url: dreamData.imageUrl,
+        ai_image_url_original: dreamData.imageUrlOriginal,
+        has_watermark: dreamData.hasWatermark,
+        is_public: false,
+      }).select().single();
+
+      if (saveError) throw saveError;
 
       toast({
         title: "Generating video...",
@@ -178,38 +202,31 @@ const DreamResult = () => {
           imageUrl: imageToUse, 
           prompt: dreamData.dreamText,
           userId: user.id,
+          dreamId: savedDream.id,
           videoLength: videoLength 
         },
       });
 
       if (error) throw error;
 
-      if (data?.videoUrl) {
-        setGeneratedVideoUrl(data.videoUrl);
-        
+      if (data?.success) {
         // Decrement free videos if user is not ultra and used a free video
         if (userTier !== "ultra" && freeVideosRemaining > 0 && !videoFeatureUnlocked) {
-          const newCount = freeVideosRemaining - 1;
-          await supabase
-            .from("profiles")
-            .update({ free_videos_remaining: newCount })
-            .eq("id", user.id);
-          setFreeVideosRemaining(newCount);
+          setFreeVideosRemaining(freeVideosRemaining - 1);
         } else if (videoFeatureUnlocked && userTier !== "ultra") {
-          // Reset the paid unlock after use
-          await supabase
-            .from("profiles")
-            .update({ video_feature_unlocked: false })
-            .eq("id", user.id);
           setVideoFeatureUnlocked(false);
         }
         
         toast({
-          title: "Video generated!",
-          description: "Your dream video is ready to view",
+          title: "Video is being created! 🎬",
+          description: `Your dream was saved. Video generating in background.`,
+          duration: 6000,
         });
+        
+        // Navigate to dream detail page to watch for video completion
+        navigate(`/dreams/${savedDream.id}`);
       } else {
-        throw new Error(data?.error || "Failed to generate video");
+        throw new Error(data?.error || "Failed to start video generation");
       }
     } catch (error: any) {
       console.error("Error generating video:", error);
@@ -218,7 +235,6 @@ const DreamResult = () => {
         description: error.message || "Could not generate video. Please try again.",
         variant: "destructive",
       });
-    } finally {
       setGeneratingVideo(false);
     }
   };
