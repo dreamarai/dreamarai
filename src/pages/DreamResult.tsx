@@ -144,19 +144,49 @@ const DreamResult = () => {
   const handleGenerateVideo = async () => {
     setGeneratingVideo(true);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Error",
+          description: "You must be logged in to generate videos",
+          variant: "destructive",
+        });
+        return;
+      }
+
       toast({
-        title: "Video generation coming soon",
-        description: "This feature is under development",
+        title: "Generating video...",
+        description: "This may take a few minutes. Please wait.",
       });
-      // TODO: Implement actual video generation
-      // const { data, error } = await supabase.functions.invoke("generate-dream-video", {
-      //   body: { imageUrl: dreamData.imageUrl, length: videoLength },
-      // });
-    } catch (error) {
+
+      // Use the original image without watermark for video generation
+      const imageToUse = dreamData.imageUrlOriginal || dreamData.imageUrl;
+      
+      const { data, error } = await supabase.functions.invoke("generate-dream-video", {
+        body: { 
+          imageUrl: imageToUse, 
+          prompt: dreamData.dreamText,
+          userId: user.id,
+          videoLength: videoLength 
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.videoUrl) {
+        setGeneratedVideoUrl(data.videoUrl);
+        toast({
+          title: "Video generated!",
+          description: "Your dream video is ready to view",
+        });
+      } else {
+        throw new Error(data?.error || "Failed to generate video");
+      }
+    } catch (error: any) {
       console.error("Error generating video:", error);
       toast({
-        title: "Error",
-        description: "Could not generate video",
+        title: "Video generation failed",
+        description: error.message || "Could not generate video. Please try again.",
         variant: "destructive",
       });
     } finally {
