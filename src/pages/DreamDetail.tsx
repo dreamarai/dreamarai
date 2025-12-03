@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +34,7 @@ const DreamDetail = () => {
   const [videoLength, setVideoLength] = useState(5);
   const [showVideoOptions, setShowVideoOptions] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
+  const [showVideo, setShowVideo] = useState(true); // Toggle between video/image view
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -372,7 +373,7 @@ const DreamDetail = () => {
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             {(dream.ai_video_url || dream.ai_image_url) && (
               <div className="relative aspect-video rounded-t-3xl overflow-hidden">
-                {dream.ai_video_url ? (
+                {dream.ai_video_url && showVideo ? (
                   <video
                     src={dream.ai_video_url}
                     controls
@@ -390,11 +391,30 @@ const DreamDetail = () => {
                     className="w-full h-full object-cover"
                   />
                 )}
-                {dream.has_watermark && (
+                {dream.has_watermark && !showVideo && (
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <span className="text-white/30 text-4xl font-bold tracking-widest rotate-[-15deg]">
                       DREAMARAI
                     </span>
+                  </div>
+                )}
+                {/* Toggle between image and video */}
+                {dream.ai_video_url && dream.ai_image_url && (
+                  <div className="absolute bottom-3 right-3 flex gap-1 bg-black/60 backdrop-blur-sm rounded-full p-1">
+                    <button
+                      onClick={() => setShowVideo(false)}
+                      className={`p-2 rounded-full transition-colors ${!showVideo ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'}`}
+                      title="View Image"
+                    >
+                      <Image className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => setShowVideo(true)}
+                      className={`p-2 rounded-full transition-colors ${showVideo ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'}`}
+                      title="View Video"
+                    >
+                      <Video className="h-4 w-4" />
+                    </button>
                   </div>
                 )}
               </div>
