@@ -151,19 +151,17 @@ const Index = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <div className="flex flex-col items-center md:flex-row md:items-center md:justify-between mb-12">
-            <div className="flex flex-col items-center md:flex-row md:items-center gap-4 text-center md:text-left">
-              <img src={logo} alt="Dreamarai" className="h-16 w-16 rounded-3xl" />
-              <div>
-                <h1 className="text-4xl font-bold">Dreamarai</h1>
-                <p className="text-muted-foreground">Welcome back, dreamer</p>
-              </div>
+          <div className="flex items-center justify-between mb-12">
+            <img src={logo} alt="Dreamarai" className="h-12 w-12 md:h-16 md:w-16 rounded-3xl" />
+            <div className="text-center">
+              <h1 className="text-2xl md:text-4xl font-bold">Dreamarai</h1>
+              <p className="text-sm md:text-base text-muted-foreground">Welcome back, dreamer</p>
             </div>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => navigate("/settings")}
-              className="hover:bg-primary/10 mt-4 md:mt-0"
+              className="hover:bg-primary/10"
             >
               <Settings className="h-5 w-5" />
             </Button>
