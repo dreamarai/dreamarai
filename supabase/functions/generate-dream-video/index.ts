@@ -8,6 +8,21 @@ const corsHeaders = {
 
 const DEAPI_BASE_URL = "https://api.deapi.ai/api/v1/client";
 
+// Convert base64 data URL to Blob
+function base64ToBlob(base64DataUrl: string): Blob {
+  const parts = base64DataUrl.split(',');
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+  const base64 = parts[1];
+  const byteCharacters = atob(base64);
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  const byteArray = new Uint8Array(byteNumbers);
+  return new Blob([byteArray], { type: mime });
+}
+
 // Poll for job completion
 async function pollForResult(requestId: string, apiKey: string, maxWait = 600, interval = 5): Promise<any> {
   const start = Date.now();
@@ -44,7 +59,7 @@ serve(async (req) => {
     const { imageUrl, prompt, userId, dreamId, videoLength = 5 } = await req.json();
     
     console.log("Starting video generation for dream:", dreamId);
-    console.log("Image URL:", imageUrl?.substring(0, 100));
+    console.log("Image URL length:", imageUrl?.length || 0);
     console.log("Prompt:", prompt?.substring(0, 100));
     console.log("Video length:", videoLength);
 
@@ -92,30 +107,45 @@ serve(async (req) => {
       freeRemaining: freeVideosRemaining 
     });
 
-    // Calculate frames based on video length (approximately 8 fps for smooth motion)
-    const fps = 8;
-    const frames = Math.min(videoLength * fps, 120); // Cap at 120 frames
+    // Convert base64 image to blob
+    if (!imageUrl || !imageUrl.startsWith('data:')) {
+      throw new Error("Image must be a base64 data URL");
+    }
+    
+    const imageBlob = base64ToBlob(imageUrl);
+    console.log("Image blob size:", imageBlob.size, "bytes");
+
+    // Calculate frames based on video length (30 fps minimum required by deAPI)
+    const fps = 30;
+    const frames = Math.min(videoLength * fps, 150); // Cap at 150 frames (5 sec at 30fps)
 
     // Build a cinematic prompt for video generation
     const videoPrompt = `Cinematic dream sequence: ${prompt}. Smooth, ethereal motion with dreamlike quality. Gentle camera movement.`;
 
     console.log("Submitting to deAPI img2video...");
-    console.log("Video prompt:", videoPrompt.substring(0, 200));
+    console.log("Frames:", frames, "FPS:", fps);
+
+    // Create multipart form data
+    const formData = new FormData();
+    formData.append("prompt", videoPrompt);
+    formData.append("first_frame_image", imageBlob, "dream-image.png");
+    formData.append("model", "Ltxv_13B_0_9_8_Distilled_FP8");
+    formData.append("width", "512");
+    formData.append("height", "512");
+    formData.append("frames", frames.toString());
+    formData.append("fps", fps.toString());
+    formData.append("steps", "20");
+    formData.append("guidance", "7.5");
+    formData.append("seed", Math.floor(Math.random() * 1000000).toString());
 
     // Submit video generation job to deAPI
     const submitResponse = await fetch(`${DEAPI_BASE_URL}/img2video`, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${DEAPI_API_KEY}`,
-        "Content-Type": "application/json",
+        "Accept": "application/json",
       },
-      body: JSON.stringify({
-        prompt: videoPrompt,
-        image_url: imageUrl,
-        model: "Ltxv_13B_0_9_8_Distilled_FP8",
-        frames: frames,
-        fps: fps,
-      }),
+      body: formData,
     });
 
     if (!submitResponse.ok) {
@@ -132,7 +162,7 @@ serve(async (req) => {
     // Poll for completion
     const result = await pollForResult(requestId, DEAPI_API_KEY);
     
-    const videoUrl = result.video_url || result.output_url;
+    const videoUrl = result.video_url || result.output_url || result.output;
     console.log("Video generated successfully:", videoUrl);
 
     if (!videoUrl) {
