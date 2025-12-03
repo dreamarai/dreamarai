@@ -14,6 +14,35 @@ export type Database = {
   }
   public: {
     Tables: {
+      dream_likes: {
+        Row: {
+          created_at: string
+          dream_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dream_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dream_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_likes_dream_id_fkey"
+            columns: ["dream_id"]
+            isOneToOne: false
+            referencedRelation: "dreams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dream_trends: {
         Row: {
           count: number | null
@@ -46,6 +75,7 @@ export type Database = {
           ai_image_url: string | null
           ai_image_url_original: string | null
           ai_video_url: string | null
+          country: string | null
           created_at: string
           description: string
           emotion: string | null
@@ -64,6 +94,7 @@ export type Database = {
           ai_image_url?: string | null
           ai_image_url_original?: string | null
           ai_video_url?: string | null
+          country?: string | null
           created_at?: string
           description: string
           emotion?: string | null
@@ -82,6 +113,7 @@ export type Database = {
           ai_image_url?: string | null
           ai_image_url_original?: string | null
           ai_video_url?: string | null
+          country?: string | null
           created_at?: string
           description?: string
           emotion?: string | null

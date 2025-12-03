@@ -43,6 +43,9 @@ verify_jwt = false
 [functions.purchase-bolt-on]
 verify_jwt = true
 
+[functions.get-user-country]
+verify_jwt = false
+
 [realtime]
 enabled = true
 ip_version = "ipv4"
