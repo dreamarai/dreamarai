@@ -6,8 +6,9 @@ import { Card } from "@/components/ui/card";
 import { DreamCard } from "@/components/DreamCard";
 import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
 import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
+import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { motion } from "framer-motion";
-import { ArrowLeft, Plus, Calendar } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 
 interface Dream {
   id: string;
@@ -25,6 +26,7 @@ const Dreams = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<DreamFilters>({ emotions: [], mediaType: "all" });
+  const [dateFilter, setDateFilter] = useState<DateFilter>({ startDate: null, endDate: null, preset: null });
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const navigate = useNavigate();
 
@@ -104,6 +106,14 @@ const Dreams = () => {
       if (filters.mediaType === "image" && dream.ai_video_url) {
         return false;
       }
+
+      // Date filter
+      if (dateFilter.startDate && dateFilter.endDate) {
+        const dreamDate = new Date(dream.created_at);
+        if (dreamDate < dateFilter.startDate || dreamDate > dateFilter.endDate) {
+          return false;
+        }
+      }
       
       return true;
     });
@@ -132,9 +142,10 @@ const Dreams = () => {
     }
 
     return result;
-  }, [dreams, filters, sortBy]);
+  }, [dreams, filters, dateFilter, sortBy]);
 
   const activeFilterCount = filters.emotions.length + (filters.mediaType !== "all" ? 1 : 0);
+  const isDateFilterActive = dateFilter.startDate !== null;
 
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
@@ -152,10 +163,13 @@ const Dreams = () => {
             <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto items-center">
               {/* Row 1: Calendar, Sort, Filter */}
               <div className="flex gap-2 w-full sm:w-auto justify-center sm:justify-start">
-                <Button variant="outline" size="sm" className="h-9 flex-1 sm:flex-none sm:w-auto">
-                  <Calendar className="h-4 w-4 sm:mr-2" />
-                  <span className="hidden sm:inline">Calendar</span>
-                </Button>
+                <div className="flex-1 sm:flex-none">
+                  <DreamCalendarFilter 
+                    filter={dateFilter}
+                    onChange={setDateFilter}
+                    isActive={isDateFilterActive}
+                  />
+                </div>
                 <div className="flex-1 sm:flex-none">
                   <DreamSort value={sortBy} onChange={setSortBy} />
                 </div>
@@ -210,7 +224,10 @@ const Dreams = () => {
                 </p>
                 <Button 
                   variant="outline"
-                  onClick={() => setFilters({ emotions: [], mediaType: "all" })}
+                  onClick={() => {
+                    setFilters({ emotions: [], mediaType: "all" });
+                    setDateFilter({ startDate: null, endDate: null, preset: null });
+                  }}
                 >
                   Clear Filters
                 </Button>
