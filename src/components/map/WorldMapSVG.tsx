@@ -163,10 +163,10 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
           center={defaultCenter}
           minZoom={1} 
           maxZoom={3}
-          filterZoomEvent={(evt) => false}
-          onMoveStart={() => {}}
-          onMove={() => {}}
-          onMoveEnd={() => {}}
+          onMoveEnd={({ zoom: newZoom }) => {
+            // Only update zoom, keep center fixed
+            setZoom(Math.max(1, Math.min(3, newZoom)));
+          }}
         >
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
