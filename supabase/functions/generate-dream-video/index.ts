@@ -104,8 +104,9 @@ async function generateVideoInBackground(
 
     console.log("Background: deAPI parsed response:", JSON.stringify(submitData));
 
-    // Try different possible field names for request ID
-    const requestId = submitData.request_id || submitData.requestId || submitData.id || submitData.task_id || submitData.job_id;
+    // Try different possible field names for request ID (deAPI wraps in 'data' object)
+    const responseData = submitData.data || submitData;
+    const requestId = responseData.request_id || responseData.requestId || responseData.id || responseData.task_id || responseData.job_id;
     
     if (!requestId) {
       // Check if video URL is directly in response (synchronous mode)
