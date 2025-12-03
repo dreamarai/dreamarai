@@ -7,6 +7,39 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Helper function to upload base64 image to storage and return URL
+async function uploadImageToStorage(
+  supabase: any,
+  base64Data: string,
+  userId: string,
+  fileName: string
+): Promise<string> {
+  // Extract base64 content
+  const base64Content = base64Data.replace(/^data:image\/\w+;base64,/, '');
+  const binaryData = Uint8Array.from(atob(base64Content), c => c.charCodeAt(0));
+  
+  const filePath = `${userId}/${fileName}`;
+  
+  const { data, error } = await supabase.storage
+    .from('dream-images')
+    .upload(filePath, binaryData, {
+      contentType: 'image/png',
+      upsert: true
+    });
+
+  if (error) {
+    console.error("Storage upload error:", error);
+    throw new Error(`Failed to upload image: ${error.message}`);
+  }
+
+  // Get public URL
+  const { data: { publicUrl } } = supabase.storage
+    .from('dream-images')
+    .getPublicUrl(filePath);
+
+  return publicUrl;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -101,6 +134,9 @@ serve(async (req) => {
       }
     }
 
+    let imageData: string;
+    let usedModel = "gpt-image-1";
+
     // Try Lovable AI image generation with face reference if we have faces
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
@@ -149,31 +185,8 @@ serve(async (req) => {
           
           if (generatedImage) {
             console.log("Lovable AI image generated successfully");
-            
-            // Update user's generation count
-            await supabase
-              .from("profiles")
-              .update({
-                weekly_generations_used: profile.weekly_generations_used + 1,
-              })
-              .eq("id", userId);
-
-            const hasWatermark = tier === "free";
-
-            return new Response(
-              JSON.stringify({
-                imageUrl: generatedImage,
-                imageUrlOriginal: generatedImage,
-                videoUrl: null,
-                hasWatermark,
-                generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
-                tier,
-                canGenerateVideo: true,
-              }),
-              {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-              }
-            );
+            imageData = generatedImage;
+            usedModel = "lovable-ai";
           }
         } else {
           const errText = await lovableResponse.text();
@@ -182,103 +195,108 @@ serve(async (req) => {
       } catch (e) {
         console.error("Lovable AI error:", e);
       }
-      
-      console.log("Falling back to OpenAI for image generation");
     }
 
-    // Build prompt for OpenAI (no face reference capability)
-    let prompt: string;
-    
-    if (style === "real") {
-      prompt = `${dreamText}. ${personDescription}${tagString}Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
-    } else {
-      prompt = `${dreamText}. ${personDescription}${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
-    }
-
-    console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
-
-    // Generate image with OpenAI - try gpt-image-1, fallback to dall-e-3 if 403
-    let imageData: string;
-    let usedModel = "gpt-image-1";
-    
-    let response = await fetch("https://api.openai.com/v1/images/generations", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-image-1",
-        prompt: prompt,
-        n: 1,
-        size: "1024x1024",
-        quality: "high"
-      }),
-    });
-
-    // If gpt-image-1 fails with 403 (org verification), fallback to dall-e-3
-    if (response.status === 403) {
-      console.log("gpt-image-1 returned 403, falling back to dall-e-3...");
-      usedModel = "dall-e-3";
+    // Fallback to OpenAI if Lovable didn't work
+    if (!imageData!) {
+      console.log("Using OpenAI for image generation");
       
-      response = await fetch("https://api.openai.com/v1/images/generations", {
+      // Build prompt for OpenAI (no face reference capability)
+      let prompt: string;
+      
+      if (style === "real") {
+        prompt = `${dreamText}. ${personDescription}${tagString}Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
+      } else {
+        prompt = `${dreamText}. ${personDescription}${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
+      }
+
+      console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
+
+      // Generate image with OpenAI - try gpt-image-1, fallback to dall-e-3 if 403
+      let response = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${OPENAI_API_KEY}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "dall-e-3",
+          model: "gpt-image-1",
           prompt: prompt,
           n: 1,
           size: "1024x1024",
-          quality: "hd",
-          response_format: "b64_json"
+          quality: "high"
         }),
       });
-    }
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("OpenAI error:", response.status, errorText);
+      // If gpt-image-1 fails with 403 (org verification), fallback to dall-e-3
+      if (response.status === 403) {
+        console.log("gpt-image-1 returned 403, falling back to dall-e-3...");
+        usedModel = "dall-e-3";
+        
+        response = await fetch("https://api.openai.com/v1/images/generations", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${OPENAI_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "dall-e-3",
+            prompt: prompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "hd",
+            response_format: "b64_json"
+          }),
+        });
+      }
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("OpenAI error:", response.status, errorText);
+        
+        if (response.status === 429) {
+          return new Response(
+            JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
+            {
+              status: 429,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            }
+          );
+        }
+        
+        if (response.status === 402 || response.status === 401) {
+          return new Response(
+            JSON.stringify({ error: "OpenAI API error. Please check your API key and credits." }),
+            {
+              status: 402,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            }
+          );
+        }
+        
+        throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
+      }
+
+      const data = await response.json();
+      console.log("OpenAI response received, model used:", usedModel);
       
-      if (response.status === 429) {
-        return new Response(
-          JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-          {
-            status: 429,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          }
-        );
+      // Extract the generated image from the response
+      const base64Image = data.data?.[0]?.b64_json;
+      
+      if (!base64Image) {
+        console.error("No image in response:", JSON.stringify(data, null, 2));
+        throw new Error("No image generated in response");
       }
       
-      if (response.status === 402 || response.status === 401) {
-        return new Response(
-          JSON.stringify({ error: "OpenAI API error. Please check your API key and credits." }),
-          {
-            status: 402,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          }
-        );
-      }
-      
-      throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
+      imageData = `data:image/png;base64,${base64Image}`;
     }
-
-    const data = await response.json();
-    console.log("OpenAI response received, model used:", usedModel);
-    
-    // Extract the generated image from the response
-    const base64Image = data.data?.[0]?.b64_json;
-    
-    if (!base64Image) {
-      console.error("No image in response:", JSON.stringify(data, null, 2));
-      throw new Error("No image generated in response");
-    }
-    
-    imageData = `data:image/png;base64,${base64Image}`;
 
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
+
+    // Upload image to storage and get URL
+    const timestamp = Date.now();
+    const imageUrl = await uploadImageToStorage(supabase, imageData, userId, `dream_${timestamp}.png`);
+    console.log("Image uploaded to storage:", imageUrl);
 
     // Update user's generation count
     await supabase
@@ -293,8 +311,9 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        imageUrl: imageData,
-        imageUrlOriginal: imageData,
+        imageUrl: imageUrl,
+        imageUrlOriginal: imageUrl,
+        imageBase64: imageData, // Still return base64 for immediate display
         videoUrl: null,
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),

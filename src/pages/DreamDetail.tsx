@@ -202,7 +202,54 @@ const DreamDetail = () => {
             description: `Creating ${videoLength}s video. ${getEstimatedTime(videoLength)} estimated.`,
           });
           
-          const imageToUse = dream.ai_image_url_original || dream.ai_image_url;
+          let imageToUse = dream.ai_image_url_original || dream.ai_image_url;
+          
+          // If image is base64, upload to storage first (legacy dreams)
+          if (imageToUse.startsWith('data:')) {
+            console.log("Uploading legacy base64 image to storage...");
+            try {
+              const base64Content = imageToUse.replace(/^data:image\/\w+;base64,/, '');
+              const binaryStr = atob(base64Content);
+              const bytes = new Uint8Array(binaryStr.length);
+              for (let i = 0; i < binaryStr.length; i++) {
+                bytes[i] = binaryStr.charCodeAt(i);
+              }
+              
+              const fileName = `${session.user.id}/dream_${id}_${Date.now()}.png`;
+              const { data: uploadData, error: uploadError } = await supabase.storage
+                .from('dream-images')
+                .upload(fileName, bytes, { contentType: 'image/png', upsert: true });
+              
+              if (uploadError) {
+                console.error("Storage upload error:", uploadError);
+                throw new Error("Failed to prepare image for video generation");
+              }
+              
+              const { data: { publicUrl } } = supabase.storage
+                .from('dream-images')
+                .getPublicUrl(fileName);
+              
+              imageToUse = publicUrl;
+              
+              // Update dream with new storage URL
+              await supabase
+                .from('dreams')
+                .update({ ai_image_url: publicUrl, ai_image_url_original: publicUrl })
+                .eq('id', id);
+              
+              console.log("Image uploaded to storage:", publicUrl);
+            } catch (e) {
+              console.error("Failed to upload base64 to storage:", e);
+              setGeneratingVideo(false);
+              toast({
+                title: "Error",
+                description: "Failed to prepare image for video generation",
+                variant: "destructive",
+              });
+              return;
+            }
+          }
+          
           const { data: videoData, error: videoError } = await supabase.functions.invoke("generate-dream-video", {
             body: { 
               imageUrl: imageToUse, 

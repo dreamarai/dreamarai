@@ -8,19 +8,20 @@ const corsHeaders = {
 
 const DEAPI_BASE_URL = "https://api.deapi.ai/api/v1/client";
 
-// Convert base64 data URL to Blob
-function base64ToBlob(base64DataUrl: string): Blob {
-  const parts = base64DataUrl.split(',');
-  const mimeMatch = parts[0].match(/:(.*?);/);
-  const mime = mimeMatch ? mimeMatch[1] : 'image/png';
-  const base64 = parts[1];
-  const byteCharacters = atob(base64);
-  const byteNumbers = new Array(byteCharacters.length);
-  for (let i = 0; i < byteCharacters.length; i++) {
-    byteNumbers[i] = byteCharacters.charCodeAt(i);
+// Fetch image from URL and convert to Blob
+async function fetchImageAsBlob(imageUrl: string): Promise<Blob> {
+  console.log("Fetching image from URL:", imageUrl.substring(0, 100));
+  
+  const response = await fetch(imageUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);
   }
-  const byteArray = new Uint8Array(byteNumbers);
-  return new Blob([byteArray], { type: mime });
+  
+  const arrayBuffer = await response.arrayBuffer();
+  const contentType = response.headers.get('content-type') || 'image/png';
+  
+  console.log("Image fetched successfully, size:", arrayBuffer.byteLength, "type:", contentType);
+  return new Blob([arrayBuffer], { type: contentType });
 }
 
 // Poll for job completion
@@ -172,6 +173,7 @@ serve(async (req) => {
     const { imageUrl, prompt, userId, dreamId, videoLength = 5 } = await req.json();
     
     console.log("Starting video generation for dream:", dreamId, "videoLength:", videoLength);
+    console.log("Image URL type:", imageUrl?.startsWith('data:') ? 'base64' : 'storage URL');
 
     const DEAPI_API_KEY = Deno.env.get("DEAPI_API_KEY");
     if (!DEAPI_API_KEY) {
@@ -207,12 +209,32 @@ serve(async (req) => {
       );
     }
 
-    // Validate image
-    if (!imageUrl || !imageUrl.startsWith('data:')) {
-      throw new Error("Image must be a base64 data URL");
+    // Validate image URL
+    if (!imageUrl) {
+      throw new Error("Image URL is required");
     }
     
-    const imageBlob = base64ToBlob(imageUrl);
+    // Fetch image - handle both storage URLs and base64
+    let imageBlob: Blob;
+    if (imageUrl.startsWith('data:')) {
+      // Legacy base64 handling (shouldn't happen for new images)
+      console.log("Converting base64 to blob (legacy)");
+      const parts = imageUrl.split(',');
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+      const base64 = parts[1];
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      imageBlob = new Blob([byteArray], { type: mime });
+    } else {
+      // Fetch from storage URL
+      imageBlob = await fetchImageAsBlob(imageUrl);
+    }
+    
     console.log("Image blob size:", imageBlob.size);
 
     // Decrement free videos immediately for non-ultra users
