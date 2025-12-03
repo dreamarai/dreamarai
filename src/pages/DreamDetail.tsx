@@ -151,28 +151,14 @@ const DreamDetail = () => {
 
           if (videoError) throw videoError;
 
-          if (videoData?.videoUrl) {
-            // Decrement free videos if applicable
-            if (tier !== "ultra" && (profile?.free_videos_remaining ?? 0) > 0 && !profile?.video_feature_unlocked) {
-              await supabase
-                .from("profiles")
-                .update({ free_videos_remaining: (profile?.free_videos_remaining ?? 0) - 1 })
-                .eq("id", session.user.id);
-            } else if (profile?.video_feature_unlocked && tier !== "ultra") {
-              await supabase
-                .from("profiles")
-                .update({ video_feature_unlocked: false })
-                .eq("id", session.user.id);
-            }
-            
+          if (videoData?.success) {
             toast({
-              title: "Video generated!",
-              description: "Your dream video is ready to view",
+              title: "Video generation started!",
+              description: "This takes a few minutes. Refresh the page to check progress.",
             });
-            fetchDream();
-            fetchProfile();
+            fetchProfile(); // Update free videos count
           } else {
-            throw new Error(videoData?.error || "Failed to generate video");
+            throw new Error(videoData?.error || "Failed to start video generation");
           }
           return;
         }
