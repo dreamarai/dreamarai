@@ -5,14 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, User, Zap } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
+import { toast } from "sonner";
 
 const Settings = () => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [defaultPublic, setDefaultPublic] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -122,18 +125,52 @@ const Settings = () => {
               </div>
             </Card>
 
-            <Card className="p-6 bg-card/80 backdrop-blur-sm border-border hover:border-primary/30 transition-colors">
-              <div className="flex items-start gap-4">
+            <Card className="p-6 bg-card/80 backdrop-blur-sm border-border">
+              <div className="flex items-start gap-4 mb-4">
                 <Lock className="h-6 w-6 text-secondary mt-1 flex-shrink-0" />
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold mb-1">Privacy</h3>
-                  <p className="text-sm text-muted-foreground mb-3">
+                  <p className="text-sm text-muted-foreground">
                     Control who can see your dreams
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    All dreams are private by default
-                  </p>
                 </div>
+              </div>
+              
+              <div className={`flex items-center justify-between p-4 rounded-xl transition-all duration-300 ${
+                defaultPublic 
+                  ? "bg-primary/20 border border-primary/30" 
+                  : "bg-muted/30 border border-transparent"
+              }`}>
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg transition-colors ${
+                    defaultPublic ? "bg-primary/30" : "bg-muted"
+                  }`}>
+                    {defaultPublic ? (
+                      <Globe className={`h-5 w-5 text-primary`} />
+                    ) : (
+                      <Lock className={`h-5 w-5 text-muted-foreground`} />
+                    )}
+                  </div>
+                  <div>
+                    <p className={`font-medium transition-colors ${
+                      defaultPublic ? "text-primary" : "text-muted-foreground"
+                    }`}>
+                      {defaultPublic ? "Public by Default" : "Private by Default"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {defaultPublic 
+                        ? "New dreams visible on world map" 
+                        : "Only you can see your dreams"}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={defaultPublic}
+                  onCheckedChange={(checked) => {
+                    setDefaultPublic(checked);
+                    toast.success(checked ? "Dreams now public by default" : "Dreams now private by default");
+                  }}
+                />
               </div>
             </Card>
           </div>
