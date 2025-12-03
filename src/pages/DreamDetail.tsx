@@ -400,20 +400,20 @@ const DreamDetail = () => {
                 )}
                 {/* Toggle between image and video */}
                 {dream.ai_video_url && dream.ai_image_url && (
-                  <div className="absolute bottom-3 right-3 flex gap-1 bg-black/60 backdrop-blur-sm rounded-full p-1">
+                  <div className="absolute bottom-4 right-4 flex gap-2 bg-black/70 backdrop-blur-md rounded-lg p-1.5">
                     <button
                       onClick={() => setShowVideo(false)}
-                      className={`p-2 rounded-full transition-colors ${!showVideo ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'}`}
-                      title="View Image"
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-md transition-all font-medium text-sm ${!showVideo ? 'bg-white text-black' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
                     >
                       <Image className="h-4 w-4" />
+                      Image
                     </button>
                     <button
                       onClick={() => setShowVideo(true)}
-                      className={`p-2 rounded-full transition-colors ${showVideo ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'}`}
-                      title="View Video"
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-md transition-all font-medium text-sm ${showVideo ? 'bg-white text-black' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
                     >
                       <Video className="h-4 w-4" />
+                      Video
                     </button>
                   </div>
                 )}
