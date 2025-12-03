@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
-import { ArrowLeft, Bell, Crown, Lock, User, Zap } from "lucide-react";
+import { ArrowLeft, Crown, Lock, User, Zap } from "lucide-react";
+import { NotificationSettings } from "@/components/NotificationSettings";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -101,18 +102,7 @@ const Settings = () => {
           </Card>
 
           <div className="space-y-4">
-            <Card className="p-6 bg-card/80 backdrop-blur-sm border-border hover:border-primary/30 transition-colors">
-              <div className="flex items-start gap-4">
-                <Bell className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
-                <div className="flex-1">
-                  <h3 className="text-lg font-semibold mb-1">Push Notifications</h3>
-                  <p className="text-sm text-muted-foreground mb-3">
-                    Get reminded every morning to record your dreams
-                  </p>
-                  <Badge variant="secondary">Requires native app</Badge>
-                </div>
-              </div>
-            </Card>
+            <NotificationSettings />
 
             <Card 
               className="p-6 bg-card/80 backdrop-blur-sm border-border hover:border-primary/30 transition-colors cursor-pointer"
