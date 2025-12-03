@@ -74,9 +74,9 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
 
   const getCountryOpacity = (countryCode: string) => {
     const percentage = countryData[countryCode] || 0;
-    if (percentage === 0) return 0.15; // Dim for countries with no dreams
-    // Scale from 0.4 to 1 based on percentage of total
-    return Math.min(1, 0.4 + (percentage / maxPercentage) * 0.6);
+    if (percentage === 0) return 0.45; // Base visibility for countries with no dreams
+    // Scale from 0.6 to 1 based on percentage of total
+    return Math.min(1, 0.6 + (percentage / maxPercentage) * 0.4);
   };
 
   const getGlowIntensity = (countryCode: string) => {
@@ -124,8 +124,8 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
                       default: {
                         fill: hasData 
                           ? `hsl(271 100% 68% / ${opacity})` 
-                          : `hsl(271 50% 30% / ${opacity})`,
-                        stroke: isSelected ? 'hsl(271 100% 85%)' : 'hsl(240 20% 20%)',
+                          : `hsl(260 30% 45% / ${opacity})`,
+                        stroke: isSelected ? 'hsl(271 100% 85%)' : 'hsl(260 20% 35%)',
                         strokeWidth: isSelected ? 1.5 : 0.3,
                         outline: 'none',
                         cursor: 'pointer',
