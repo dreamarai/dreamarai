@@ -15,18 +15,18 @@ interface DreamSortProps {
 }
 
 const SORT_OPTIONS = [
-  { value: "newest", label: "Newest First" },
-  { value: "oldest", label: "Oldest First" },
-  { value: "happy-to-scary", label: "😊 → 😱 Happy to Scary" },
-  { value: "scary-to-happy", label: "😱 → 😊 Scary to Happy" },
+  { value: "newest", label: "Newest" },
+  { value: "oldest", label: "Oldest" },
+  { value: "happy-to-scary", label: "😊→😱" },
+  { value: "scary-to-happy", label: "😱→😊" },
 ];
 
 export const DreamSort = ({ value, onChange }: DreamSortProps) => {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as SortOption)}>
-      <SelectTrigger className="w-[180px] h-9">
-        <ArrowUpDown className="h-4 w-4 mr-2" />
-        <SelectValue placeholder="Sort by" />
+      <SelectTrigger className="w-[100px] sm:w-[160px] h-9 shrink-0">
+        <ArrowUpDown className="h-4 w-4 mr-1 sm:mr-2" />
+        <SelectValue placeholder="Sort" />
       </SelectTrigger>
       <SelectContent>
         {SORT_OPTIONS.map((option) => (
