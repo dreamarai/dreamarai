@@ -58,10 +58,10 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Verify user has video feature unlocked or is premium/ultra
+    // Verify user has video feature unlocked, free videos remaining, or is premium/ultra
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('subscription_tier, video_feature_unlocked')
+      .select('subscription_tier, video_feature_unlocked, free_videos_remaining')
       .eq('id', userId)
       .single();
 
@@ -70,19 +70,27 @@ serve(async (req) => {
       throw new Error("Failed to fetch user profile");
     }
 
+    const freeVideosRemaining = profile.free_videos_remaining ?? 0;
     const canGenerateVideo = 
       profile.video_feature_unlocked || 
+      freeVideosRemaining > 0 ||
       profile.subscription_tier === 'premium' || 
       profile.subscription_tier === 'ultra';
 
     if (!canGenerateVideo) {
       return new Response(
         JSON.stringify({ 
-          error: "Video generation not unlocked. Upgrade to premium or purchase video feature." 
+          error: "No video credits remaining. Upgrade to premium or purchase video feature." 
         }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    
+    console.log("User can generate video:", { 
+      tier: profile.subscription_tier, 
+      unlocked: profile.video_feature_unlocked,
+      freeRemaining: freeVideosRemaining 
+    });
 
     // Calculate frames based on video length (approximately 8 fps for smooth motion)
     const fps = 8;
