@@ -249,7 +249,7 @@ const Profile = () => {
                 Click to upload profile photo
               </p>
               <p className="text-xs text-muted-foreground/70 text-center">
-                This can enhance dream imagery but won't be as accurate as face uploads
+                Profile photos help enhance dream imagery
               </p>
             </div>
 
