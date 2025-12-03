@@ -149,24 +149,31 @@ const Dreams = () => {
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back
             </Button>
-            <div className="flex gap-2 w-full sm:w-auto items-center overflow-x-auto">
-              <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 sm:w-auto sm:px-3">
-                <Calendar className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Calendar</span>
-              </Button>
-              <DreamSort value={sortBy} onChange={setSortBy} />
-              <DreamFiltersSheet 
-                filters={filters} 
-                onChange={setFilters} 
-                activeCount={activeFilterCount}
-              />
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto items-center">
+              {/* Row 1: Calendar, Sort, Filter */}
+              <div className="flex gap-2 w-full sm:w-auto justify-center sm:justify-start">
+                <Button variant="outline" size="sm" className="h-9 flex-1 sm:flex-none sm:w-auto">
+                  <Calendar className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Calendar</span>
+                </Button>
+                <div className="flex-1 sm:flex-none">
+                  <DreamSort value={sortBy} onChange={setSortBy} />
+                </div>
+                <div className="flex-1 sm:flex-none">
+                  <DreamFiltersSheet 
+                    filters={filters} 
+                    onChange={setFilters} 
+                    activeCount={activeFilterCount}
+                  />
+                </div>
+              </div>
+              {/* Row 2: New Dream button */}
               <Button
                 onClick={() => navigate("/journal")}
-                size="icon"
-                className="bg-primary hover:bg-primary/90 shadow-glow h-9 w-9 shrink-0 sm:w-auto sm:px-4"
+                className="bg-primary hover:bg-primary/90 shadow-glow w-full sm:w-auto h-9"
               >
-                <Plus className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">New Dream</span>
+                <Plus className="h-4 w-4 mr-2" />
+                New Dream
               </Button>
             </div>
           </div>

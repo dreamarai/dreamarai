@@ -24,7 +24,7 @@ const SORT_OPTIONS = [
 export const DreamSort = ({ value, onChange }: DreamSortProps) => {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as SortOption)}>
-      <SelectTrigger className="w-[100px] sm:w-[160px] h-9 shrink-0">
+      <SelectTrigger className="w-full sm:w-[160px] h-9">
         <ArrowUpDown className="h-4 w-4 mr-1 sm:mr-2" />
         <SelectValue placeholder="Sort" />
       </SelectTrigger>
