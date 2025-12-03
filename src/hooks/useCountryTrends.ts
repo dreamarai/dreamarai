@@ -13,111 +13,69 @@ interface CountryDreamData {
 }
 
 export const useCountryTrends = (selectedCountry: string | null) => {
-  // Fetch dream counts by country for heatmap
+  // Fetch dream counts by country for heatmap using RPC (bypasses RLS for aggregation)
   const { data: countryData, isLoading: loadingCountries } = useQuery({
     queryKey: ['dream-country-distribution'],
     queryFn: async () => {
-      const { data: dreams, error } = await supabase
-        .from('dreams')
-        .select('country')
-        .not('country', 'is', null);
+      const { data, error } = await supabase.rpc('get_dream_country_stats');
 
       if (error) throw error;
 
-      // Count dreams per country
-      const countryCounts: Record<string, number> = {};
-      let total = 0;
+      // Calculate total for percentages
+      const total = data?.reduce((sum: number, row: { dream_count: number }) => sum + row.dream_count, 0) || 0;
 
-      dreams?.forEach((dream) => {
-        if (dream.country) {
-          // Convert country name to code (simplified mapping)
-          const code = countryNameToCode(dream.country);
-          countryCounts[code] = (countryCounts[code] || 0) + 1;
-          total++;
-        }
-      });
-
-      // Convert to percentages
+      // Convert to percentages by country code
       const countryPercentages: Record<string, number> = {};
-      Object.entries(countryCounts).forEach(([code, count]) => {
-        countryPercentages[code] = total > 0 ? (count / total) * 100 : 0;
+      data?.forEach((row: { country: string; dream_count: number }) => {
+        const code = countryNameToCode(row.country);
+        countryPercentages[code] = total > 0 ? (row.dream_count / total) * 100 : 0;
       });
 
       return countryPercentages;
     },
   });
 
-  // Fetch trending tags for selected country or globally
+  // Fetch trending tags for selected country using RPC
   const { data: trendingTags, isLoading: loadingTags } = useQuery({
     queryKey: ['trending-tags', selectedCountry],
     queryFn: async () => {
-      let query = supabase
-        .from('dreams')
-        .select('tags')
-        .not('tags', 'is', null);
-
-      if (selectedCountry) {
-        const countryName = codeToCountryName(selectedCountry);
-        query = query.eq('country', countryName);
-      }
-
-      const { data: dreams, error } = await query;
-      if (error) throw error;
-
-      // Count all tags
-      const tagCounts: Record<string, number> = {};
-      let totalTags = 0;
-
-      dreams?.forEach((dream) => {
-        dream.tags?.forEach((tag: string) => {
-          tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-          totalTags++;
-        });
+      const countryName = selectedCountry ? codeToCountryName(selectedCountry) : null;
+      const { data, error } = await supabase.rpc('get_trending_tags', { 
+        country_filter: countryName 
       });
 
-      // Convert to sorted array with percentages
-      const sortedTags: TrendingTag[] = Object.entries(tagCounts)
-        .map(([tag, count]) => ({
-          tag,
-          count,
-          percentage: totalTags > 0 ? (count / totalTags) * 100 : 0,
-        }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 10);
+      if (error) throw error;
+
+      // Calculate total for percentages
+      const totalTags = data?.reduce((sum: number, row: { tag_count: number }) => sum + row.tag_count, 0) || 0;
+
+      const sortedTags: TrendingTag[] = (data || []).map((row: { tag: string; tag_count: number }) => ({
+        tag: row.tag,
+        count: row.tag_count,
+        percentage: totalTags > 0 ? (row.tag_count / totalTags) * 100 : 0,
+      }));
 
       return sortedTags;
     },
   });
 
-  // Fetch global trending tags
+  // Fetch global trending tags using RPC
   const { data: globalTrends, isLoading: loadingGlobal } = useQuery({
     queryKey: ['global-trending-tags'],
     queryFn: async () => {
-      const { data: dreams, error } = await supabase
-        .from('dreams')
-        .select('tags')
-        .not('tags', 'is', null);
+      const { data, error } = await supabase.rpc('get_trending_tags', { 
+        country_filter: null 
+      });
 
       if (error) throw error;
 
-      const tagCounts: Record<string, number> = {};
-      let totalTags = 0;
+      const totalTags = data?.reduce((sum: number, row: { tag_count: number }) => sum + row.tag_count, 0) || 0;
 
-      dreams?.forEach((dream) => {
-        dream.tags?.forEach((tag: string) => {
-          tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-          totalTags++;
-        });
-      });
-
-      const sortedTags: TrendingTag[] = Object.entries(tagCounts)
-        .map(([tag, count]) => ({
-          tag,
-          count,
-          percentage: totalTags > 0 ? (count / totalTags) * 100 : 0,
-        }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 10);
+      const sortedTags: TrendingTag[] = (data || []).map((row: { tag: string; tag_count: number }) => ({
+        tag: row.tag,
+        count: row.tag_count,
+        percentage: totalTags > 0 ? (row.tag_count / totalTags) * 100 : 0,
+      }));
 
       return sortedTags;
     },

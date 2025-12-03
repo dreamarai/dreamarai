@@ -228,6 +228,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_dream_country_stats: {
+        Args: never
+        Returns: {
+          country: string
+          dream_count: number
+        }[]
+      }
+      get_trending_tags: {
+        Args: { country_filter?: string }
+        Returns: {
+          tag: string
+          tag_count: number
+        }[]
+      }
       reset_weekly_generations: { Args: never; Returns: undefined }
     }
     Enums: {
