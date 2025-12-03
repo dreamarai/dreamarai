@@ -33,12 +33,12 @@ async function pollForResult(requestId: string, apiKey: string, maxWait = 600, i
     });
     
     const data = await response.json();
-    console.log(`Poll status for ${requestId}:`, data.status);
+    console.log(`Poll status for ${requestId}:`, JSON.stringify(data));
     
-    if (data.status === "COMPLETED") {
+    if (data.status === "COMPLETED" || data.status === "completed") {
       return data.result || data;
-    } else if (data.status === "FAILED") {
-      throw new Error(`Video generation failed: ${data.error || 'Unknown error'}`);
+    } else if (data.status === "FAILED" || data.status === "failed") {
+      throw new Error(`Video generation failed: ${data.error || data.message || 'Unknown error'}`);
     }
     
     await new Promise(resolve => setTimeout(resolve, interval * 1000));
@@ -63,7 +63,7 @@ async function generateVideoInBackground(
     const frames = Math.min(videoLength * fps, 120);
     const videoPrompt = `Cinematic dream sequence: ${prompt}. Smooth, ethereal motion with dreamlike quality.`;
 
-    console.log("Background: Submitting to deAPI...");
+    console.log("Background: Submitting to deAPI with frames:", frames, "fps:", fps);
 
     const formData = new FormData();
     formData.append("prompt", videoPrompt);
@@ -86,18 +86,51 @@ async function generateVideoInBackground(
       body: formData,
     });
 
+    const responseText = await submitResponse.text();
+    console.log("Background: deAPI raw response:", responseText);
+
     if (!submitResponse.ok) {
-      const errorText = await submitResponse.text();
-      console.error("Background: deAPI error:", submitResponse.status, errorText);
+      console.error("Background: deAPI error:", submitResponse.status, responseText);
       return;
     }
 
-    const submitData = await submitResponse.json();
-    const requestId = submitData.request_id;
+    let submitData;
+    try {
+      submitData = JSON.parse(responseText);
+    } catch (e) {
+      console.error("Background: Failed to parse deAPI response:", e);
+      return;
+    }
+
+    console.log("Background: deAPI parsed response:", JSON.stringify(submitData));
+
+    // Try different possible field names for request ID
+    const requestId = submitData.request_id || submitData.requestId || submitData.id || submitData.task_id || submitData.job_id;
+    
+    if (!requestId) {
+      // Check if video URL is directly in response (synchronous mode)
+      const directVideoUrl = submitData.video_url || submitData.output_url || submitData.output || submitData.result?.video_url;
+      if (directVideoUrl && dreamId) {
+        console.log("Background: Direct video URL received:", directVideoUrl);
+        await supabase
+          .from('dreams')
+          .update({ ai_video_url: directVideoUrl })
+          .eq('id', dreamId)
+          .eq('user_id', userId);
+        console.log("Background: Dream updated with video:", directVideoUrl);
+        return;
+      }
+      
+      console.error("Background: No request_id or video URL in response. Full response:", JSON.stringify(submitData));
+      return;
+    }
+
     console.log("Background: Job submitted, request_id:", requestId);
 
     const result = await pollForResult(requestId, apiKey);
-    const videoUrl = result.video_url || result.output_url || result.output;
+    console.log("Background: Poll result:", JSON.stringify(result));
+    
+    const videoUrl = result.video_url || result.output_url || result.output || result.result?.video_url;
 
     if (videoUrl && dreamId) {
       await supabase
@@ -106,6 +139,8 @@ async function generateVideoInBackground(
         .eq('id', dreamId)
         .eq('user_id', userId);
       console.log("Background: Dream updated with video:", videoUrl);
+    } else {
+      console.error("Background: No video URL in result:", JSON.stringify(result));
     }
   } catch (error) {
     console.error("Background: Error generating video:", error);
@@ -120,7 +155,7 @@ serve(async (req) => {
   try {
     const { imageUrl, prompt, userId, dreamId, videoLength = 5 } = await req.json();
     
-    console.log("Starting video generation for dream:", dreamId);
+    console.log("Starting video generation for dream:", dreamId, "videoLength:", videoLength);
 
     const DEAPI_API_KEY = Deno.env.get("DEAPI_API_KEY");
     if (!DEAPI_API_KEY) {
