@@ -37,9 +37,10 @@ const Dreams = () => {
         return;
       }
 
+      // Only fetch essential fields for grid - NOT the huge ai_image_url
       const { data, error } = await supabase
         .from("dreams")
-        .select("*")
+        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
