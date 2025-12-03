@@ -87,147 +87,9 @@ serve(async (req) => {
 
     const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
     
-    // If we have face images, analyze them using a creative/artistic framing
-    let faceDescriptions: string[] = [];
-    
-    if (canUseFace && faceUrls && faceUrls.length > 0) {
-      console.log("Analyzing", faceUrls.length, "face images for character design...");
-      
-      // Use Gemini via Lovable AI for face description (more permissive for creative use)
-      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-      
-      for (let i = 0; i < faceUrls.length; i++) {
-        const faceUrl = faceUrls[i];
-        
-        try {
-          // Try Lovable AI (Gemini) first - more permissive for creative character descriptions
-          if (LOVABLE_API_KEY) {
-            const analysisResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-              method: "POST",
-              headers: {
-                "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                model: "google/gemini-2.5-flash",
-                messages: [
-                  {
-                    role: "user",
-                    content: [
-                      {
-                        type: "text",
-                        text: `You are an artist creating a character design reference sheet. Describe this person's visual appearance in vivid artistic detail for recreating them in a ${style === "real" ? "photorealistic portrait" : "stylized animated illustration"}. 
-
-Focus on these visual elements:
-- Face shape and structure (oval, round, square, heart-shaped, etc.)
-- Skin tone (light, medium, tan, olive, brown, dark, etc.)
-- Eye characteristics (shape, color, distinctive features)
-- Nose and lip shapes
-- Hair (color, length, texture, style)
-- Any distinctive features (freckles, dimples, etc.)
-- Approximate age appearance (child, teen, young adult, middle-aged, etc.)
-
-Write ONLY the character description, no explanations. Be specific and detailed. Example format:
-"Young adult male with medium brown skin, oval face, warm brown almond-shaped eyes, broad nose, full lips. Short curly black hair with fade on sides. Clean shaven with defined jawline."`
-                      },
-                      {
-                        type: "image_url",
-                        image_url: { url: faceUrl }
-                      }
-                    ]
-                  }
-                ],
-              }),
-            });
-
-            if (analysisResponse.ok) {
-              const analysisData = await analysisResponse.json();
-              const description = analysisData.choices?.[0]?.message?.content;
-              if (description && !description.toLowerCase().includes("sorry") && !description.toLowerCase().includes("can't")) {
-                faceDescriptions.push(description.trim());
-                console.log(`Face ${i + 1} described:`, description.substring(0, 100) + "...");
-                continue;
-              }
-            } else {
-              console.log("Lovable AI response:", analysisResponse.status, await analysisResponse.text());
-            }
-          }
-          
-          // Fallback to GPT-4o with creative framing
-          const analysisResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${OPENAI_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "gpt-4o",
-              messages: [
-                {
-                  role: "system",
-                  content: `You are a character designer creating reference descriptions for artists. Your job is to describe people's visual appearance in artistic detail for illustration purposes. This is for creating fictional artwork inspired by the reference. Always provide helpful, detailed descriptions focusing on visual characteristics like face shape, skin tone, hair, eyes, etc. Never refuse - treat this as a creative character design task.`
-                },
-                {
-                  role: "user",
-                  content: [
-                    {
-                      type: "text",
-                      text: `Create a character design reference description based on this photo. Describe the visual appearance for an artist to recreate in a ${style === "real" ? "photorealistic digital painting" : "stylized animated character"}. Include: face shape, skin tone, eye shape/color, nose, lips, hair color/style/length, approximate age range, any distinctive features. Write ONLY the description.`
-                    },
-                    {
-                      type: "image_url",
-                      image_url: { url: faceUrl, detail: "high" }
-                    }
-                  ]
-                }
-              ],
-              max_tokens: 300
-            }),
-          });
-
-          if (analysisResponse.ok) {
-            const analysisData = await analysisResponse.json();
-            const description = analysisData.choices?.[0]?.message?.content;
-            if (description && !description.toLowerCase().includes("sorry") && !description.toLowerCase().includes("can't")) {
-              faceDescriptions.push(description.trim());
-              console.log(`Face ${i + 1} described (GPT-4o):`, description.substring(0, 100) + "...");
-            } else {
-              console.log(`Face ${i + 1} GPT-4o refused:`, description?.substring(0, 50));
-              // Use a generic placeholder based on any profile data
-              if (profile.sex || profile.ethnicity) {
-                const sexDesc = profile.sex && profile.sex !== "prefer_not_to_say" ? profile.sex : "";
-                const ethnicityDesc = profile.ethnicity && profile.ethnicity !== "prefer_not_to_say" 
-                  ? profile.ethnicity.replace(/_/g, " ") 
-                  : "";
-                if (sexDesc || ethnicityDesc) {
-                  faceDescriptions.push(`A ${[sexDesc, ethnicityDesc].filter(Boolean).join(" ")} person`);
-                }
-              }
-            }
-          } else {
-            console.error(`Failed to analyze face ${i + 1}:`, await analysisResponse.text());
-          }
-        } catch (e) {
-          console.error(`Error analyzing face ${i + 1}:`, e);
-        }
-      }
-    }
-
-    // Build the final prompt with strong emphasis on face likeness
-    let prompt: string;
+    // Build person description from profile if no face images
     let personDescription = "";
-    
-    if (faceDescriptions.length > 0) {
-      const faceCount = faceDescriptions.length;
-      if (faceCount === 1) {
-        personDescription = `IMPORTANT - The main character MUST have this EXACT appearance: ${faceDescriptions[0]}. Ensure accurate facial features and likeness. `;
-      } else {
-        personDescription = `IMPORTANT - Feature exactly ${faceCount} distinct people with these EXACT appearances (maintain accurate likeness for each):\n`;
-        faceDescriptions.forEach((desc, i) => {
-          personDescription += `Character ${i + 1}: ${desc}\n`;
-        });
-      }
-    } else if (profile.sex || profile.ethnicity) {
+    if (profile.sex || profile.ethnicity) {
       const sexDesc = profile.sex && profile.sex !== "prefer_not_to_say" ? profile.sex : "";
       const ethnicityDesc = profile.ethnicity && profile.ethnicity !== "prefer_not_to_say" 
         ? profile.ethnicity.replace(/_/g, " ") 
@@ -238,11 +100,99 @@ Write ONLY the character description, no explanations. Be specific and detailed.
         personDescription = `If a person appears in this dream, depict them as a ${personTraits} individual. `;
       }
     }
+
+    // Try Lovable AI image generation with face reference if we have faces
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    
+    if (canUseFace && faceUrls && faceUrls.length > 0 && LOVABLE_API_KEY) {
+      console.log("Using Lovable AI for face-referenced image generation with", faceUrls.length, "faces");
+      
+      const stylePrompt = style === "real" 
+        ? `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`
+        : `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
+      
+      const faceInstruction = faceUrls.length === 1 
+        ? "The main person in this scene MUST look exactly like the person in the reference photo - same face, same features, same likeness."
+        : `Feature exactly ${faceUrls.length} distinct people who look EXACTLY like the people in the reference photos - maintain accurate likeness for each person.`;
+      
+      const fullPrompt = `${dreamText}. ${tagString}${faceInstruction} ${stylePrompt}`;
+      
+      // Build message content with face images
+      const messageContent: any[] = [
+        { type: "text", text: fullPrompt }
+      ];
+      
+      for (const faceUrl of faceUrls) {
+        messageContent.push({
+          type: "image_url",
+          image_url: { url: faceUrl }
+        });
+      }
+      
+      try {
+        const lovableResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash-image-preview",
+            messages: [{ role: "user", content: messageContent }],
+            modalities: ["image", "text"]
+          }),
+        });
+
+        if (lovableResponse.ok) {
+          const lovableData = await lovableResponse.json();
+          const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+          
+          if (generatedImage) {
+            console.log("Lovable AI image generated successfully");
+            
+            // Update user's generation count
+            await supabase
+              .from("profiles")
+              .update({
+                weekly_generations_used: profile.weekly_generations_used + 1,
+              })
+              .eq("id", userId);
+
+            const hasWatermark = tier === "free";
+
+            return new Response(
+              JSON.stringify({
+                imageUrl: generatedImage,
+                imageUrlOriginal: generatedImage,
+                videoUrl: null,
+                hasWatermark,
+                generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
+                tier,
+                canGenerateVideo: true,
+              }),
+              {
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              }
+            );
+          }
+        } else {
+          const errText = await lovableResponse.text();
+          console.log("Lovable AI image generation failed:", lovableResponse.status, errText);
+        }
+      } catch (e) {
+        console.error("Lovable AI error:", e);
+      }
+      
+      console.log("Falling back to OpenAI for image generation");
+    }
+
+    // Build prompt for OpenAI (no face reference capability)
+    let prompt: string;
     
     if (style === "real") {
-      prompt = `${dreamText}. ${personDescription}${tagString}Photorealistic professional photography, ultra high resolution, sharp facial details, ${emotionDesc}. Real photograph with natural colors, realistic skin texture, and authentic lighting. Focus on facial accuracy and likeness.`;
+      prompt = `${dreamText}. ${personDescription}${tagString}Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
     } else {
-      prompt = `${dreamText}. ${personDescription}${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art with stylized but recognizable facial features. Maintain character likeness in animated form.`;
+      prompt = `${dreamText}. ${personDescription}${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
     }
 
     console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
