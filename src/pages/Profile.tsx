@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
-import { ArrowLeft, User } from "lucide-react";
+import { ArrowLeft, User, Camera, Loader2 } from "lucide-react";
 
 const Profile = () => {
   const [firstName, setFirstName] = useState("");
@@ -16,7 +17,11 @@ const Profile = () => {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [sex, setSex] = useState("");
   const [ethnicity, setEthnicity] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -33,9 +38,11 @@ const Profile = () => {
         return;
       }
 
+      setUserId(user.id);
+
       const { data } = await supabase
         .from("profiles")
-        .select("first_name, last_name, date_of_birth, sex, ethnicity")
+        .select("first_name, last_name, date_of_birth, sex, ethnicity, avatar_url")
         .eq("id", user.id)
         .single();
 
@@ -45,9 +52,81 @@ const Profile = () => {
         setDateOfBirth(data.date_of_birth || "");
         setSex(data.sex || "");
         setEthnicity(data.ethnicity || "");
+        setAvatarUrl(data.avatar_url);
       }
     } catch (error: any) {
       console.error("Error fetching profile:", error);
+    }
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !userId) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid file",
+        description: "Please upload an image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Please upload an image smaller than 5MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setUploadingAvatar(true);
+
+    try {
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${userId}/avatar.${fileExt}`;
+
+      // Upload to storage
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from("avatars")
+        .getPublicUrl(filePath);
+
+      // Add cache buster to force refresh
+      const urlWithCacheBuster = `${publicUrl}?t=${Date.now()}`;
+
+      // Update profile with avatar URL
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: publicUrl })
+        .eq("id", userId);
+
+      if (updateError) throw updateError;
+
+      setAvatarUrl(urlWithCacheBuster);
+
+      toast({
+        title: "Avatar uploaded",
+        description: "Your profile photo has been updated.",
+      });
+    } catch (error: any) {
+      console.error("Avatar upload error:", error);
+      toast({
+        title: "Upload failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -96,6 +175,12 @@ const Profile = () => {
     navigate("/auth");
   };
 
+  const getInitials = () => {
+    const first = firstName?.[0] || "";
+    const last = lastName?.[0] || "";
+    return (first + last).toUpperCase() || "?";
+  };
+
   const ethnicityOptions = [
     "Asian - East Asian",
     "Asian - South Asian",
@@ -130,6 +215,42 @@ const Profile = () => {
             <div className="flex items-center gap-2 mb-6">
               <User className="h-6 w-6 text-primary" />
               <h1 className="text-3xl font-bold">Profile</h1>
+            </div>
+
+            {/* Avatar Upload Section */}
+            <div className="flex flex-col items-center mb-6">
+              <div className="relative group">
+                <Avatar className="h-24 w-24 border-2 border-primary/30">
+                  <AvatarImage src={avatarUrl || undefined} alt="Profile" />
+                  <AvatarFallback className="text-2xl bg-primary/20">
+                    {getInitials()}
+                  </AvatarFallback>
+                </Avatar>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-6 w-6 text-white animate-spin" />
+                  ) : (
+                    <Camera className="h-6 w-6 text-white" />
+                  )}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                  className="hidden"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-2 text-center">
+                Click to upload profile photo
+              </p>
+              <p className="text-xs text-muted-foreground/70 text-center">
+                This can enhance dream imagery but won't be as accurate as face uploads
+              </p>
             </div>
 
             <p className="text-sm text-muted-foreground mb-6">
