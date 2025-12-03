@@ -69,13 +69,21 @@ interface WorldMapSVGProps {
 }
 
 const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, selectedCountry }) => {
-  // Calculate max for normalization
+  // Calculate max for normalization - use percentage-based scaling
   const maxPercentage = Math.max(...Object.values(countryData), 1);
 
   const getCountryOpacity = (countryCode: string) => {
     const percentage = countryData[countryCode] || 0;
-    // Minimum opacity of 0.2 for visibility, max of 1
-    return Math.max(0.2, (percentage / maxPercentage) * 0.8 + 0.2);
+    if (percentage === 0) return 0.15; // Dim for countries with no dreams
+    // Scale from 0.4 to 1 based on percentage of total
+    return Math.min(1, 0.4 + (percentage / maxPercentage) * 0.6);
+  };
+
+  const getGlowIntensity = (countryCode: string) => {
+    const percentage = countryData[countryCode] || 0;
+    if (percentage === 0) return 0;
+    // Stronger glow for higher percentages
+    return Math.min(20, (percentage / maxPercentage) * 20);
   };
 
   const getCountryCode = (geoName: string): string => {
@@ -114,13 +122,17 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
                     onClick={() => onCountryClick(countryCode, countryName)}
                     style={{
                       default: {
-                        fill: `hsl(271 100% 68% / ${opacity})`,
-                        stroke: isSelected ? 'hsl(271 100% 85%)' : 'hsl(240 20% 15%)',
+                        fill: hasData 
+                          ? `hsl(271 100% 68% / ${opacity})` 
+                          : `hsl(271 50% 30% / ${opacity})`,
+                        stroke: isSelected ? 'hsl(271 100% 85%)' : 'hsl(240 20% 20%)',
                         strokeWidth: isSelected ? 1.5 : 0.3,
                         outline: 'none',
                         cursor: 'pointer',
-                        transition: 'all 0.2s ease',
-                        filter: hasData ? `drop-shadow(0 0 ${opacity * 8}px hsl(271 100% 68% / 0.5))` : 'none',
+                        transition: 'all 0.3s ease',
+                        filter: hasData 
+                          ? `drop-shadow(0 0 ${getGlowIntensity(countryCode)}px hsl(271 100% 70%)) drop-shadow(0 0 ${getGlowIntensity(countryCode) * 0.5}px hsl(271 100% 80%))` 
+                          : 'none',
                       },
                       hover: {
                         fill: 'hsl(271 100% 75%)',
@@ -128,6 +140,7 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
                         strokeWidth: 1,
                         outline: 'none',
                         cursor: 'pointer',
+                        filter: 'drop-shadow(0 0 12px hsl(271 100% 70%))',
                       },
                       pressed: {
                         fill: 'hsl(271 100% 80%)',
