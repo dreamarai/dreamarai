@@ -1,12 +1,14 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import { Video } from "lucide-react";
 
 interface DreamCardProps {
   dream: {
     id: string;
     title: string;
     ai_image_url?: string;
+    ai_video_url?: string;
     has_watermark?: boolean;
   };
   onClick?: () => void;
@@ -46,6 +48,12 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
         {dream.has_watermark && imageLoaded && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/20 backdrop-blur-[1px]">
             <span className="text-white/40 text-[8px] font-bold">DREAMARAI</span>
+          </div>
+        )}
+        {/* Video indicator */}
+        {dream.ai_video_url && imageLoaded && (
+          <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-sm rounded-full p-1.5">
+            <Video className="h-4 w-4 text-white" />
           </div>
         )}
       </div>

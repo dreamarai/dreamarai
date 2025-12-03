@@ -17,6 +17,7 @@
     "@capacitor/filesystem": "^7.1.5",
     "@capacitor/haptics": "^7.0.2",
     "@capacitor/ios": "^7.4.4",
+    "@capacitor/share": "^7.0.2",
     "@capgo/capacitor-purchases": "^5.0.8",
     "@hookform/resolvers": "^3.10.0",
     "@huggingface/transformers": "^3.8.0",
