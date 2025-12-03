@@ -54,9 +54,9 @@ export const DreamFiltersSheet = ({ filters, onChange, activeCount }: DreamFilte
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="relative">
-          <Filter className="h-4 w-4 mr-2" />
-          Filter
+        <Button variant="outline" size="sm" className="relative w-full sm:w-auto h-9">
+          <Filter className="h-4 w-4 sm:mr-2" />
+          <span className="hidden sm:inline">Filter</span>
           {activeCount > 0 && (
             <Badge 
               variant="default" 
