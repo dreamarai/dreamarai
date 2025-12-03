@@ -15,7 +15,7 @@ interface MoodTrend {
 
 export const useCountryTrends = (selectedCountry: string | null) => {
   // Fetch dream counts by country for heatmap using RPC (bypasses RLS for aggregation)
-  const { data: countryData, isLoading: loadingCountries } = useQuery({
+  const { data: countryData, isLoading: loadingCountries, refetch: refetchCountries } = useQuery({
     queryKey: ['dream-country-distribution'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_dream_country_stats');
@@ -34,10 +34,11 @@ export const useCountryTrends = (selectedCountry: string | null) => {
 
       return countryPercentages;
     },
+    staleTime: 30000, // Consider data stale after 30 seconds
   });
 
   // Fetch trending tags for selected country using RPC
-  const { data: trendingTags, isLoading: loadingTags } = useQuery({
+  const { data: trendingTags, isLoading: loadingTags, refetch: refetchTags } = useQuery({
     queryKey: ['trending-tags', selectedCountry],
     queryFn: async () => {
       const countryName = selectedCountry ? codeToCountryName(selectedCountry) : null;
@@ -58,10 +59,11 @@ export const useCountryTrends = (selectedCountry: string | null) => {
 
       return sortedTags;
     },
+    staleTime: 30000,
   });
 
   // Fetch global trending tags using RPC
-  const { data: globalTrends, isLoading: loadingGlobal } = useQuery({
+  const { data: globalTrends, isLoading: loadingGlobal, refetch: refetchGlobalTrends } = useQuery({
     queryKey: ['global-trending-tags'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_trending_tags', { 
@@ -80,10 +82,11 @@ export const useCountryTrends = (selectedCountry: string | null) => {
 
       return sortedTags;
     },
+    staleTime: 30000,
   });
 
   // Fetch mood trends for selected country using RPC
-  const { data: moodTrends, isLoading: loadingMoods } = useQuery({
+  const { data: moodTrends, isLoading: loadingMoods, refetch: refetchMoods } = useQuery({
     queryKey: ['mood-trends', selectedCountry],
     queryFn: async () => {
       const countryName = selectedCountry ? codeToCountryName(selectedCountry) : null;
@@ -103,10 +106,11 @@ export const useCountryTrends = (selectedCountry: string | null) => {
 
       return sortedMoods;
     },
+    staleTime: 30000,
   });
 
   // Fetch global mood trends using RPC
-  const { data: globalMoodTrends, isLoading: loadingGlobalMoods } = useQuery({
+  const { data: globalMoodTrends, isLoading: loadingGlobalMoods, refetch: refetchGlobalMoods } = useQuery({
     queryKey: ['global-mood-trends'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_mood_trends', { 
@@ -125,7 +129,19 @@ export const useCountryTrends = (selectedCountry: string | null) => {
 
       return sortedMoods;
     },
+    staleTime: 30000,
   });
+
+  // Combined refetch function
+  const refetchAll = async () => {
+    await Promise.all([
+      refetchCountries(),
+      refetchTags(),
+      refetchGlobalTrends(),
+      refetchMoods(),
+      refetchGlobalMoods(),
+    ]);
+  };
 
   return {
     countryData: countryData || {},
@@ -134,6 +150,7 @@ export const useCountryTrends = (selectedCountry: string | null) => {
     moodTrends: moodTrends || [],
     globalMoodTrends: globalMoodTrends || [],
     isLoading: loadingCountries || loadingTags || loadingGlobal || loadingMoods || loadingGlobalMoods,
+    refetchAll,
   };
 };
 

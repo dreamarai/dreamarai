@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Globe, MapPin, TrendingUp, X } from "lucide-react";
+import { ArrowLeft, Globe, MapPin, TrendingUp, X, RefreshCw } from "lucide-react";
 import WorldMapSVG from "@/components/map/WorldMapSVG";
 import TrendingTags from "@/components/map/TrendingTags";
 import MoodTrends from "@/components/map/MoodTrends";
@@ -10,6 +10,7 @@ import PublicDreamsFeed from "@/components/map/PublicDreamsFeed";
 import { useCountryTrends, codeToCountryName } from "@/hooks/useCountryTrends";
 import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
 
 const Map = () => {
   const navigate = useNavigate();
@@ -19,8 +20,15 @@ const Map = () => {
   const [userCountryCode, setUserCountryCode] = useState<string | null>(null);
   const [feedCountryFilter, setFeedCountryFilter] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'map' | 'feed'>('map');
+  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
+  const feedRefetchRef = useRef<(() => Promise<void>) | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const touchStartY = useRef(0);
+  const isPulling = useRef(false);
 
-  const { countryData, trendingTags, globalTrends, moodTrends, globalMoodTrends, isLoading } = useCountryTrends(selectedCountry);
+  const { countryData, trendingTags, globalTrends, moodTrends, globalMoodTrends, isLoading, refetchAll } = useCountryTrends(selectedCountry);
 
   // Detect user's country on mount
   useEffect(() => {
@@ -37,6 +45,78 @@ const Map = () => {
     };
     detectCountry();
   }, []);
+
+  // Auto-refresh every 60 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      handleRefresh(true);
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Refresh handler
+  const handleRefresh = useCallback(async (silent = false) => {
+    if (isRefreshing) return;
+    
+    setIsRefreshing(true);
+    try {
+      await refetchAll();
+      if (feedRefetchRef.current) {
+        await feedRefetchRef.current();
+      }
+      setLastUpdated(new Date());
+      if (!silent) {
+        toast.success("Data refreshed");
+      }
+    } catch (error) {
+      if (!silent) {
+        toast.error("Failed to refresh data");
+      }
+    } finally {
+      setIsRefreshing(false);
+      setPullDistance(0);
+    }
+  }, [isRefreshing, refetchAll]);
+
+  // Pull-to-refresh handlers
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const scrollTop = containerRef.current?.scrollTop || 0;
+    if (scrollTop === 0) {
+      touchStartY.current = e.touches[0].clientY;
+      isPulling.current = true;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isPulling.current) return;
+    
+    const currentY = e.touches[0].clientY;
+    const diff = currentY - touchStartY.current;
+    
+    if (diff > 0 && diff < 150) {
+      setPullDistance(diff);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pullDistance > 80) {
+      handleRefresh();
+    } else {
+      setPullDistance(0);
+    }
+    isPulling.current = false;
+  };
+
+  // Format last updated time
+  const formatLastUpdated = () => {
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - lastUpdated.getTime()) / 1000);
+    
+    if (diff < 60) return 'Just now';
+    if (diff < 120) return '1 min ago';
+    return `${Math.floor(diff / 60)} mins ago`;
+  };
 
   const handleCountryClick = (countryCode: string, countryName: string) => {
     if (selectedCountry === countryCode) {
@@ -56,7 +136,35 @@ const Map = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div 
+      className="min-h-screen bg-background"
+      ref={containerRef}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Pull-to-refresh indicator */}
+      <AnimatePresence>
+        {pullDistance > 0 && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ 
+              opacity: pullDistance / 80, 
+              height: Math.min(pullDistance, 80) 
+            }}
+            exit={{ opacity: 0, height: 0 }}
+            className="flex items-center justify-center bg-primary/10"
+          >
+            <RefreshCw 
+              className={`h-6 w-6 text-primary transition-transform ${
+                pullDistance > 80 ? 'animate-spin' : ''
+              }`}
+              style={{ transform: `rotate(${pullDistance * 2}deg)` }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Header */}
       <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-sm border-b border-border">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -64,11 +172,24 @@ const Map = () => {
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
-          <h1 className="text-lg font-semibold flex items-center gap-2">
-            <Globe className="h-5 w-5 text-primary" />
-            Dream Map
-          </h1>
-          <div className="w-20" /> {/* Spacer */}
+          <div className="flex flex-col items-center">
+            <h1 className="text-lg font-semibold flex items-center gap-2">
+              <Globe className="h-5 w-5 text-primary" />
+              Dream Map
+            </h1>
+            <span className="text-xs text-muted-foreground">
+              Updated {formatLastUpdated()}
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleRefresh()}
+            disabled={isRefreshing}
+            className="w-20 justify-end"
+          >
+            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          </Button>
         </div>
       </div>
 
@@ -250,6 +371,7 @@ const Map = () => {
             <PublicDreamsFeed
               countryFilter={feedCountryFilter}
               onCountryChange={setFeedCountryFilter}
+              onRefetchRef={(refetch) => { feedRefetchRef.current = refetch; }}
             />
           </TabsContent>
         </Tabs>

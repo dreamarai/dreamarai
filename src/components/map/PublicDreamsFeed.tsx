@@ -23,9 +23,10 @@ interface PublicDream {
 interface PublicDreamsFeedProps {
   countryFilter: string | null; // null = worldwide
   onCountryChange: (country: string | null) => void;
+  onRefetchRef?: (refetch: () => Promise<void>) => void;
 }
 
-const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCountryChange }) => {
+const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCountryChange, onRefetchRef }) => {
   const queryClient = useQueryClient();
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
@@ -37,7 +38,7 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
   }, []);
 
   // Fetch public dreams with like counts
-  const { data: dreams, isLoading } = useQuery({
+  const { data: dreams, isLoading, refetch } = useQuery({
     queryKey: ['public-dreams', countryFilter],
     queryFn: async () => {
       let query = supabase
@@ -72,7 +73,17 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
       }) as PublicDream[];
     },
     enabled: true,
+    staleTime: 30000,
   });
+
+  // Expose refetch function to parent
+  React.useEffect(() => {
+    if (onRefetchRef) {
+      onRefetchRef(async () => {
+        await refetch();
+      });
+    }
+  }, [onRefetchRef, refetch]);
 
   // Like mutation
   const likeMutation = useMutation({
