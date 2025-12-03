@@ -177,8 +177,11 @@ serve(async (req) => {
 
     console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
 
-    // Generate image with OpenAI gpt-image-1
-    const response = await fetch("https://api.openai.com/v1/images/generations", {
+    // Generate image with OpenAI - try gpt-image-1, fallback to dall-e-3 if 403
+    let imageData: string;
+    let usedModel = "gpt-image-1";
+    
+    let response = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${OPENAI_API_KEY}`,
@@ -190,9 +193,30 @@ serve(async (req) => {
         n: 1,
         size: "1024x1024",
         quality: "high"
-        // Note: gpt-image-1 always returns base64, no response_format needed
       }),
     });
+
+    // If gpt-image-1 fails with 403 (org verification), fallback to dall-e-3
+    if (response.status === 403) {
+      console.log("gpt-image-1 returned 403, falling back to dall-e-3...");
+      usedModel = "dall-e-3";
+      
+      response = await fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${OPENAI_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "dall-e-3",
+          prompt: prompt,
+          n: 1,
+          size: "1024x1024",
+          quality: "hd",
+          response_format: "b64_json"
+        }),
+      });
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -222,7 +246,7 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    console.log("OpenAI response received");
+    console.log("OpenAI response received, model used:", usedModel);
     
     // Extract the generated image from the response
     const base64Image = data.data?.[0]?.b64_json;
@@ -231,8 +255,9 @@ serve(async (req) => {
       console.error("No image in response:", JSON.stringify(data, null, 2));
       throw new Error("No image generated in response");
     }
+    
+    imageData = `data:image/png;base64,${base64Image}`;
 
-    const imageData = `data:image/png;base64,${base64Image}`;
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
     // Update user's generation count
