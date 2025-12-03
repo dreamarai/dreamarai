@@ -1,8 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Play } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 
 interface DreamCardProps {
   dream: {
@@ -17,52 +16,10 @@ interface DreamCardProps {
 
 export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-  const [imageSrc, setImageSrc] = useState<string | null>(dream.ai_image_url || null);
-  const [fetchedImage, setFetchedImage] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  // Use IntersectionObserver for lazy loading
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "50px", threshold: 0.1 }
-    );
-
-    if (cardRef.current) {
-      observer.observe(cardRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
-  // Fetch image URL lazily when card becomes visible (if not already provided)
-  useEffect(() => {
-    if (isVisible && !imageSrc && !fetchedImage) {
-      setFetchedImage(true);
-      
-      // Fetch just the image URL for this dream
-      supabase
-        .from("dreams")
-        .select("ai_image_url")
-        .eq("id", dream.id)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (data?.ai_image_url) {
-            setImageSrc(data.ai_image_url);
-          }
-        });
-    }
-  }, [isVisible, imageSrc, fetchedImage, dream.id]);
+  const imageSrc = dream.ai_image_url;
 
   return (
     <motion.div
-      ref={cardRef}
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       whileTap={{ scale: 0.98 }}
@@ -72,7 +29,7 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
         {/* Show skeleton until image loads */}
-        {!imageLoaded && (
+        {!imageLoaded && imageSrc && (
           <Skeleton className="absolute inset-0 w-full h-full" />
         )}
         
@@ -87,7 +44,7 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
               imageLoaded ? "opacity-100" : "opacity-0"
             }`}
           />
-        ) : !isVisible ? null : (
+        ) : (
           <div className="w-full h-full flex items-center justify-center text-2xl">
             💭
           </div>

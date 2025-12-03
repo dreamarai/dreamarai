@@ -22,6 +22,7 @@ interface Dream {
 const Dreams = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
+  const [imagesLoading, setImagesLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -37,7 +38,7 @@ const Dreams = () => {
         return;
       }
 
-      // Only fetch essential fields for grid - NOT the huge ai_image_url
+      // First, quickly fetch metadata (no images)
       const { data, error } = await supabase
         .from("dreams")
         .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url")
@@ -45,11 +46,46 @@ const Dreams = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setDreams(data || []);
+      
+      // Set dreams immediately with placeholders
+      const dreamsWithoutImages = (data || []).map(d => ({ ...d, ai_image_url: undefined }));
+      setDreams(dreamsWithoutImages);
+      setLoading(false);
+      
+      // Then progressively load images in batches
+      if (data && data.length > 0) {
+        setImagesLoading(true);
+        await loadImagesProgressively(data.map(d => d.id), user.id);
+        setImagesLoading(false);
+      }
     } catch (error) {
       console.error("Error fetching dreams:", error);
-    } finally {
       setLoading(false);
+    }
+  };
+
+  const loadImagesProgressively = async (dreamIds: string[], userId: string) => {
+    const batchSize = 4; // Load 4 images at a time
+    
+    for (let i = 0; i < dreamIds.length; i += batchSize) {
+      const batchIds = dreamIds.slice(i, i + batchSize);
+      
+      const { data: imageData } = await supabase
+        .from("dreams")
+        .select("id, ai_image_url")
+        .in("id", batchIds);
+      
+      if (imageData) {
+        setDreams(prev => prev.map(dream => {
+          const found = imageData.find(img => img.id === dream.id);
+          return found ? { ...dream, ai_image_url: found.ai_image_url || undefined } : dream;
+        }));
+      }
+      
+      // Small delay between batches for smoother loading
+      if (i + batchSize < dreamIds.length) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
     }
   };
 
