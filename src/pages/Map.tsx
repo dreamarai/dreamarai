@@ -123,19 +123,8 @@ const Map = () => {
               </div>
 
               {/* Quick actions */}
-              <div className="absolute top-4 right-4 flex gap-2">
-                {userCountry && (
-                  <Button
-                    size="sm"
-                    variant={selectedCountry === userCountryCode ? "default" : "secondary"}
-                    onClick={handleViewLocalTrends}
-                    className="text-xs"
-                  >
-                    <MapPin className="h-3 w-3 mr-1" />
-                    {userCountry}
-                  </Button>
-                )}
-                {selectedCountry && (
+              {selectedCountry && (
+                <div className="absolute top-4 right-4">
                   <Button
                     size="sm"
                     variant="outline"
@@ -148,8 +137,8 @@ const Map = () => {
                     <X className="h-3 w-3 mr-1" />
                     Clear
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </motion.div>
 
             {/* Trending Section */}
