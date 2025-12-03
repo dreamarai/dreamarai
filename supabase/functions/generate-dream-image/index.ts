@@ -35,7 +35,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, weekly_generations_used, weekly_reset_date, face_feature_unlocked")
+      .select("subscription_tier, weekly_generations_used, weekly_reset_date, face_feature_unlocked, sex, ethnicity")
       .eq("id", userId)
       .single();
 
@@ -89,22 +89,34 @@ serve(async (req) => {
     let prompt: string;
     const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
     
-    // Add face description if faces are enabled
-    let faceDescription = "";
+    // Add face/person description based on whether faces are provided or profile data is available
+    let personDescription = "";
     if (canUseFace && faceUrls && faceUrls.length > 0) {
+      // User has uploaded face images
       const faceCount = faceUrls.length;
       if (faceCount === 1) {
-        faceDescription = "Feature a person prominently in the scene. ";
+        personDescription = "Feature a person prominently in the scene. ";
       } else {
-        faceDescription = `Feature ${faceCount} people prominently in the scene. `;
+        personDescription = `Feature ${faceCount} people prominently in the scene. `;
+      }
+    } else if (profile.sex || profile.ethnicity) {
+      // No face images, but we have profile data for persona description
+      const sexDesc = profile.sex && profile.sex !== "prefer_not_to_say" ? profile.sex : "";
+      const ethnicityDesc = profile.ethnicity && profile.ethnicity !== "prefer_not_to_say" 
+        ? profile.ethnicity.replace(/_/g, " ") 
+        : "";
+      
+      if (sexDesc || ethnicityDesc) {
+        const personTraits = [sexDesc, ethnicityDesc].filter(Boolean).join(" ");
+        personDescription = `If a person appears in this dream, depict them as a ${personTraits} individual. `;
       }
     }
     
     if (style === "real") {
-      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. ${faceDescription}Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.`;
+      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. ${personDescription}Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.`;
     } else {
       // Animated/dreamy style
-      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. ${faceDescription}Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.`;
+      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. ${personDescription}Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.`;
     }
 
     console.log("Lovable AI prompt:", prompt);

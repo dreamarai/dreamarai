@@ -171,6 +171,12 @@ const Profile = () => {
                 />
               </div>
 
+              <div className="pt-4 border-t border-border">
+                <p className="text-xs text-muted-foreground mb-4">
+                  The following details help enhance image generation when you appear in your dreams.
+                </p>
+              </div>
+
               <div>
                 <Label htmlFor="sex">Sex</Label>
                 <Select value={sex} onValueChange={setSex}>
