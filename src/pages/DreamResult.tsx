@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { purchaseProduct } from "@/lib/iap";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Clock } from "lucide-react";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -40,6 +42,12 @@ const DreamResult = () => {
   const [videoFeatureUnlocked, setVideoFeatureUnlocked] = useState(false);
   const [freeVideosRemaining, setFreeVideosRemaining] = useState(0);
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
+
+  const getEstimatedTime = (length: number) => {
+    if (length <= 5) return "~2-3 minutes";
+    if (length <= 7) return "~3-4 minutes";
+    return "~4-5 minutes";
+  };
 
   const dreamData = location.state as {
     imageUrl: string;
@@ -159,7 +167,7 @@ const DreamResult = () => {
 
       toast({
         title: "Generating video...",
-        description: "This may take a few minutes. Please wait.",
+        description: `Creating ${videoLength}s video. ${getEstimatedTime(videoLength)} estimated.`,
       });
 
       // Use the original image without watermark for video generation
@@ -552,22 +560,24 @@ const DreamResult = () => {
                   {generateVideo && (userTier === "ultra" || freeVideosRemaining > 0 || videoFeatureUnlocked) && (
                     <div className="space-y-3">
                       <div>
-                        <Label htmlFor="video-length" className="text-sm">
-                          Video Length: {videoLength} seconds
+                        <Label htmlFor="video-length" className="text-sm flex items-center justify-between">
+                          <span>Video Length: {videoLength} seconds</span>
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            {getEstimatedTime(videoLength)}
+                          </span>
                         </Label>
-                        <input
-                          id="video-length"
-                          type="range"
-                          min="5"
-                          max="10"
-                          step="1"
-                          value={videoLength}
-                          onChange={(e) => setVideoLength(Number(e.target.value))}
-                          className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary mt-2"
+                        <Slider
+                          value={[videoLength]}
+                          onValueChange={(value) => setVideoLength(value[0])}
+                          min={5}
+                          max={10}
+                          step={1}
+                          className="w-full mt-2"
                         />
                         <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                          <span>5s</span>
-                          <span>10s</span>
+                          <span>5s (~2-3 min)</span>
+                          <span>10s (~4-5 min)</span>
                         </div>
                       </div>
                       <Button 

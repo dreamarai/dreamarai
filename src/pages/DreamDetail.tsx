@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -29,6 +31,15 @@ const DreamDetail = () => {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isPollingVideo, setIsPollingVideo] = useState(false);
+  const [videoLength, setVideoLength] = useState(5);
+  const [showVideoOptions, setShowVideoOptions] = useState(false);
+  const [generatingVideo, setGeneratingVideo] = useState(false);
+
+  const getEstimatedTime = (length: number) => {
+    if (length <= 5) return "~2-3 minutes";
+    if (length <= 7) return "~3-4 minutes";
+    return "~4-5 minutes";
+  };
 
   // Poll for video completion
   const pollForVideoCompletion = async (dreamId: string) => {
@@ -36,7 +47,7 @@ const DreamDetail = () => {
     setIsPollingVideo(true);
     
     let attempts = 0;
-    const maxAttempts = 36; // 3 minutes at 5-second intervals
+    const maxAttempts = 60; // 5 minutes at 5-second intervals for longer videos
     
     const checkVideo = async () => {
       attempts++;
@@ -48,6 +59,7 @@ const DreamDetail = () => {
       
       if (data?.ai_video_url) {
         setIsPollingVideo(false);
+        setGeneratingVideo(false);
         setDream((prev: any) => ({ ...prev, ai_video_url: data.ai_video_url }));
         toast({
           title: "Your dream video is ready! 🎉",
@@ -61,6 +73,7 @@ const DreamDetail = () => {
         setTimeout(checkVideo, 5000);
       } else {
         setIsPollingVideo(false);
+        setGeneratingVideo(false);
         toast({
           title: "Video still processing",
           description: "Check back in a moment - your video is taking longer than expected.",
@@ -183,9 +196,10 @@ const DreamDetail = () => {
         
         if (canGenerateFree) {
           // Generate video directly without payment
+          setGeneratingVideo(true);
           toast({
             title: "Generating video...",
-            description: "This may take a few minutes. Please wait.",
+            description: `Creating ${videoLength}s video. ${getEstimatedTime(videoLength)} estimated.`,
           });
           
           const imageToUse = dream.ai_image_url_original || dream.ai_image_url;
@@ -195,23 +209,28 @@ const DreamDetail = () => {
               prompt: dream.description,
               userId: session.user.id,
               dreamId: id,
-              videoLength: 5
+              videoLength: videoLength
             },
           });
 
-          if (videoError) throw videoError;
+          if (videoError) {
+            setGeneratingVideo(false);
+            throw videoError;
+          }
 
           if (videoData?.success) {
             toast({
               title: "Video is being created! 🎬",
-              description: "We'll let you know once your video is ready to watch. This usually takes 2-3 minutes.",
+              description: `${videoLength}s video generating. ${getEstimatedTime(videoLength)} estimated.`,
               duration: 6000,
             });
             fetchProfile(); // Update free videos count
+            setShowVideoOptions(false);
             
             // Start polling for video completion
             pollForVideoCompletion(id as string);
           } else {
+            setGeneratingVideo(false);
             throw new Error(videoData?.error || "Failed to start video generation");
           }
           return;
@@ -399,7 +418,7 @@ const DreamDetail = () => {
                 {/* Video Generation */}
                 {!dream.ai_video_url && dream.ai_image_url && (
                   <Card className="p-4 bg-secondary/5 border-secondary/20">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between mb-3">
                       <div className="flex items-start gap-3">
                         <Video className="h-5 w-5 text-secondary flex-shrink-0 mt-0.5" />
                         <div>
@@ -413,16 +432,64 @@ const DreamDetail = () => {
                           </p>
                         </div>
                       </div>
-                      <Button 
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => handleBoltOnPurchase("video_generation", videoInfo.priceId)}
-                      >
-                        {tier === "ultra" || (profile?.free_videos_remaining ?? 0) > 0 
-                          ? "Free" 
-                          : `£${videoInfo.price.toFixed(2)}`}
-                      </Button>
+                      {!showVideoOptions && (
+                        <Button 
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setShowVideoOptions(true)}
+                        >
+                          {tier === "ultra" || (profile?.free_videos_remaining ?? 0) > 0 
+                            ? "Free" 
+                            : `£${videoInfo.price.toFixed(2)}`}
+                        </Button>
+                      )}
                     </div>
+                    
+                    {showVideoOptions && (
+                      <div className="space-y-4 pt-2 border-t border-border">
+                        <div className="space-y-2">
+                          <Label className="text-sm flex items-center justify-between">
+                            <span>Video Length: {videoLength} seconds</span>
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              {getEstimatedTime(videoLength)}
+                            </span>
+                          </Label>
+                          <Slider
+                            value={[videoLength]}
+                            onValueChange={(value) => setVideoLength(value[0])}
+                            min={5}
+                            max={10}
+                            step={1}
+                            className="w-full"
+                          />
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>5s (~2-3 min)</span>
+                            <span>10s (~4-5 min)</span>
+                          </div>
+                        </div>
+                        
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setShowVideoOptions(false)}
+                            className="flex-1"
+                          >
+                            Cancel
+                          </Button>
+                          <Button 
+                            size="sm"
+                            variant="secondary"
+                            disabled={generatingVideo || isPollingVideo}
+                            onClick={() => handleBoltOnPurchase("video_generation", videoInfo.priceId)}
+                            className="flex-1"
+                          >
+                            {generatingVideo || isPollingVideo ? "Generating..." : "Generate"}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </Card>
                 )}
 
