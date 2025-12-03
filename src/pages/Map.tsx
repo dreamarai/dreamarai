@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Globe, MapPin, TrendingUp, X } from "lucide-react";
 import WorldMapSVG from "@/components/map/WorldMapSVG";
 import TrendingTags from "@/components/map/TrendingTags";
+import MoodTrends from "@/components/map/MoodTrends";
 import PublicDreamsFeed from "@/components/map/PublicDreamsFeed";
 import { useCountryTrends, codeToCountryName } from "@/hooks/useCountryTrends";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,7 +20,7 @@ const Map = () => {
   const [feedCountryFilter, setFeedCountryFilter] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'map' | 'feed'>('map');
 
-  const { countryData, trendingTags, globalTrends, isLoading } = useCountryTrends(selectedCountry);
+  const { countryData, trendingTags, globalTrends, moodTrends, globalMoodTrends, isLoading } = useCountryTrends(selectedCountry);
 
   // Detect user's country on mount
   useEffect(() => {
@@ -142,7 +143,7 @@ const Map = () => {
             </div>
 
             {/* Trending Section */}
-            <div className="grid md:grid-cols-2 gap-4">
+            <div className="grid md:grid-cols-2 gap-4 mb-6">
               {/* Global Trends */}
               <TrendingTags
                 tags={globalTrends}
@@ -195,6 +196,48 @@ const Map = () => {
                     <Globe className="w-8 h-8 text-muted-foreground mb-3" />
                     <p className="text-sm text-muted-foreground">
                       Tap a country on the map to see local trends
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Mood Trends Section */}
+            <div className="grid md:grid-cols-2 gap-4">
+              {/* Global Mood Trends */}
+              <MoodTrends
+                moods={globalMoodTrends}
+                title="Worldwide Moods"
+                icon="globe"
+                isLoading={isLoading}
+              />
+
+              {/* Selected Country Mood Trends */}
+              <AnimatePresence mode="wait">
+                {selectedCountry ? (
+                  <motion.div
+                    key={`mood-${selectedCountry}`}
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -20 }}
+                  >
+                    <MoodTrends
+                      moods={moodTrends}
+                      title={`${selectedCountryName || codeToCountryName(selectedCountry)} Moods`}
+                      icon="pin"
+                      isLoading={isLoading}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="mood-empty"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="bg-card/60 backdrop-blur-sm border border-border rounded-xl p-6 flex flex-col items-center justify-center text-center"
+                  >
+                    <Globe className="w-8 h-8 text-muted-foreground mb-3" />
+                    <p className="text-sm text-muted-foreground">
+                      Select a country to see local mood trends
                     </p>
                   </motion.div>
                 )}
