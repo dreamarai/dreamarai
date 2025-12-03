@@ -117,7 +117,7 @@ serve(async (req) => {
 
     // Calculate frames based on video length (30 fps minimum required by deAPI)
     const fps = 30;
-    const frames = Math.min(videoLength * fps, 150); // Cap at 150 frames (5 sec at 30fps)
+    const frames = Math.min(videoLength * fps, 120); // Cap at 120 frames (max allowed)
 
     // Build a cinematic prompt for video generation
     const videoPrompt = `Cinematic dream sequence: ${prompt}. Smooth, ethereal motion with dreamlike quality. Gentle camera movement.`;
@@ -134,7 +134,7 @@ serve(async (req) => {
     formData.append("height", "512");
     formData.append("frames", frames.toString());
     formData.append("fps", fps.toString());
-    formData.append("steps", "20");
+    formData.append("steps", "1");
     formData.append("guidance", "7.5");
     formData.append("seed", Math.floor(Math.random() * 1000000).toString());
 
