@@ -57,7 +57,7 @@ const DreamDetail = () => {
       
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, face_feature_unlocked")
+        .select("subscription_tier, face_feature_unlocked, video_feature_unlocked, free_videos_remaining")
         .eq("id", user.id)
         .single();
       
@@ -127,6 +127,57 @@ const DreamDetail = () => {
         return;
       }
 
+      // Check if video generation is free for this user
+      if (boltOnType === "video_generation") {
+        const canGenerateFree = tier === "ultra" || (profile?.free_videos_remaining ?? 0) > 0 || profile?.video_feature_unlocked;
+        
+        if (canGenerateFree) {
+          // Generate video directly without payment
+          toast({
+            title: "Generating video...",
+            description: "This may take a few minutes. Please wait.",
+          });
+          
+          const imageToUse = dream.ai_image_url_original || dream.ai_image_url;
+          const { data: videoData, error: videoError } = await supabase.functions.invoke("generate-dream-video", {
+            body: { 
+              imageUrl: imageToUse, 
+              prompt: dream.description,
+              userId: session.user.id,
+              dreamId: id,
+              videoLength: 5
+            },
+          });
+
+          if (videoError) throw videoError;
+
+          if (videoData?.videoUrl) {
+            // Decrement free videos if applicable
+            if (tier !== "ultra" && (profile?.free_videos_remaining ?? 0) > 0 && !profile?.video_feature_unlocked) {
+              await supabase
+                .from("profiles")
+                .update({ free_videos_remaining: (profile?.free_videos_remaining ?? 0) - 1 })
+                .eq("id", session.user.id);
+            } else if (profile?.video_feature_unlocked && tier !== "ultra") {
+              await supabase
+                .from("profiles")
+                .update({ video_feature_unlocked: false })
+                .eq("id", session.user.id);
+            }
+            
+            toast({
+              title: "Video generated!",
+              description: "Your dream video is ready to view",
+            });
+            fetchDream();
+            fetchProfile();
+          } else {
+            throw new Error(videoData?.error || "Failed to generate video");
+          }
+          return;
+        }
+      }
+
       if (isNative) {
         // Native in-app purchase
         let productId: string;
@@ -160,11 +211,11 @@ const DreamDetail = () => {
           window.open(data.url, "_blank");
         }
       }
-    } catch (error) {
-      console.error("Error creating payment:", error);
+    } catch (error: any) {
+      console.error("Error:", error);
       toast({
         title: "Error",
-        description: "Failed to start payment process",
+        description: error.message || "Something went wrong",
         variant: "destructive",
       });
     }
@@ -314,7 +365,11 @@ const DreamDetail = () => {
                         <div>
                           <p className="text-sm font-medium">Generate Video</p>
                           <p className="text-xs text-muted-foreground">
-                            Create a video from this dream
+                            {tier === "ultra" 
+                              ? "Unlimited video generation" 
+                              : (profile?.free_videos_remaining ?? 0) > 0
+                              ? `${profile?.free_videos_remaining} free video${(profile?.free_videos_remaining ?? 0) !== 1 ? 's' : ''} remaining`
+                              : "Create a video from this dream"}
                           </p>
                         </div>
                       </div>
@@ -323,7 +378,9 @@ const DreamDetail = () => {
                         variant="secondary"
                         onClick={() => handleBoltOnPurchase("video_generation", videoInfo.priceId)}
                       >
-                        £{videoInfo.price.toFixed(2)}
+                        {tier === "ultra" || (profile?.free_videos_remaining ?? 0) > 0 
+                          ? "Free" 
+                          : `£${videoInfo.price.toFixed(2)}`}
                       </Button>
                     </div>
                   </Card>
