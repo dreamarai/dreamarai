@@ -14,6 +14,7 @@ interface Dream {
   emotion?: string;
   tags?: string[];
   ai_image_url?: string;
+  ai_video_url?: string;
   has_watermark?: boolean;
   created_at: string;
 }

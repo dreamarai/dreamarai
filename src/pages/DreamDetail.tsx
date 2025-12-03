@@ -5,11 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
+import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const DreamDetail = () => {
   const { id } = useParams();
@@ -449,20 +457,167 @@ const DreamDetail = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        const link = document.createElement("a");
-                        link.href = dream.ai_image_url;
-                        link.download = `dream-${dream.id}.png`;
-                        link.click();
+                      onClick={async () => {
+                        const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                        const isVideo = !!dream.ai_video_url;
+                        const extension = isVideo ? "mp4" : "png";
+                        const fileName = `dream-${dream.id}.${extension}`;
+                        
+                        if (isNative) {
+                          try {
+                            // Fetch the media and convert to base64
+                            const response = await fetch(mediaUrl);
+                            const blob = await response.blob();
+                            const reader = new FileReader();
+                            
+                            reader.onloadend = async () => {
+                              const base64Data = (reader.result as string).split(',')[1];
+                              
+                              // Save to cache first
+                              await Filesystem.writeFile({
+                                path: fileName,
+                                data: base64Data,
+                                directory: Directory.Cache,
+                              });
+                              
+                              // Get the file URI
+                              const fileUri = await Filesystem.getUri({
+                                path: fileName,
+                                directory: Directory.Cache,
+                              });
+                              
+                              // Use Share to let user save to Photos/Gallery
+                              await Share.share({
+                                files: [fileUri.uri],
+                                title: dream.title,
+                              });
+                              
+                              toast({
+                                title: "Ready to save!",
+                                description: "Choose 'Save Image' to add to your camera roll",
+                              });
+                            };
+                            
+                            reader.readAsDataURL(blob);
+                          } catch (error) {
+                            console.error("Download error:", error);
+                            toast({
+                              title: "Download failed",
+                              description: "Could not save to camera roll",
+                              variant: "destructive",
+                            });
+                          }
+                        } else {
+                          // Web download
+                          const link = document.createElement("a");
+                          link.href = mediaUrl;
+                          link.download = fileName;
+                          link.click();
+                        }
                       }}
                     >
                       <Download className="h-4 w-4 mr-2" />
                       Download
                     </Button>
-                    <Button variant="outline" size="sm">
-                      <Share2 className="h-4 w-4 mr-2" />
-                      Share
-                    </Button>
+                    
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <Share2 className="h-4 w-4 mr-2" />
+                          Share
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-48">
+                        <DropdownMenuItem
+                          onClick={async () => {
+                            const shareText = `Check out my dream: "${dream.title}"`;
+                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            
+                            if (isNative) {
+                              await Share.share({
+                                title: dream.title,
+                                text: shareText,
+                                url: mediaUrl,
+                                dialogTitle: "Share your dream",
+                              });
+                            } else if (navigator.share) {
+                              await navigator.share({
+                                title: dream.title,
+                                text: shareText,
+                                url: mediaUrl,
+                              });
+                            }
+                          }}
+                        >
+                          <Share2 className="h-4 w-4 mr-2" />
+                          Share via...
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const shareText = `Check out my dream: "${dream.title}" ${dream.ai_video_url || dream.ai_image_url}`;
+                            window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank");
+                          }}
+                        >
+                          <MessageCircle className="h-4 w-4 mr-2" />
+                          WhatsApp
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const shareText = `Check out my dream: "${dream.title}"`;
+                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(mediaUrl)}&quote=${encodeURIComponent(shareText)}`, "_blank");
+                          }}
+                        >
+                          <span className="h-4 w-4 mr-2 text-center">f</span>
+                          Facebook
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const shareText = `Check out my dream: "${dream.title}" ${dream.ai_video_url || dream.ai_image_url}`;
+                            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, "_blank");
+                          }}
+                        >
+                          <span className="h-4 w-4 mr-2 text-center">𝕏</span>
+                          X (Twitter)
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            window.open(`https://www.instagram.com/`, "_blank");
+                            navigator.clipboard.writeText(mediaUrl);
+                            toast({
+                              title: "Link copied!",
+                              description: "Paste it in Instagram to share",
+                            });
+                          }}
+                        >
+                          <span className="h-4 w-4 mr-2 text-center">📷</span>
+                          Instagram
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            window.open(`sms:?body=${encodeURIComponent(`Check out my dream: "${dream.title}" ${mediaUrl}`)}`, "_blank");
+                          }}
+                        >
+                          <MessageCircle className="h-4 w-4 mr-2" />
+                          Text Message
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            navigator.clipboard.writeText(mediaUrl);
+                            toast({
+                              title: "Link copied!",
+                              description: "Share it anywhere you like",
+                            });
+                          }}
+                        >
+                          <span className="h-4 w-4 mr-2 text-center">📋</span>
+                          Copy Link
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </>
                 )}
                 <Button
