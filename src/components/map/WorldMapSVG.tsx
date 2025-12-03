@@ -160,17 +160,13 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
       >
         <ZoomableGroup 
           zoom={zoom} 
-          center={center}
+          center={defaultCenter}
           minZoom={1} 
           maxZoom={3}
-          onMoveEnd={({ coordinates, zoom: newZoom }) => {
-            // Constrain center to prevent losing the map
-            const constrainedX = Math.max(-180, Math.min(180, coordinates[0]));
-            const constrainedY = Math.max(-60, Math.min(80, coordinates[1]));
-            setCenter([constrainedX, constrainedY]);
-            setZoom(newZoom);
-          }}
-          translateExtent={[[-200, -100], [200, 100]]}
+          filterZoomEvent={(evt) => false}
+          onMoveStart={() => {}}
+          onMove={() => {}}
+          onMoveEnd={() => {}}
         >
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
