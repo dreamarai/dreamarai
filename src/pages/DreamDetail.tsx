@@ -20,6 +20,48 @@ const DreamDetail = () => {
   const [dream, setDream] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [isPollingVideo, setIsPollingVideo] = useState(false);
+
+  // Poll for video completion
+  const pollForVideoCompletion = async (dreamId: string) => {
+    if (isPollingVideo) return;
+    setIsPollingVideo(true);
+    
+    let attempts = 0;
+    const maxAttempts = 36; // 3 minutes at 5-second intervals
+    
+    const checkVideo = async () => {
+      attempts++;
+      const { data } = await supabase
+        .from("dreams")
+        .select("ai_video_url")
+        .eq("id", dreamId)
+        .single();
+      
+      if (data?.ai_video_url) {
+        setIsPollingVideo(false);
+        setDream((prev: any) => ({ ...prev, ai_video_url: data.ai_video_url }));
+        toast({
+          title: "Your dream video is ready! 🎉",
+          description: "Tap to watch your dream come to life.",
+          duration: 10000,
+        });
+        return;
+      }
+      
+      if (attempts < maxAttempts) {
+        setTimeout(checkVideo, 5000);
+      } else {
+        setIsPollingVideo(false);
+        toast({
+          title: "Video still processing",
+          description: "Check back in a moment - your video is taking longer than expected.",
+        });
+      }
+    };
+    
+    setTimeout(checkVideo, 10000); // Start checking after 10 seconds
+  };
 
   useEffect(() => {
     fetchDream();
@@ -153,10 +195,14 @@ const DreamDetail = () => {
 
           if (videoData?.success) {
             toast({
-              title: "Video generation started!",
-              description: "This takes a few minutes. Refresh the page to check progress.",
+              title: "Video is being created! 🎬",
+              description: "We'll let you know once your video is ready to watch. This usually takes 2-3 minutes.",
+              duration: 6000,
             });
             fetchProfile(); // Update free videos count
+            
+            // Start polling for video completion
+            pollForVideoCompletion(id as string);
           } else {
             throw new Error(videoData?.error || "Failed to start video generation");
           }
