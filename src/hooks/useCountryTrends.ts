@@ -7,9 +7,10 @@ interface TrendingTag {
   count: number;
 }
 
-interface CountryDreamData {
-  countryCode: string;
+interface MoodTrend {
+  mood: string;
   percentage: number;
+  count: number;
 }
 
 export const useCountryTrends = (selectedCountry: string | null) => {
@@ -81,11 +82,58 @@ export const useCountryTrends = (selectedCountry: string | null) => {
     },
   });
 
+  // Fetch mood trends for selected country using RPC
+  const { data: moodTrends, isLoading: loadingMoods } = useQuery({
+    queryKey: ['mood-trends', selectedCountry],
+    queryFn: async () => {
+      const countryName = selectedCountry ? codeToCountryName(selectedCountry) : null;
+      const { data, error } = await supabase.rpc('get_mood_trends', { 
+        country_filter: countryName 
+      });
+
+      if (error) throw error;
+
+      const totalMoods = data?.reduce((sum: number, row: { mood_count: number }) => sum + row.mood_count, 0) || 0;
+
+      const sortedMoods: MoodTrend[] = (data || []).map((row: { mood: string; mood_count: number }) => ({
+        mood: row.mood,
+        count: row.mood_count,
+        percentage: totalMoods > 0 ? (row.mood_count / totalMoods) * 100 : 0,
+      }));
+
+      return sortedMoods;
+    },
+  });
+
+  // Fetch global mood trends using RPC
+  const { data: globalMoodTrends, isLoading: loadingGlobalMoods } = useQuery({
+    queryKey: ['global-mood-trends'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_mood_trends', { 
+        country_filter: null 
+      });
+
+      if (error) throw error;
+
+      const totalMoods = data?.reduce((sum: number, row: { mood_count: number }) => sum + row.mood_count, 0) || 0;
+
+      const sortedMoods: MoodTrend[] = (data || []).map((row: { mood: string; mood_count: number }) => ({
+        mood: row.mood,
+        count: row.mood_count,
+        percentage: totalMoods > 0 ? (row.mood_count / totalMoods) * 100 : 0,
+      }));
+
+      return sortedMoods;
+    },
+  });
+
   return {
     countryData: countryData || {},
     trendingTags: trendingTags || [],
     globalTrends: globalTrends || [],
-    isLoading: loadingCountries || loadingTags || loadingGlobal,
+    moodTrends: moodTrends || [],
+    globalMoodTrends: globalMoodTrends || [],
+    isLoading: loadingCountries || loadingTags || loadingGlobal || loadingMoods || loadingGlobalMoods,
   };
 };
 

@@ -235,6 +235,13 @@ export type Database = {
           dream_count: number
         }[]
       }
+      get_mood_trends: {
+        Args: { country_filter?: string }
+        Returns: {
+          mood: string
+          mood_count: number
+        }[]
+      }
       get_trending_tags: {
         Args: { country_filter?: string }
         Returns: {
