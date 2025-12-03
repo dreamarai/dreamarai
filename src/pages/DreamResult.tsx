@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Clock } from "lucide-react";
+import { useNotifications } from "@/hooks/useNotifications";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -28,6 +29,7 @@ const DreamResult = () => {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const { isNative, isIOS } = usePlatform();
+  const { scheduleContinueDreamNotification, settings } = useNotifications();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
   const [currentTags, setCurrentTags] = useState<string[]>([]);
@@ -232,6 +234,11 @@ const DreamResult = () => {
           setVideoFeatureUnlocked(false);
         }
         
+        // Schedule "continue your dream" notification for 24h later
+        if (settings.enabled && settings.continueEnabled) {
+          scheduleContinueDreamNotification(new Date());
+        }
+        
         toast({
           title: "Video is being created! 🎬",
           description: `Your dream was saved. Video generating in background.`,
@@ -298,6 +305,11 @@ const DreamResult = () => {
           .from("profiles")
           .update({ video_feature_unlocked: false })
           .eq("id", user.id);
+      }
+
+      // Schedule "continue your dream" notification for 24h later
+      if (settings.enabled && settings.continueEnabled) {
+        scheduleContinueDreamNotification(new Date());
       }
 
       toast({
