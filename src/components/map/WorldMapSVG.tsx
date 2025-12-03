@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useState, useCallback } from 'react';
 import {
   ComposableMap,
   Geographies,
@@ -6,6 +6,8 @@ import {
   ZoomableGroup,
 } from 'react-simple-maps';
 import { motion } from 'framer-motion';
+import { Button } from '@/components/ui/button';
+import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
 // TopoJSON world map URL
 const geoUrl = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
@@ -69,8 +71,27 @@ interface WorldMapSVGProps {
 }
 
 const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, selectedCountry }) => {
+  const [zoom, setZoom] = useState(1);
+  const [center, setCenter] = useState<[number, number]>([0, 30]);
+  
+  // Fixed center position - no panning allowed
+  const defaultCenter: [number, number] = [0, 30];
+  
   // Calculate max for normalization - use percentage-based scaling
   const maxPercentage = Math.max(...Object.values(countryData), 1);
+
+  const handleZoomIn = useCallback(() => {
+    setZoom(prev => Math.min(prev + 0.5, 3));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setZoom(prev => Math.max(prev - 0.5, 1));
+  }, []);
+
+  const handleReset = useCallback(() => {
+    setZoom(1);
+    setCenter(defaultCenter);
+  }, []);
 
   const getCountryOpacity = (countryCode: string) => {
     const percentage = countryData[countryCode] || 0;
@@ -95,17 +116,62 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="w-full h-full"
+      className="w-full h-full relative"
     >
+      {/* Zoom controls */}
+      <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 bg-background/80 backdrop-blur-sm"
+          onClick={handleZoomIn}
+          disabled={zoom >= 3}
+        >
+          <ZoomIn className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 bg-background/80 backdrop-blur-sm"
+          onClick={handleZoomOut}
+          disabled={zoom <= 1}
+        >
+          <ZoomOut className="h-4 w-4" />
+        </Button>
+        {zoom !== 1 && (
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-8 w-8 bg-background/80 backdrop-blur-sm"
+            onClick={handleReset}
+          >
+            <RotateCcw className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
       <ComposableMap
         projection="geoMercator"
         projectionConfig={{
           scale: 120,
-          center: [0, 30],
+          center: defaultCenter,
         }}
         style={{ width: '100%', height: '100%' }}
       >
-        <ZoomableGroup zoom={1} minZoom={1} maxZoom={4}>
+        <ZoomableGroup 
+          zoom={zoom} 
+          center={center}
+          minZoom={1} 
+          maxZoom={3}
+          onMoveEnd={({ coordinates, zoom: newZoom }) => {
+            // Constrain center to prevent losing the map
+            const constrainedX = Math.max(-180, Math.min(180, coordinates[0]));
+            const constrainedY = Math.max(-60, Math.min(80, coordinates[1]));
+            setCenter([constrainedX, constrainedY]);
+            setZoom(newZoom);
+          }}
+          translateExtent={[[-200, -100], [200, 100]]}
+        >
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
               geographies.map((geo) => {
