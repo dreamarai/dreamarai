@@ -149,10 +149,10 @@ const Dreams = () => {
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back
             </Button>
-            <div className="flex flex-wrap gap-2 w-full sm:w-auto items-center">
-              <Button variant="outline" size="sm">
-                <Calendar className="h-4 w-4 mr-2" />
-                Calendar
+            <div className="flex gap-2 w-full sm:w-auto items-center overflow-x-auto">
+              <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 sm:w-auto sm:px-3">
+                <Calendar className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Calendar</span>
               </Button>
               <DreamSort value={sortBy} onChange={setSortBy} />
               <DreamFiltersSheet 
@@ -162,10 +162,11 @@ const Dreams = () => {
               />
               <Button
                 onClick={() => navigate("/journal")}
-                className="bg-primary hover:bg-primary/90 shadow-glow w-full sm:w-auto"
+                size="icon"
+                className="bg-primary hover:bg-primary/90 shadow-glow h-9 w-9 shrink-0 sm:w-auto sm:px-4"
               >
-                <Plus className="mr-2 h-4 w-4" />
-                New Dream
+                <Plus className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">New Dream</span>
               </Button>
             </div>
           </div>
