@@ -91,13 +91,34 @@ serve(async (req) => {
     
     // Add face/person description based on whether faces are provided or profile data is available
     let personDescription = "";
+    let faceInstructions = "";
+    
     if (canUseFace && faceUrls && faceUrls.length > 0) {
-      // User has uploaded face images
+      // User has uploaded face images - create detailed face preservation instructions
       const faceCount = faceUrls.length;
+      
       if (faceCount === 1) {
-        personDescription = "Feature a person prominently in the scene. ";
+        personDescription = "Feature ONE person prominently in the scene. ";
+        faceInstructions = `
+CRITICAL FACE INSTRUCTIONS:
+- I am providing 1 reference photo of a person
+- You MUST preserve their EXACT facial features: face shape, eyes, nose, mouth, skin tone, hair color and style
+- The person in the generated image must be CLEARLY RECOGNIZABLE as the same person in the reference photo
+- Maintain their distinctive facial characteristics and proportions
+- The face should be clearly visible and well-lit in the scene
+- Do NOT alter their ethnicity, age, or fundamental appearance`;
       } else {
-        personDescription = `Feature ${faceCount} people prominently in the scene. `;
+        personDescription = `Feature exactly ${faceCount} DISTINCT people prominently in the scene. `;
+        faceInstructions = `
+CRITICAL FACE INSTRUCTIONS:
+- I am providing ${faceCount} reference photos of different people (labeled Person 1 through Person ${faceCount})
+- You MUST preserve EACH person's EXACT facial features: face shape, eyes, nose, mouth, skin tone, hair color and style
+- Each person in the generated image must be CLEARLY RECOGNIZABLE as the same person in their respective reference photo
+- ALL ${faceCount} people must appear in the final image - do not omit anyone
+- Maintain each person's distinctive facial characteristics and proportions
+- Each face should be clearly visible and well-lit in the scene
+- Do NOT alter anyone's ethnicity, age, or fundamental appearance
+- Keep each person visually distinct from the others`;
       }
     } else if (profile.sex || profile.ethnicity) {
       // No face images, but we have profile data for persona description
@@ -113,10 +134,10 @@ serve(async (req) => {
     }
     
     if (style === "real") {
-      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. ${personDescription}Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.`;
+      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. ${personDescription}Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.${faceInstructions}`;
     } else {
       // Animated/dreamy style
-      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. ${personDescription}Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.`;
+      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. ${personDescription}Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.${faceInstructions}`;
     }
 
     console.log("Lovable AI prompt:", prompt);
@@ -124,23 +145,28 @@ serve(async (req) => {
     // Determine if we should use avatar as reference (when no face images)
     const useAvatarReference = !canUseFace && profile.avatar_url;
     
-    // Build messages for Lovable AI
+    // Build messages for Lovable AI with improved face reference structure
     const messages: any[] = [
       {
         role: "user",
         content: canUseFace && faceUrls && faceUrls.length > 0
           ? [
               { type: "text", text: prompt },
-              // Include face images as reference
-              ...faceUrls.map((url: string) => ({
+              // Include face images with clear labeling
+              ...faceUrls.map((url: string, index: number) => ({
                 type: "image_url",
-                image_url: { url }
-              }))
+                image_url: { 
+                  url,
+                  detail: "high" // Request high detail analysis of faces
+                }
+              })),
+              // Add a reminder after the images
+              { type: "text", text: `Remember: The ${faceUrls.length} reference photo(s) above show the EXACT people who must appear in this image. Preserve their facial identity precisely.` }
             ]
           : useAvatarReference
             ? [
-                { type: "text", text: prompt + " Use the provided photo as a visual reference for any person appearing in the dream." },
-                { type: "image_url", image_url: { url: profile.avatar_url } }
+                { type: "text", text: prompt + " Use the provided photo as a visual reference for the person's appearance in the dream." },
+                { type: "image_url", image_url: { url: profile.avatar_url, detail: "high" } }
               ]
             : prompt
       }
@@ -156,7 +182,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image-preview",
+        model: "google/gemini-3-pro-image-preview", // Better model for face preservation
         messages,
         modalities: ["image", "text"],
       }),
