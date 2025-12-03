@@ -22,9 +22,9 @@ serve(async (req) => {
     console.log("Face URLs:", faceUrls?.length || 0);
     console.log("Has paid face:", hasPaidFace);
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY not configured");
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) {
+      throw new Error("OPENAI_API_KEY not configured");
     }
 
     // Create Supabase client to check user's subscription tier
@@ -85,41 +85,76 @@ serve(async (req) => {
       profile.face_feature_unlocked // Legacy unlock
     );
 
-    // Build prompt based on chosen style
-    let prompt: string;
     const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
     
-    // Add face/person description based on whether faces are provided or profile data is available
-    let personDescription = "";
-    let faceInstructions = "";
+    // If we have face images, first analyze them to get detailed descriptions
+    let faceDescriptions: string[] = [];
     
     if (canUseFace && faceUrls && faceUrls.length > 0) {
-      // User has uploaded face images - create detailed face preservation instructions
-      const faceCount = faceUrls.length;
+      console.log("Analyzing", faceUrls.length, "face images for detailed descriptions...");
       
-      if (faceCount === 1) {
-        personDescription = "Feature ONE person prominently in the scene. ";
-        faceInstructions = `
-CRITICAL FACE INSTRUCTIONS:
-- I am providing 1 reference photo of a person
-- You MUST preserve their EXACT facial features: face shape, eyes, nose, mouth, skin tone, hair color and style
-- The person in the generated image must be CLEARLY RECOGNIZABLE as the same person in the reference photo
-- Maintain their distinctive facial characteristics and proportions
-- The face should be clearly visible and well-lit in the scene
-- Do NOT alter their ethnicity, age, or fundamental appearance`;
-      } else {
-        personDescription = `Feature exactly ${faceCount} DISTINCT people prominently in the scene. `;
-        faceInstructions = `
-CRITICAL FACE INSTRUCTIONS:
-- I am providing ${faceCount} reference photos of different people (labeled Person 1 through Person ${faceCount})
-- You MUST preserve EACH person's EXACT facial features: face shape, eyes, nose, mouth, skin tone, hair color and style
-- Each person in the generated image must be CLEARLY RECOGNIZABLE as the same person in their respective reference photo
-- ALL ${faceCount} people must appear in the final image - do not omit anyone
-- Maintain each person's distinctive facial characteristics and proportions
-- Each face should be clearly visible and well-lit in the scene
-- Do NOT alter anyone's ethnicity, age, or fundamental appearance
-- Keep each person visually distinct from the others`;
+      // Use GPT-4o to analyze each face and get detailed descriptions
+      for (let i = 0; i < faceUrls.length; i++) {
+        const faceUrl = faceUrls[i];
+        
+        try {
+          const analysisResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${OPENAI_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "gpt-4o",
+              messages: [
+                {
+                  role: "system",
+                  content: "You are a precise facial feature analyst. Describe the person's appearance in detail for image generation. Focus on: face shape, skin tone, eye shape/color, nose shape, lip shape, hair color/style/length, facial hair if any, approximate age range, distinctive features. Be specific and concise. Output ONLY the description, no preamble."
+                },
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "text",
+                      text: "Analyze this person's facial features in detail for accurate recreation in an AI-generated image:"
+                    },
+                    {
+                      type: "image_url",
+                      image_url: { url: faceUrl, detail: "high" }
+                    }
+                  ]
+                }
+              ],
+              max_tokens: 300
+            }),
+          });
+
+          if (analysisResponse.ok) {
+            const analysisData = await analysisResponse.json();
+            const description = analysisData.choices?.[0]?.message?.content;
+            if (description) {
+              faceDescriptions.push(`Person ${i + 1}: ${description}`);
+              console.log(`Face ${i + 1} analyzed:`, description.substring(0, 100) + "...");
+            }
+          } else {
+            console.error(`Failed to analyze face ${i + 1}:`, await analysisResponse.text());
+          }
+        } catch (e) {
+          console.error(`Error analyzing face ${i + 1}:`, e);
+        }
       }
+    }
+
+    // Build the final prompt
+    let prompt: string;
+    let personDescription = "";
+    
+    if (faceDescriptions.length > 0) {
+      // Use the analyzed face descriptions
+      const faceCount = faceDescriptions.length;
+      personDescription = faceCount === 1 
+        ? `Feature ONE specific person in the scene with these EXACT features - ${faceDescriptions[0]}. `
+        : `Feature exactly ${faceCount} DISTINCT people in the scene with these EXACT features:\n${faceDescriptions.join("\n")}\n`;
     } else if (profile.sex || profile.ethnicity) {
       // No face images, but we have profile data for persona description
       const sexDesc = profile.sex && profile.sex !== "prefer_not_to_say" ? profile.sex : "";
@@ -134,63 +169,34 @@ CRITICAL FACE INSTRUCTIONS:
     }
     
     if (style === "real") {
-      prompt = `Create a photorealistic, cinematic image of: ${dreamText}. ${personDescription}Style: Professional photography, ultra high resolution, sharp details, ${emotionDesc}. ${tagString}Make it look like a real photograph with natural colors and realistic lighting.${faceInstructions}`;
+      prompt = `${dreamText}. ${personDescription}${tagString}Photorealistic professional photography, ultra high resolution, sharp details, ${emotionDesc}. Real photograph with natural colors and realistic lighting.`;
     } else {
       // Animated/dreamy style
-      prompt = `Create a beautiful, artistic animated illustration of: ${dreamText}. ${personDescription}Style: Dreamy animation, vibrant colors, imaginative and fantastical, ${emotionDesc}. ${tagString}High quality digital art with painterly effects and magical dream atmosphere.${faceInstructions}`;
+      prompt = `${dreamText}. ${personDescription}${tagString}Beautiful artistic animated illustration, dreamy style, vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art with painterly effects.`;
     }
 
-    console.log("Lovable AI prompt:", prompt);
+    console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
 
-    // Determine if we should use avatar as reference (when no face images)
-    const useAvatarReference = !canUseFace && profile.avatar_url;
-    
-    // Build messages for Lovable AI with improved face reference structure
-    const messages: any[] = [
-      {
-        role: "user",
-        content: canUseFace && faceUrls && faceUrls.length > 0
-          ? [
-              { type: "text", text: prompt },
-              // Include face images with clear labeling
-              ...faceUrls.map((url: string, index: number) => ({
-                type: "image_url",
-                image_url: { 
-                  url,
-                  detail: "high" // Request high detail analysis of faces
-                }
-              })),
-              // Add a reminder after the images
-              { type: "text", text: `Remember: The ${faceUrls.length} reference photo(s) above show the EXACT people who must appear in this image. Preserve their facial identity precisely.` }
-            ]
-          : useAvatarReference
-            ? [
-                { type: "text", text: prompt + " Use the provided photo as a visual reference for the person's appearance in the dream." },
-                { type: "image_url", image_url: { url: profile.avatar_url, detail: "high" } }
-              ]
-            : prompt
-      }
-    ];
-
-    console.log("Calling Lovable AI with", faceUrls?.length || 0, "face references", useAvatarReference ? "and avatar reference" : "");
-
-    // Generate image with Lovable AI
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // Generate image with OpenAI gpt-image-1
+    const response = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Authorization": `Bearer ${OPENAI_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-pro-image-preview", // Better model for face preservation
-        messages,
-        modalities: ["image", "text"],
+        model: "gpt-image-1",
+        prompt: prompt,
+        n: 1,
+        size: "1024x1024",
+        quality: "high",
+        response_format: "b64_json"
       }),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("Lovable AI error:", response.status, errorText);
+      console.error("OpenAI error:", response.status, errorText);
       
       if (response.status === 429) {
         return new Response(
@@ -202,9 +208,9 @@ CRITICAL FACE INSTRUCTIONS:
         );
       }
       
-      if (response.status === 402) {
+      if (response.status === 402 || response.status === 401) {
         return new Response(
-          JSON.stringify({ error: "AI credits exhausted. Please add credits to continue." }),
+          JSON.stringify({ error: "OpenAI API error. Please check your API key and credits." }),
           {
             status: 402,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -212,20 +218,21 @@ CRITICAL FACE INSTRUCTIONS:
         );
       }
       
-      throw new Error(`Lovable AI error: ${response.status}`);
+      throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
     }
 
     const data = await response.json();
-    console.log("Lovable AI response received");
+    console.log("OpenAI response received");
     
     // Extract the generated image from the response
-    const imageData = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    const base64Image = data.data?.[0]?.b64_json;
     
-    if (!imageData) {
+    if (!base64Image) {
       console.error("No image in response:", JSON.stringify(data, null, 2));
       throw new Error("No image generated in response");
     }
 
+    const imageData = `data:image/png;base64,${base64Image}`;
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
     // Update user's generation count
@@ -237,13 +244,11 @@ CRITICAL FACE INSTRUCTIONS:
       .eq("id", userId);
 
     // Determine watermark status based on tier
-    // Free tier always has watermark unless they pay to remove it
-    // Premium and Ultra have no watermark
     const hasWatermark = tier === "free";
 
     return new Response(
       JSON.stringify({
-        imageUrl: imageData, // Base64 data URL
+        imageUrl: imageData,
         imageUrlOriginal: imageData,
         videoUrl: null,
         hasWatermark,
