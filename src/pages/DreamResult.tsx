@@ -44,9 +44,9 @@ const DreamResult = () => {
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
 
   const getEstimatedTime = (length: number) => {
-    if (length <= 5) return "~2-3 minutes";
-    if (length <= 7) return "~3-4 minutes";
-    return "~4-5 minutes";
+    if (length <= 5) return "~30-60 seconds";
+    if (length <= 7) return "~45-90 seconds";
+    return "~60-120 seconds";
   };
 
   const dreamData = location.state as {
