@@ -105,23 +105,6 @@ const Map = () => {
                 />
               </div>
 
-              {/* Map legend */}
-              <div className="absolute bottom-4 left-4 flex items-center gap-2 text-xs text-muted-foreground bg-card/80 backdrop-blur-sm px-3 py-2 rounded-lg">
-                <span>Less dreams</span>
-                <div className="flex gap-0.5">
-                  {[0.2, 0.4, 0.6, 0.8, 1].map((opacity) => (
-                    <div
-                      key={opacity}
-                      className="w-4 h-3 rounded-sm"
-                      style={{ 
-                        backgroundColor: `hsl(271 100% 68% / ${opacity})`,
-                      }}
-                    />
-                  ))}
-                </div>
-                <span>More dreams</span>
-              </div>
-
               {/* Quick actions */}
               {selectedCountry && (
                 <div className="absolute top-4 right-4">
@@ -140,6 +123,23 @@ const Map = () => {
                 </div>
               )}
             </motion.div>
+
+            {/* Map legend - below map */}
+            <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground mb-6">
+              <span>Less dreams</span>
+              <div className="flex gap-0.5">
+                {[0.2, 0.4, 0.6, 0.8, 1].map((opacity) => (
+                  <div
+                    key={opacity}
+                    className="w-5 h-3 rounded-sm"
+                    style={{ 
+                      backgroundColor: `hsl(271 100% 68% / ${opacity})`,
+                    }}
+                  />
+                ))}
+              </div>
+              <span>More dreams</span>
+            </div>
 
             {/* Trending Section */}
             <div className="grid md:grid-cols-2 gap-4">
