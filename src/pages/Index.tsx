@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp } from "lucide-react";
+import { HomeDashboard } from "@/components/dashboard/HomeDashboard";
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
 
@@ -199,6 +200,9 @@ const Index = () => {
               );
             })}
           </div>
+
+          {/* Personalized Dashboard */}
+          <HomeDashboard />
         </motion.div>
       </div>
     </div>
