@@ -39,11 +39,29 @@ serve(async (req) => {
           messages: [
             {
               role: "system",
-              content: "You are a dream analysis assistant. Extract 3-5 relevant, single-word tags from dream descriptions. Return ONLY a comma-separated list of tags, nothing else.",
+              content: `You are an expert dream analyst and tagger. Extract 5-8 highly relevant tags from dream descriptions.
+
+IMPORTANT - Include these types of tags:
+1. SPECIFIC PLACES & LANDMARKS: Real locations, monuments, cities, countries (e.g., "Taj Mahal", "Paris", "Grand Canyon", "Japan")
+2. CULTURAL REFERENCES: TV shows, movies, books, games, celebrities (e.g., "Stranger Things", "Harry Potter", "Spider-Man", "Taylor Swift")
+3. BRANDS & PRODUCTS: Recognizable brands or products mentioned or implied (e.g., "Nike", "iPhone", "Ferrari")
+4. ACTIVITIES & THEMES: Broader categories (e.g., "travel", "adventure", "sports", "romance", "horror", "flying")
+5. SPORTS & ENTERTAINMENT: Leagues, teams, events (e.g., "Premier League", "NBA", "World Cup", "Olympics")
+6. EMOTIONS & ATMOSPHERE: The feeling of the dream (e.g., "mysterious", "peaceful", "chase", "falling")
+7. KEY OBJECTS & SYMBOLS: Important items in the dream (e.g., "ocean", "forest", "castle", "car")
+
+RULES:
+- Use proper capitalization for proper nouns (Taj Mahal, not taj mahal)
+- Multi-word tags are allowed for proper nouns
+- Be specific - "Eiffel Tower" is better than just "tower"
+- Infer cultural references even if not explicitly named (a red and blue suited hero swinging = Spider-Man)
+- Include both specific and categorical tags
+
+Return ONLY a comma-separated list of tags, nothing else.`,
             },
             {
               role: "user",
-              content: `Extract relevant tags from this dream: ${dreamText}`,
+              content: `Extract comprehensive tags from this dream: ${dreamText}`,
             },
           ],
         }),
@@ -76,12 +94,12 @@ serve(async (req) => {
 
     console.log("Generated tags:", tagsText);
 
-    // Parse and clean the tags
+    // Parse and clean the tags (preserve proper capitalization for proper nouns)
     const tags = tagsText
       .split(",")
-      .map((tag: string) => tag.trim().toLowerCase())
-      .filter((tag: string) => tag.length > 0)
-      .slice(0, 5); // Limit to 5 tags
+      .map((tag: string) => tag.trim())
+      .filter((tag: string) => tag.length > 0 && tag.length < 50)
+      .slice(0, 8); // Allow up to 8 tags
 
     return new Response(
       JSON.stringify({ tags }),
