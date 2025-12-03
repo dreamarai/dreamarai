@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film } from "lucide-react";
+import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film, Globe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect } from "react";
@@ -42,6 +42,8 @@ const DreamResult = () => {
   const [videoFeatureUnlocked, setVideoFeatureUnlocked] = useState(false);
   const [freeVideosRemaining, setFreeVideosRemaining] = useState(0);
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
+  const [userCountry, setUserCountry] = useState<string | null>(null);
+  const [isPublic, setIsPublic] = useState(false);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -63,10 +65,22 @@ const DreamResult = () => {
 
   useEffect(() => {
     checkUserTier();
+    detectCountry();
     if (dreamData?.videoUrl) {
       setGeneratedVideoUrl(dreamData.videoUrl);
     }
   }, []);
+
+  const detectCountry = async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke('get-user-country');
+      if (!error && data?.country) {
+        setUserCountry(data.country);
+      }
+    } catch (err) {
+      console.log('Could not detect country:', err);
+    }
+  };
 
   const checkUserTier = async () => {
     try {
@@ -184,7 +198,8 @@ const DreamResult = () => {
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
         has_watermark: dreamData.hasWatermark,
-        is_public: false,
+        is_public: isPublic,
+        country: userCountry,
       }).select().single();
 
       if (saveError) throw saveError;
@@ -271,7 +286,8 @@ const DreamResult = () => {
         ai_image_url_original: dreamData.imageUrlOriginal,
         ai_video_url: generatedVideoUrl || dreamData.videoUrl || null,
         has_watermark: dreamData.hasWatermark,
-        is_public: false,
+        is_public: isPublic,
+        country: userCountry,
       });
 
       if (error) throw error;
@@ -547,6 +563,25 @@ const DreamResult = () => {
                   )}
                 </div>
               </div>
+
+              {/* Share to Dream Map Section */}
+              <Card className="p-4 bg-card/50 border-border">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Globe className="h-5 w-5 text-primary" />
+                    <div>
+                      <p className="font-medium">Share to Dream Map</p>
+                      <p className="text-xs text-muted-foreground">
+                        {userCountry ? `Visible in ${userCountry} & worldwide trends` : 'Let others see your dream'}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch 
+                    checked={isPublic}
+                    onCheckedChange={setIsPublic}
+                  />
+                </div>
+              </Card>
 
               {/* Video Generation Section */}
               {!generatedVideoUrl && !dreamData.videoUrl && (
