@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DreamCard } from "@/components/DreamCard";
+import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
 import { motion } from "framer-motion";
-import { ArrowLeft, Plus, Calendar, Filter } from "lucide-react";
+import { ArrowLeft, Plus, Calendar } from "lucide-react";
 
 interface Dream {
   id: string;
@@ -22,7 +23,7 @@ interface Dream {
 const Dreams = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
-  const [imagesLoading, setImagesLoading] = useState(false);
+  const [filters, setFilters] = useState<DreamFilters>({ emotions: [], mediaType: "all" });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -54,9 +55,7 @@ const Dreams = () => {
       
       // Then progressively load images in batches
       if (data && data.length > 0) {
-        setImagesLoading(true);
-        await loadImagesProgressively(data.map(d => d.id), user.id);
-        setImagesLoading(false);
+        await loadImagesProgressively(data.map(d => d.id));
       }
     } catch (error) {
       console.error("Error fetching dreams:", error);
@@ -64,8 +63,8 @@ const Dreams = () => {
     }
   };
 
-  const loadImagesProgressively = async (dreamIds: string[], userId: string) => {
-    const batchSize = 4; // Load 4 images at a time
+  const loadImagesProgressively = async (dreamIds: string[]) => {
+    const batchSize = 4;
     
     for (let i = 0; i < dreamIds.length; i += batchSize) {
       const batchIds = dreamIds.slice(i, i + batchSize);
@@ -82,12 +81,33 @@ const Dreams = () => {
         }));
       }
       
-      // Small delay between batches for smoother loading
       if (i + batchSize < dreamIds.length) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
     }
   };
+
+  // Filter dreams based on current filters
+  const filteredDreams = useMemo(() => {
+    return dreams.filter(dream => {
+      // Emotion filter
+      if (filters.emotions.length > 0 && !filters.emotions.includes(dream.emotion || "")) {
+        return false;
+      }
+      
+      // Media type filter
+      if (filters.mediaType === "video" && !dream.ai_video_url) {
+        return false;
+      }
+      if (filters.mediaType === "image" && dream.ai_video_url) {
+        return false;
+      }
+      
+      return true;
+    });
+  }, [dreams, filters]);
+
+  const activeFilterCount = filters.emotions.length + (filters.mediaType !== "all" ? 1 : 0);
 
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
@@ -107,10 +127,11 @@ const Dreams = () => {
                 <Calendar className="h-4 w-4 mr-2" />
                 Calendar
               </Button>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-              </Button>
+              <DreamFiltersSheet 
+                filters={filters} 
+                onChange={setFilters} 
+                activeCount={activeFilterCount}
+              />
               <Button
                 onClick={() => navigate("/journal")}
                 className="bg-primary hover:bg-primary/90 shadow-glow w-full sm:w-auto"
@@ -143,9 +164,25 @@ const Dreams = () => {
                 </Button>
               </div>
             </Card>
+          ) : filteredDreams.length === 0 ? (
+            <Card className="p-12 text-center bg-card/80 backdrop-blur-sm border-border shadow-deep">
+              <div className="max-w-md mx-auto space-y-4">
+                <div className="text-6xl mb-4">🔍</div>
+                <h3 className="text-2xl font-bold">No matching dreams</h3>
+                <p className="text-muted-foreground">
+                  Try adjusting your filters to see more dreams
+                </p>
+                <Button 
+                  variant="outline"
+                  onClick={() => setFilters({ emotions: [], mediaType: "all" })}
+                >
+                  Clear Filters
+                </Button>
+              </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
-              {dreams.map((dream) => (
+              {filteredDreams.map((dream) => (
                 <DreamCard
                   key={dream.id}
                   dream={dream}
