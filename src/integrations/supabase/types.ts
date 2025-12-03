@@ -102,9 +102,14 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          date_of_birth: string | null
+          ethnicity: string | null
           face_feature_unlocked: boolean | null
+          first_name: string | null
           id: string
+          last_name: string | null
           notification_time: string | null
+          sex: string | null
           subscription_tier:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
@@ -117,9 +122,14 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          date_of_birth?: string | null
+          ethnicity?: string | null
           face_feature_unlocked?: boolean | null
+          first_name?: string | null
           id: string
+          last_name?: string | null
           notification_time?: string | null
+          sex?: string | null
           subscription_tier?:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
@@ -132,9 +142,14 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          date_of_birth?: string | null
+          ethnicity?: string | null
           face_feature_unlocked?: boolean | null
+          first_name?: string | null
           id?: string
+          last_name?: string | null
           notification_time?: string | null
+          sex?: string | null
           subscription_tier?:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
