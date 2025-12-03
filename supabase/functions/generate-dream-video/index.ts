@@ -32,13 +32,28 @@ async function pollForResult(requestId: string, apiKey: string, maxWait = 600, i
       headers: { "Authorization": `Bearer ${apiKey}` }
     });
     
-    const data = await response.json();
-    console.log(`Poll status for ${requestId}:`, JSON.stringify(data));
+    const responseData = await response.json();
+    console.log(`Poll status for ${requestId}:`, JSON.stringify(responseData));
     
-    if (data.status === "COMPLETED" || data.status === "completed") {
-      return data.result || data;
-    } else if (data.status === "FAILED" || data.status === "failed") {
+    // deAPI wraps response in 'data' object
+    const data = responseData.data || responseData;
+    const status = (data.status || '').toLowerCase();
+    
+    // Handle completed states: "done", "completed", "complete", "success"
+    if (status === "done" || status === "completed" || status === "complete" || status === "success") {
+      console.log("Video generation completed! Status:", status);
+      // Return the result_url or other video URL fields
+      return {
+        video_url: data.result_url || data.video_url || data.output_url || data.output,
+        ...data
+      };
+    } else if (status === "failed" || status === "error" || status === "failure") {
       throw new Error(`Video generation failed: ${data.error || data.message || 'Unknown error'}`);
+    }
+    
+    // Still processing - log progress if available
+    if (data.progress !== undefined) {
+      console.log(`Progress: ${data.progress}%`);
     }
     
     await new Promise(resolve => setTimeout(resolve, interval * 1000));
