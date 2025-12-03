@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { useState } from "react";
-import { Video } from "lucide-react";
+import { Play } from "lucide-react";
 
 interface DreamCardProps {
   dream: {
@@ -50,10 +50,11 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
             <span className="text-white/40 text-[8px] font-bold">DREAMARAI</span>
           </div>
         )}
-        {/* Video indicator */}
+        {/* Video indicator - top right with play symbol */}
         {dream.ai_video_url && imageLoaded && (
-          <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-sm rounded-full p-1.5">
-            <Video className="h-4 w-4 text-white" />
+          <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-sm rounded-md px-2 py-1 flex items-center gap-1">
+            <Play className="h-3 w-3 text-white fill-white" />
+            <span className="text-white text-xs font-medium">Video</span>
           </div>
         )}
       </div>
