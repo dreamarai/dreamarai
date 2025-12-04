@@ -22,11 +22,12 @@ interface EmotionStreak {
 }
 
 const emotionConfig = {
-  happy: { emoji: "😊", color: "text-green-400", bg: "bg-green-500/20", border: "border-green-500/30", label: "Happy" },
-  sad: { emoji: "😢", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Sad" },
-  scary: { emoji: "😱", color: "text-purple-400", bg: "bg-purple-500/20", border: "border-purple-500/30", label: "Scary" },
-  calm: { emoji: "😌", color: "text-cyan-400", bg: "bg-cyan-500/20", border: "border-cyan-500/30", label: "Calm" },
-  neutral: { emoji: "😐", color: "text-gray-400", bg: "bg-gray-500/20", border: "border-gray-500/30", label: "Neutral" },
+  happy: { emoji: "😊", color: "text-green-400", bg: "bg-green-500/20", border: "border-green-500/30", label: "Happy", filter: "happy" },
+  sad: { emoji: "😢", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Sad", filter: "sad" },
+  scary: { emoji: "😱", color: "text-purple-400", bg: "bg-purple-500/20", border: "border-purple-500/30", label: "Scary", filter: "scary" },
+  calm: { emoji: "😌", color: "text-cyan-400", bg: "bg-cyan-500/20", border: "border-cyan-500/30", label: "Calm", filter: "calm" },
+  excited: { emoji: "🤯", color: "text-orange-400", bg: "bg-orange-500/20", border: "border-orange-500/30", label: "Excited", filter: "excited" },
+  romantic: { emoji: "❤️", color: "text-pink-400", bg: "bg-pink-500/20", border: "border-pink-500/30", label: "Romantic", filter: "romantic" },
 };
 
 const emotionToEmoji = (emotion: string | null): string => {
@@ -78,6 +79,9 @@ export const HomeDashboard = () => {
     happy: { count: 0, trend: "stable" },
     sad: { count: 0, trend: "stable" },
     scary: { count: 0, trend: "stable" },
+    calm: { count: 0, trend: "stable" },
+    excited: { count: 0, trend: "stable" },
+    romantic: { count: 0, trend: "stable" },
   });
   const [tipIndex, setTipIndex] = useState(0);
 
@@ -114,6 +118,9 @@ export const HomeDashboard = () => {
       happy: [],
       sad: [],
       scary: [],
+      calm: [],
+      excited: [],
+      romantic: [],
     };
 
     // Group dreams by day and count emotions
@@ -123,14 +130,9 @@ export const HomeDashboard = () => {
       const dayDreams = dreamData.filter((d) => isSameDay(new Date(d.created_at), day));
       const dominant = getDominantEmotion(dayDreams);
       
-      if (dominant === "happy") emotionCounts.happy.push(1);
-      else emotionCounts.happy.push(0);
-      
-      if (dominant === "sad") emotionCounts.sad.push(1);
-      else emotionCounts.sad.push(0);
-      
-      if (dominant === "scary") emotionCounts.scary.push(1);
-      else emotionCounts.scary.push(0);
+      Object.keys(emotionCounts).forEach((emotion) => {
+        emotionCounts[emotion].push(dominant === emotion ? 1 : 0);
+      });
     });
 
     const newStreaks: Record<string, EmotionStreak> = {};
@@ -164,6 +166,9 @@ export const HomeDashboard = () => {
       if (emotion.includes("happy") || emotion.includes("joy")) return "happy";
       if (emotion.includes("sad") || emotion.includes("melancholy")) return "sad";
       if (emotion.includes("scary") || emotion.includes("fear") || emotion.includes("nightmare")) return "scary";
+      if (emotion.includes("calm") || emotion.includes("peaceful")) return "calm";
+      if (emotion.includes("excited") || emotion.includes("wild")) return "excited";
+      if (emotion.includes("love") || emotion.includes("romantic")) return "romantic";
     }
     return null;
   };
@@ -233,20 +238,21 @@ export const HomeDashboard = () => {
             <TrendingUp className="h-5 w-5 text-primary" />
             Your Dream Trends
           </h3>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-6 gap-2">
             {Object.entries(streaks).map(([emotion, data]) => {
               const config = emotionConfig[emotion as keyof typeof emotionConfig];
               const TrendIcon = data.trend === "up" ? TrendingUp : data.trend === "down" ? TrendingDown : Minus;
               return (
-                <div
+                <button
                   key={emotion}
-                  className={`p-3 rounded-xl ${config.bg} border ${config.border} text-center`}
+                  onClick={() => navigate(`/dreams?mood=${config.filter}`)}
+                  className={`p-2 rounded-xl ${config.bg} border ${config.border} text-center transition-all hover:scale-105 hover:brightness-110 active:scale-95`}
                 >
-                  <span className="text-2xl">{config.emoji}</span>
-                  <p className={`text-xl font-bold ${config.color} mt-1`}>{data.count}</p>
-                  <p className="text-xs text-muted-foreground">{config.label} Streak</p>
-                  <TrendIcon className={`h-4 w-4 mx-auto mt-1 ${config.color}`} />
-                </div>
+                  <span className="text-lg">{config.emoji}</span>
+                  <p className={`text-lg font-bold ${config.color} mt-0.5`}>{data.count}</p>
+                  <p className="text-[10px] text-muted-foreground leading-tight">{config.label}</p>
+                  <TrendIcon className={`h-3 w-3 mx-auto mt-0.5 ${config.color}`} />
+                </button>
               );
             })}
           </div>
