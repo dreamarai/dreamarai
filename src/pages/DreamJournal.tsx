@@ -222,20 +222,44 @@ const DreamJournal = () => {
         }
       }
 
-      const { data, error } = await supabase.functions.invoke("generate-dream-image", {
-        body: {
-          dreamText: description,
-          emotion: emotion.toString(),
-          tags: tagsArray,
-          userId: user.id,
-          style: imageStyle,
-          faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
-          hasPaidFace: hasPaidFace,
-        },
-      });
+      // Use longer timeout for face-based generation (up to 3 minutes)
+      const timeoutMs = faceUrls.length > 0 ? 180000 : 60000;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-      if (error) {
-        if (error.message?.includes("429") || data?.error === "Generation limit reached") {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        navigate("/auth");
+        return;
+      }
+
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-dream-image`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${session.access_token}`,
+            "apikey": import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          },
+          body: JSON.stringify({
+            dreamText: description,
+            emotion: emotion.toString(),
+            tags: tagsArray,
+            userId: user.id,
+            style: imageStyle,
+            faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
+            hasPaidFace: hasPaidFace,
+          }),
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        if (response.status === 429 || errorData?.error === "Generation limit reached") {
           toast({
             title: "You're out of free dream captures! 🌙",
             description: "Upgrade to Premium (15/week) or Ultra (unlimited) to keep capturing your dreams. Or grab individual images for £0.99 each!",
@@ -244,8 +268,10 @@ const DreamJournal = () => {
           setTimeout(() => navigate("/subscriptions"), 2000);
           return;
         }
-        throw error;
+        throw new Error(errorData?.error || `Request failed with status ${response.status}`);
       }
+
+      const data = await response.json();
 
       if (data.error) {
         toast({
