@@ -1,4 +1,4 @@
-import React, { memo, useState, useCallback } from 'react';
+import React, { memo, useState, useCallback, useRef, useEffect } from 'react';
 import {
   ComposableMap,
   Geographies,
@@ -71,42 +71,163 @@ interface WorldMapSVGProps {
 
 const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, selectedCountry }) => {
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
   
-  // Calculate max for normalization - use percentage-based scaling
+  // Touch gesture state
+  const touchState = useRef({
+    lastDistance: 0,
+    lastCenter: { x: 0, y: 0 },
+    isPinching: false,
+    isDragging: false,
+    startPan: { x: 0, y: 0 },
+  });
+  
+  // Calculate max for normalization
   const maxPercentage = Math.max(...Object.values(countryData), 1);
+
+  // Calculate pan limits based on zoom level
+  const getPanLimits = useCallback((currentZoom: number) => {
+    const maxPan = (currentZoom - 1) * 50; // Allows more pan as zoom increases
+    return { maxX: maxPan, maxY: maxPan * 0.6 };
+  }, []);
+
+  // Constrain pan within limits
+  const constrainPan = useCallback((x: number, y: number, currentZoom: number) => {
+    const limits = getPanLimits(currentZoom);
+    return {
+      x: Math.max(-limits.maxX, Math.min(limits.maxX, x)),
+      y: Math.max(-limits.maxY, Math.min(limits.maxY, y)),
+    };
+  }, [getPanLimits]);
+
+  // Auto-center when zoom reaches 1
+  useEffect(() => {
+    if (zoom <= 1) {
+      setPan({ x: 0, y: 0 });
+    }
+  }, [zoom]);
 
   const handleZoomIn = useCallback(() => {
     setZoom(prev => Math.min(prev + 0.5, 3));
   }, []);
 
   const handleZoomOut = useCallback(() => {
-    setZoom(prev => Math.max(prev - 0.5, 1));
-  }, []);
+    setZoom(prev => {
+      const newZoom = Math.max(prev - 0.5, 1);
+      if (newZoom === 1) {
+        setPan({ x: 0, y: 0 });
+      } else {
+        // Constrain pan for new zoom level
+        setPan(p => constrainPan(p.x, p.y, newZoom));
+      }
+      return newZoom;
+    });
+  }, [constrainPan]);
 
   const handleReset = useCallback(() => {
     setZoom(1);
+    setPan({ x: 0, y: 0 });
   }, []);
 
-  // Handle pinch zoom
+  // Mouse wheel zoom
   const handleWheel = useCallback((e: React.WheelEvent) => {
     if (e.ctrlKey) {
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.2 : 0.2;
-      setZoom(prev => Math.max(1, Math.min(3, prev + delta)));
+      setZoom(prev => {
+        const newZoom = Math.max(1, Math.min(3, prev + delta));
+        if (newZoom === 1) {
+          setPan({ x: 0, y: 0 });
+        }
+        return newZoom;
+      });
     }
   }, []);
 
+  // Get distance between two touch points
+  const getTouchDistance = (touches: React.TouchList) => {
+    if (touches.length < 2) return 0;
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  // Get center point between two touches
+  const getTouchCenter = (touches: React.TouchList) => {
+    if (touches.length < 2) {
+      return { x: touches[0].clientX, y: touches[0].clientY };
+    }
+    return {
+      x: (touches[0].clientX + touches[1].clientX) / 2,
+      y: (touches[0].clientY + touches[1].clientY) / 2,
+    };
+  };
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      // Pinch gesture start
+      touchState.current.isPinching = true;
+      touchState.current.isDragging = false;
+      touchState.current.lastDistance = getTouchDistance(e.touches);
+      touchState.current.lastCenter = getTouchCenter(e.touches);
+    } else if (e.touches.length === 1 && zoom > 1) {
+      // Single finger drag (only when zoomed in)
+      touchState.current.isDragging = true;
+      touchState.current.isPinching = false;
+      touchState.current.lastCenter = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      touchState.current.startPan = { ...pan };
+    }
+  }, [zoom, pan]);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (touchState.current.isPinching && e.touches.length === 2) {
+      e.preventDefault();
+      
+      const newDistance = getTouchDistance(e.touches);
+      const scale = newDistance / touchState.current.lastDistance;
+      
+      setZoom(prev => {
+        const newZoom = Math.max(1, Math.min(3, prev * scale));
+        if (newZoom === 1) {
+          setPan({ x: 0, y: 0 });
+        }
+        return newZoom;
+      });
+      
+      touchState.current.lastDistance = newDistance;
+    } else if (touchState.current.isDragging && e.touches.length === 1 && zoom > 1) {
+      e.preventDefault();
+      
+      const dx = e.touches[0].clientX - touchState.current.lastCenter.x;
+      const dy = e.touches[0].clientY - touchState.current.lastCenter.y;
+      
+      const newX = touchState.current.startPan.x + dx;
+      const newY = touchState.current.startPan.y + dy;
+      
+      setPan(constrainPan(newX, newY, zoom));
+    }
+  }, [zoom, constrainPan]);
+
+  const handleTouchEnd = useCallback(() => {
+    touchState.current.isPinching = false;
+    touchState.current.isDragging = false;
+    
+    // Re-constrain pan after gesture ends
+    if (zoom > 1) {
+      setPan(p => constrainPan(p.x, p.y, zoom));
+    }
+  }, [zoom, constrainPan]);
+
   const getCountryOpacity = (countryCode: string) => {
     const percentage = countryData[countryCode] || 0;
-    if (percentage === 0) return 0.45; // Base visibility for countries with no dreams
-    // Scale from 0.6 to 1 based on percentage of total
+    if (percentage === 0) return 0.45;
     return Math.min(1, 0.6 + (percentage / maxPercentage) * 0.4);
   };
 
   const getGlowIntensity = (countryCode: string) => {
     const percentage = countryData[countryCode] || 0;
     if (percentage === 0) return 0;
-    // Stronger glow for higher percentages
     return Math.min(20, (percentage / maxPercentage) * 20);
   };
 
@@ -116,11 +237,15 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
 
   return (
     <motion.div
+      ref={containerRef}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="w-full h-full relative overflow-hidden"
+      className="w-full h-full relative overflow-hidden touch-none"
       onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
     >
       {/* Zoom controls */}
       <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
@@ -142,7 +267,7 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
         >
           <ZoomOut className="h-4 w-4" />
         </Button>
-        {zoom !== 1 && (
+        {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (
           <Button
             variant="outline"
             size="icon"
@@ -154,10 +279,27 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
         )}
       </div>
 
-      {/* Map container with CSS zoom - no panning possible */}
-      <div 
-        className="w-full h-full transition-transform duration-200 ease-out origin-center"
-        style={{ transform: `scale(${zoom})` }}
+      {/* Zoom indicator */}
+      {zoom > 1 && (
+        <div className="absolute top-3 right-3 z-10 bg-background/80 backdrop-blur-sm px-2 py-1 rounded text-xs text-muted-foreground">
+          {Math.round(zoom * 100)}%
+        </div>
+      )}
+
+      {/* Map container with transform */}
+      <motion.div 
+        className="w-full h-full origin-center"
+        animate={{ 
+          scale: zoom,
+          x: pan.x,
+          y: pan.y,
+        }}
+        transition={{ 
+          type: zoom === 1 ? "spring" : "tween",
+          stiffness: 300,
+          damping: 30,
+          duration: zoom === 1 ? 0.3 : 0.1,
+        }}
       >
         <ComposableMap
           projection="geoMercator"
@@ -216,7 +358,7 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
             }
           </Geographies>
         </ComposableMap>
-      </div>
+      </motion.div>
     </motion.div>
   );
 };
