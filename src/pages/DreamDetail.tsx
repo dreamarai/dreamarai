@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
+import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { Media } from "@capacitor-community/media";
@@ -636,97 +637,193 @@ const DreamDetail = () => {
                       onClick={async () => {
                         // Download based on what's currently being viewed
                         const isVideo = showVideo && dream.ai_video_url && !videoError;
-                        const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                         const extension = isVideo ? "mp4" : "png";
                         const fileName = `dream-${dream.id}.${extension}`;
                         
-                        if (isNative) {
-                          try {
-                            // Fetch the media and convert to base64
-                            const response = await fetch(mediaUrl);
-                            const blob = await response.blob();
-                            const reader = new FileReader();
-                            
-                            reader.onloadend = async () => {
-                              const base64Data = (reader.result as string).split(',')[1];
+                        try {
+                          if (isVideo) {
+                            // Video download - no watermark needed
+                            const mediaUrl = dream.ai_video_url!;
+                            if (isNative) {
+                              const response = await fetch(mediaUrl);
+                              const blob = await response.blob();
+                              const reader = new FileReader();
                               
-                              // Save to cache first
-                              await Filesystem.writeFile({
-                                path: fileName,
-                                data: base64Data,
-                                directory: Directory.Cache,
-                              });
-                              
-                              // Get the file URI
-                              const fileUri = await Filesystem.getUri({
-                                path: fileName,
-                                directory: Directory.Cache,
-                              });
-                              
-                              // Create or get Dreamarai album
-                              const albumName = "Dreamarai";
-                              let albums = await Media.getAlbums();
-                              let album = albums.albums.find(a => a.name === albumName);
-                              
-                              if (!album) {
-                                await Media.createAlbum({ name: albumName });
-                                albums = await Media.getAlbums();
-                                album = albums.albums.find(a => a.name === albumName);
-                              }
-                              
-                              // Save to camera roll in Dreamarai album
-                              if (isVideo) {
+                              reader.onloadend = async () => {
+                                const base64Data = (reader.result as string).split(',')[1];
+                                
+                                await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                const fileUri = await Filesystem.getUri({
+                                  path: fileName,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                const albumName = "Dreamarai";
+                                let albums = await Media.getAlbums();
+                                let album = albums.albums.find(a => a.name === albumName);
+                                
+                                if (!album) {
+                                  await Media.createAlbum({ name: albumName });
+                                  albums = await Media.getAlbums();
+                                  album = albums.albums.find(a => a.name === albumName);
+                                }
+                                
                                 await Media.saveVideo({
                                   path: fileUri.uri,
                                   albumIdentifier: album?.identifier
                                 });
-                              } else {
+                                
+                                toast({
+                                  title: "Saved to camera roll!",
+                                  description: "Video saved to Dreamarai album",
+                                });
+                              };
+                              
+                              reader.readAsDataURL(blob);
+                            } else {
+                              const response = await fetch(mediaUrl);
+                              const blob = await response.blob();
+                              const blobUrl = URL.createObjectURL(blob);
+                              const link = document.createElement("a");
+                              link.href = blobUrl;
+                              link.download = fileName;
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                              URL.revokeObjectURL(blobUrl);
+                              toast({
+                                title: "Download started",
+                                description: "Saving video to your device",
+                              });
+                            }
+                          } else {
+                            // Image download - apply watermark if needed
+                            const sourceUrl = dream.ai_image_url_original || dream.ai_image_url!;
+                            
+                            if (dream.has_watermark) {
+                              // Apply watermark client-side
+                              if (isNative) {
+                                const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
+                                const base64Data = watermarkedBase64.split(',')[1];
+                                
+                                await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                const fileUri = await Filesystem.getUri({
+                                  path: fileName,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                const albumName = "Dreamarai";
+                                let albums = await Media.getAlbums();
+                                let album = albums.albums.find(a => a.name === albumName);
+                                
+                                if (!album) {
+                                  await Media.createAlbum({ name: albumName });
+                                  albums = await Media.getAlbums();
+                                  album = albums.albums.find(a => a.name === albumName);
+                                }
+                                
                                 await Media.savePhoto({
                                   path: fileUri.uri,
                                   albumIdentifier: album?.identifier
                                 });
+                                
+                                toast({
+                                  title: "Saved to camera roll!",
+                                  description: "Image saved to Dreamarai album",
+                                });
+                              } else {
+                                const watermarkedBlob = await applyWatermark(sourceUrl);
+                                const blobUrl = URL.createObjectURL(watermarkedBlob);
+                                const link = document.createElement("a");
+                                link.href = blobUrl;
+                                link.download = fileName;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                URL.revokeObjectURL(blobUrl);
+                                toast({
+                                  title: "Download started",
+                                  description: "Saving image to your device",
+                                });
                               }
-                              
-                              toast({
-                                title: "Saved to camera roll!",
-                                description: `${isVideo ? 'Video' : 'Image'} saved to Dreamarai album`,
-                              });
-                            };
-                            
-                            reader.readAsDataURL(blob);
-                          } catch (error) {
-                            console.error("Download error:", error);
-                            toast({
-                              title: "Download failed",
-                              description: "Could not save to camera roll",
-                              variant: "destructive",
-                            });
+                            } else {
+                              // No watermark - download original
+                              if (isNative) {
+                                const response = await fetch(sourceUrl);
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                
+                                reader.onloadend = async () => {
+                                  const base64Data = (reader.result as string).split(',')[1];
+                                  
+                                  await Filesystem.writeFile({
+                                    path: fileName,
+                                    data: base64Data,
+                                    directory: Directory.Cache,
+                                  });
+                                  
+                                  const fileUri = await Filesystem.getUri({
+                                    path: fileName,
+                                    directory: Directory.Cache,
+                                  });
+                                  
+                                  const albumName = "Dreamarai";
+                                  let albums = await Media.getAlbums();
+                                  let album = albums.albums.find(a => a.name === albumName);
+                                  
+                                  if (!album) {
+                                    await Media.createAlbum({ name: albumName });
+                                    albums = await Media.getAlbums();
+                                    album = albums.albums.find(a => a.name === albumName);
+                                  }
+                                  
+                                  await Media.savePhoto({
+                                    path: fileUri.uri,
+                                    albumIdentifier: album?.identifier
+                                  });
+                                  
+                                  toast({
+                                    title: "Saved to camera roll!",
+                                    description: "Image saved to Dreamarai album",
+                                  });
+                                };
+                                
+                                reader.readAsDataURL(blob);
+                              } else {
+                                const response = await fetch(sourceUrl);
+                                const blob = await response.blob();
+                                const blobUrl = URL.createObjectURL(blob);
+                                const link = document.createElement("a");
+                                link.href = blobUrl;
+                                link.download = fileName;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                URL.revokeObjectURL(blobUrl);
+                                toast({
+                                  title: "Download started",
+                                  description: "Saving image to your device",
+                                });
+                              }
+                            }
                           }
-                        } else {
-                          // Web download - fetch as blob for proper download
-                          try {
-                            const response = await fetch(mediaUrl);
-                            const blob = await response.blob();
-                            const blobUrl = URL.createObjectURL(blob);
-                            const link = document.createElement("a");
-                            link.href = blobUrl;
-                            link.download = fileName;
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                            URL.revokeObjectURL(blobUrl);
-                            toast({
-                              title: "Download started",
-                              description: `Saving ${isVideo ? 'video' : 'image'} to your device`,
-                            });
-                          } catch (error) {
-                            console.error("Web download error:", error);
-                            toast({
-                              title: "Download failed",
-                              description: "Could not download file",
-                              variant: "destructive",
-                            });
-                          }
+                        } catch (error) {
+                          console.error("Download error:", error);
+                          toast({
+                            title: "Download failed",
+                            description: "Could not save to device",
+                            variant: "destructive",
+                          });
                         }
                       }}
                     >
