@@ -6,360 +6,424 @@ interface DreamLoadingAnimationProps {
 }
 
 export const DreamLoadingAnimation = ({ hasFaces = false }: DreamLoadingAnimationProps) => {
+  // Paint splatter colors
+  const splatColors = ["#FF6B6B", "#4ECDC4", "#FFE66D", "#A78BFA", "#F472B6", "#22C55E"];
+  
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-b from-indigo-950 via-purple-950 to-slate-950">
-      {/* Starry background */}
-      <div className="absolute inset-0 overflow-hidden">
-        {[...Array(30)].map((_, i) => (
-          <motion.div
-            key={i}
-            className="absolute w-1 h-1 bg-white rounded-full"
-            style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
-            }}
-            animate={{
-              opacity: [0.2, 1, 0.2],
-              scale: [0.8, 1.2, 0.8],
-            }}
-            transition={{
-              duration: 2 + Math.random() * 2,
-              repeat: Infinity,
-              delay: Math.random() * 2,
-            }}
-          />
-        ))}
-      </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-b from-sky-400 via-sky-300 to-sky-200">
+      {/* Floating clouds in background */}
+      {[...Array(6)].map((_, i) => (
+        <motion.div
+          key={i}
+          className="absolute"
+          style={{
+            left: `${10 + i * 15}%`,
+            top: `${15 + (i % 3) * 25}%`,
+          }}
+          animate={{
+            x: [0, 30, 0],
+            y: [0, -10, 0],
+          }}
+          transition={{
+            duration: 8 + i * 2,
+            repeat: Infinity,
+            delay: i * 0.5,
+          }}
+        >
+          <svg width={80 + i * 10} height={50 + i * 5} viewBox="0 0 100 60">
+            <ellipse cx="50" cy="40" rx="45" ry="18" fill="white" opacity="0.7" />
+            <circle cx="30" cy="35" r="20" fill="white" opacity="0.8" />
+            <circle cx="50" cy="25" r="25" fill="white" opacity="0.9" />
+            <circle cx="70" cy="32" r="22" fill="white" opacity="0.8" />
+          </svg>
+        </motion.div>
+      ))}
 
-      <div className="relative flex flex-col items-center gap-8">
+      <div className="relative flex flex-col items-center gap-6">
         {/* Main scene container */}
         <motion.div 
-          className="relative w-[340px] h-[280px]"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
+          className="relative w-[380px] h-[340px]"
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.6 }}
         >
-          {/* Ambient glow */}
-          <motion.div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full"
-            style={{
-              background: "radial-gradient(circle, rgba(168,85,247,0.3) 0%, transparent 70%)",
-            }}
-            animate={{
-              scale: [1, 1.2, 1],
-              opacity: [0.4, 0.7, 0.4],
-            }}
-            transition={{
-              duration: 3,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          />
-
-          {/* Floating cloud platform */}
+          {/* Main cloud platform - gently floating */}
           <motion.svg
-            viewBox="0 0 340 280"
+            viewBox="0 0 380 340"
             className="absolute inset-0 w-full h-full"
-            initial={{ y: 0 }}
-            animate={{ y: [0, -6, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
           >
             <defs>
-              {/* Cloud gradient */}
-              <linearGradient id="cloudGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#f8fafc" />
-                <stop offset="100%" stopColor="#e2e8f0" />
+              {/* Gradients */}
+              <linearGradient id="cloudMain" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="100%" stopColor="#E8F4FF" />
               </linearGradient>
-              
-              {/* Cloud shadow */}
               <linearGradient id="cloudShadow" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#cbd5e1" />
-                <stop offset="100%" stopColor="#94a3b8" />
+                <stop offset="0%" stopColor="#D4E8F7" />
+                <stop offset="100%" stopColor="#B8D4E8" />
               </linearGradient>
-
-              {/* Skin tone gradient */}
-              <linearGradient id="skinGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fcd5b8" />
-                <stop offset="100%" stopColor="#f5c19c" />
+              <linearGradient id="skin" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFD5B8" />
+                <stop offset="100%" stopColor="#FFCCA5" />
               </linearGradient>
-
-              {/* Beret gradient */}
-              <linearGradient id="beretGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#7c3aed" />
-                <stop offset="100%" stopColor="#5b21b6" />
+              <linearGradient id="jacket" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#4A7C59" />
+                <stop offset="100%" stopColor="#3D6B4A" />
               </linearGradient>
-
-              {/* Smock gradient */}
-              <linearGradient id="smockGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#fef3c7" />
-                <stop offset="100%" stopColor="#fde68a" />
+              <linearGradient id="pants" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#6B5B4F" />
+                <stop offset="100%" stopColor="#5A4A3E" />
               </linearGradient>
-
-              {/* Canvas gradient */}
-              <linearGradient id="canvasGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#fefefe" />
-                <stop offset="100%" stopColor="#f1f5f9" />
+              <linearGradient id="hat" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#5D4E3A" />
+                <stop offset="100%" stopColor="#4A3F2E" />
               </linearGradient>
-
-              {/* Easel wood */}
-              <linearGradient id="woodGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#92400e" />
-                <stop offset="50%" stopColor="#a16207" />
-                <stop offset="100%" stopColor="#78350f" />
+              <linearGradient id="easelWood" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#A67C52" />
+                <stop offset="50%" stopColor="#C4956A" />
+                <stop offset="100%" stopColor="#8B6B45" />
+              </linearGradient>
+              <linearGradient id="canvas" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FAFAFA" />
+                <stop offset="100%" stopColor="#EDEDED" />
               </linearGradient>
             </defs>
 
-            {/* Cloud layer - back */}
-            <ellipse cx="170" cy="220" rx="120" ry="35" fill="url(#cloudShadow)" opacity="0.6" />
+            {/* Cloud shadow */}
+            <ellipse cx="190" cy="295" rx="140" ry="25" fill="url(#cloudShadow)" opacity="0.5" />
             
-            {/* Cloud main body */}
-            <g filter="drop-shadow(0 4px 6px rgba(0,0,0,0.1))">
-              <ellipse cx="170" cy="200" rx="110" ry="32" fill="url(#cloudGradient)" />
-              <circle cx="90" cy="185" r="40" fill="url(#cloudGradient)" />
-              <circle cx="140" cy="165" r="50" fill="url(#cloudGradient)" />
-              <circle cx="200" cy="160" r="55" fill="#f8fafc" />
-              <circle cx="260" cy="175" r="42" fill="url(#cloudGradient)" />
-              <circle cx="120" cy="175" r="35" fill="#fafafa" />
-              <circle cx="230" cy="165" r="38" fill="#f8fafc" />
+            {/* Main fluffy cloud platform */}
+            <g>
+              <ellipse cx="190" cy="270" rx="130" ry="35" fill="url(#cloudMain)" />
+              <circle cx="80" cy="255" r="45" fill="url(#cloudMain)" />
+              <circle cx="130" cy="235" r="55" fill="#FFFFFF" />
+              <circle cx="190" cy="225" r="60" fill="url(#cloudMain)" />
+              <circle cx="250" cy="230" r="55" fill="#FFFFFF" />
+              <circle cx="300" cy="250" r="48" fill="url(#cloudMain)" />
+              <circle cx="160" cy="245" r="40" fill="#FAFAFA" />
+              <circle cx="220" cy="240" r="42" fill="#FAFAFA" />
+              {/* Extra fluff */}
+              <circle cx="100" cy="265" r="35" fill="#FFFFFF" />
+              <circle cx="280" cy="260" r="38" fill="#FFFFFF" />
+            </g>
+
+            {/* Paint box on cloud */}
+            <g transform="translate(50, 195)">
+              {/* Box */}
+              <rect x="0" y="15" width="50" height="30" rx="3" fill="#8B4513" stroke="#6B3410" strokeWidth="2" />
+              <rect x="2" y="0" width="46" height="18" rx="2" fill="#A0522D" stroke="#8B4513" strokeWidth="1" />
+              {/* Paint tubes scattered */}
+              <rect x="55" y="30" width="18" height="8" rx="2" fill="#EF4444" transform="rotate(-15)" />
+              <rect x="30" y="48" width="16" height="7" rx="2" fill="#3B82F6" transform="rotate(25)" />
+              <rect x="58" y="50" width="15" height="6" rx="2" fill="#22C55E" transform="rotate(-8)" />
+              {/* Paint bottle */}
+              <g transform="translate(-5, 25)">
+                <rect x="0" y="8" width="12" height="18" rx="2" fill="#F5DEB3" />
+                <rect x="3" y="0" width="6" height="10" rx="1" fill="#8B4513" />
+              </g>
+            </g>
+
+            {/* Stool */}
+            <g transform="translate(125, 175)">
+              {/* Seat */}
+              <ellipse cx="35" cy="20" rx="28" ry="10" fill="#8B6914" stroke="#6B5010" strokeWidth="2" />
+              {/* Legs */}
+              <line x1="15" y1="25" x2="5" y2="65" stroke="#6B5010" strokeWidth="6" strokeLinecap="round" />
+              <line x1="55" y1="25" x2="65" y2="65" stroke="#6B5010" strokeWidth="6" strokeLinecap="round" />
+              <line x1="35" y1="28" x2="35" y2="68" stroke="#6B5010" strokeWidth="5" strokeLinecap="round" />
             </g>
 
             {/* Easel */}
-            <g transform="translate(200, 75)">
+            <g transform="translate(225, 55)">
               {/* Back leg */}
-              <line x1="35" y1="30" x2="55" y2="105" stroke="url(#woodGradient)" strokeWidth="6" strokeLinecap="round" />
+              <line x1="50" y1="40" x2="75" y2="170" stroke="url(#easelWood)" strokeWidth="8" strokeLinecap="round" />
               {/* Front legs */}
-              <line x1="0" y1="30" x2="-20" y2="105" stroke="url(#woodGradient)" strokeWidth="6" strokeLinecap="round" />
-              <line x1="70" y1="30" x2="90" y2="105" stroke="url(#woodGradient)" strokeWidth="6" strokeLinecap="round" />
-              {/* Cross bar */}
-              <line x1="-10" y1="75" x2="80" y2="75" stroke="url(#woodGradient)" strokeWidth="4" strokeLinecap="round" />
+              <line x1="10" y1="40" x2="-15" y2="170" stroke="url(#easelWood)" strokeWidth="8" strokeLinecap="round" />
+              <line x1="90" y1="40" x2="115" y2="170" stroke="url(#easelWood)" strokeWidth="8" strokeLinecap="round" />
+              {/* Shelf */}
+              <rect x="-5" y="130" width="110" height="8" rx="2" fill="#A67C52" stroke="#8B6B45" strokeWidth="1" />
+              {/* Top bar */}
+              <rect x="5" y="25" width="90" height="8" rx="2" fill="#A67C52" />
               
-              {/* Canvas */}
-              <g filter="drop-shadow(2px 3px 4px rgba(0,0,0,0.2))">
-                <rect x="-5" y="0" width="80" height="65" rx="2" fill="url(#canvasGradient)" stroke="#d4a574" strokeWidth="3" />
-              </g>
-              
-              {/* Painting in progress - animated artistic strokes */}
-              <g clipPath="url(#canvasClip)">
-                {/* Abstract dream elements appearing */}
+              {/* Canvas with clamps */}
+              <g>
+                {/* Canvas shadow */}
+                <rect x="7" y="37" width="86" height="92" rx="2" fill="#D4D4D4" />
+                {/* Canvas */}
+                <rect x="5" y="35" width="90" height="95" rx="2" fill="url(#canvas)" stroke="#C4956A" strokeWidth="3" />
+                
+                {/* Animated painting strokes appearing */}
                 <motion.circle
-                  cx="25"
-                  cy="22"
-                  r="12"
-                  fill="#a78bfa"
-                  opacity="0.8"
+                  cx="35"
+                  cy="60"
+                  r="15"
+                  fill="#A78BFA"
                   initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: [0, 1, 1], opacity: [0, 0.8, 0.8] }}
-                  transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 0.5 }}
+                  animate={{ scale: [0, 1.1, 1], opacity: [0, 1, 0.9] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 1 }}
                 />
                 <motion.rect
-                  x="42"
-                  y="28"
-                  width="25"
-                  height="20"
-                  rx="3"
-                  fill="#f472b6"
-                  opacity="0.7"
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: [0, 1, 1] }}
-                  transition={{ duration: 2.5, delay: 0.6, repeat: Infinity, repeatDelay: 0.5 }}
+                  x="55"
+                  y="70"
+                  width="28"
+                  height="22"
+                  rx="4"
+                  fill="#F472B6"
+                  initial={{ scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: [0, 1, 1], opacity: [0, 0.85, 0.85] }}
+                  transition={{ duration: 2, delay: 0.4, repeat: Infinity, repeatDelay: 1 }}
                 />
                 <motion.path
-                  d="M 8 50 Q 35 35 62 52"
-                  stroke="#34d399"
-                  strokeWidth="4"
+                  d="M 15 100 Q 50 80 85 105"
+                  stroke="#4ECDC4"
+                  strokeWidth="6"
                   fill="none"
                   strokeLinecap="round"
                   initial={{ pathLength: 0 }}
                   animate={{ pathLength: [0, 1, 1] }}
-                  transition={{ duration: 2.5, delay: 1.2, repeat: Infinity, repeatDelay: 0.5 }}
+                  transition={{ duration: 2, delay: 0.8, repeat: Infinity, repeatDelay: 1 }}
                 />
                 <motion.circle
-                  cx="50"
-                  cy="15"
-                  r="8"
-                  fill="#fbbf24"
-                  opacity="0.9"
+                  cx="70"
+                  cy="50"
+                  r="10"
+                  fill="#FFE66D"
                   initial={{ scale: 0 }}
-                  animate={{ scale: [0, 1, 1] }}
-                  transition={{ duration: 2.5, delay: 0.3, repeat: Infinity, repeatDelay: 0.5 }}
+                  animate={{ scale: [0, 1.2, 1] }}
+                  transition={{ duration: 2, delay: 0.2, repeat: Infinity, repeatDelay: 1 }}
                 />
               </g>
             </g>
 
-            {/* Artist character */}
-            <g transform="translate(95, 85)">
-              {/* Body/Smock */}
+            {/* Cartoon Artist (Picasso-style) */}
+            <g transform="translate(115, 60)">
+              {/* Body - sitting position */}
               <motion.g
-                animate={{ rotate: [-1, 1, -1] }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-                style={{ originX: "50px", originY: "100px" }}
+                animate={{ rotate: [-2, 2, -2] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                style={{ originX: "60px", originY: "130px" }}
               >
-                {/* Smock */}
+                {/* Jacket/coat */}
                 <path
-                  d="M 30 55 Q 15 70 20 105 L 80 105 Q 85 70 70 55 Q 50 50 30 55 Z"
-                  fill="url(#smockGradient)"
-                  stroke="#d97706"
-                  strokeWidth="1"
-                />
-                {/* Smock collar */}
-                <path
-                  d="M 35 55 Q 50 62 65 55"
-                  fill="none"
-                  stroke="#d97706"
+                  d="M 30 85 Q 15 100 20 145 L 25 155 L 95 155 L 100 145 Q 105 100 90 85 Q 60 75 30 85 Z"
+                  fill="url(#jacket)"
+                  stroke="#2D5A3D"
                   strokeWidth="2"
                 />
-                {/* Paint splashes on smock */}
-                <circle cx="35" cy="75" r="5" fill="#a78bfa" opacity="0.8" />
-                <circle cx="60" cy="85" r="4" fill="#f472b6" opacity="0.7" />
-                <circle cx="45" cy="92" r="3" fill="#34d399" opacity="0.8" />
-                <circle cx="70" cy="72" r="3" fill="#fbbf24" opacity="0.7" />
+                {/* Jacket details - lapels */}
+                <path d="M 45 85 L 55 110 L 60 85" fill="#3D6B4A" stroke="#2D5A3D" strokeWidth="1" />
+                <path d="M 75 85 L 65 110 L 60 85" fill="#3D6B4A" stroke="#2D5A3D" strokeWidth="1" />
+                {/* Buttons */}
+                <circle cx="60" cy="118" r="4" fill="#2D5A3D" />
+                <circle cx="60" cy="135" r="4" fill="#2D5A3D" />
+                
+                {/* Paint splatters on jacket */}
+                <circle cx="40" cy="120" r="5" fill="#EF4444" opacity="0.8" />
+                <circle cx="82" cy="130" r="4" fill="#3B82F6" opacity="0.7" />
+                <circle cx="50" cy="145" r="3" fill="#FFE66D" opacity="0.8" />
               </motion.g>
 
+              {/* Legs on stool */}
+              <path d="M 35 155 Q 30 175 45 185" fill="url(#pants)" stroke="#4A3F32" strokeWidth="2" />
+              <path d="M 85 155 Q 90 175 75 185" fill="url(#pants)" stroke="#4A3F32" strokeWidth="2" />
+              {/* Shoes */}
+              <ellipse cx="48" cy="188" rx="15" ry="8" fill="#5D4037" stroke="#4A3328" strokeWidth="1" />
+              <ellipse cx="72" cy="188" rx="15" ry="8" fill="#5D4037" stroke="#4A3328" strokeWidth="1" />
+
               {/* Head */}
-              <circle cx="50" cy="35" r="25" fill="url(#skinGradient)" />
+              <ellipse cx="60" cy="50" rx="32" ry="35" fill="url(#skin)" />
+              
+              {/* Big cartoon nose */}
+              <ellipse cx="60" cy="58" rx="12" ry="14" fill="#FFBB99" stroke="#E8A080" strokeWidth="1" />
+              <circle cx="56" cy="55" r="2" fill="#FFD5B8" opacity="0.6" />
               
               {/* Ears */}
-              <ellipse cx="26" cy="38" rx="5" ry="7" fill="#f5c19c" />
-              <ellipse cx="74" cy="38" rx="5" ry="7" fill="#f5c19c" />
+              <ellipse cx="28" cy="52" rx="8" ry="12" fill="#FFCCA5" stroke="#E8B090" strokeWidth="1" />
+              <ellipse cx="92" cy="52" rx="8" ry="12" fill="#FFCCA5" stroke="#E8B090" strokeWidth="1" />
+
+              {/* Hat (like reference) */}
+              <ellipse cx="60" cy="22" rx="38" ry="12" fill="url(#hat)" />
+              <path d="M 25 22 Q 25 5 60 8 Q 95 5 95 22" fill="url(#hat)" stroke="#3D3225" strokeWidth="1" />
+              {/* Hat band */}
+              <rect x="24" y="18" width="72" height="6" fill="#3D3225" />
               
-              {/* Beret */}
-              <ellipse cx="50" cy="15" rx="26" ry="12" fill="url(#beretGradient)" />
-              <circle cx="50" cy="6" r="6" fill="#7c3aed" />
-              {/* Beret highlight */}
-              <ellipse cx="40" cy="12" rx="8" ry="4" fill="#8b5cf6" opacity="0.5" />
-
-              {/* Hair peeking from beret */}
-              <path d="M 28 22 Q 25 28 28 35" stroke="#374151" strokeWidth="3" fill="none" strokeLinecap="round" />
-              <path d="M 72 22 Q 75 28 72 35" stroke="#374151" strokeWidth="3" fill="none" strokeLinecap="round" />
-
-              {/* Eyebrows */}
-              <path d="M 35 26 Q 40 23 45 26" stroke="#374151" strokeWidth="2" fill="none" strokeLinecap="round" />
-              <path d="M 55 25 Q 60 22 67 26" stroke="#374151" strokeWidth="2" fill="none" strokeLinecap="round" />
-
-              {/* Eyes - expressive artist eyes */}
-              <ellipse cx="40" cy="33" rx="6" ry="7" fill="white" />
-              <ellipse cx="62" cy="32" rx="7" ry="8" fill="white" />
-              <circle cx="41" cy="34" r="4" fill="#1e293b" />
-              <circle cx="63" cy="33" r="5" fill="#1e293b" />
-              <circle cx="42" cy="32" r="1.5" fill="white" />
-              <circle cx="64" cy="31" r="2" fill="white" />
-
-              {/* Nose */}
-              <path d="M 50 36 L 53 44 L 47 44 Z" fill="#e8b08a" />
-
-              {/* Mustache - artistic curly style */}
-              <path
-                d="M 38 48 Q 35 52 30 50 M 38 48 Q 44 52 50 48 Q 56 52 62 48 M 62 48 Q 65 52 70 50"
-                stroke="#374151"
-                strokeWidth="2.5"
-                fill="none"
-                strokeLinecap="round"
-              />
-
-              {/* Slight smile */}
-              <path d="M 43 52 Q 50 56 57 52" stroke="#b45a3c" strokeWidth="2" fill="none" strokeLinecap="round" />
-
-              {/* Palette arm (left) */}
-              <path
-                d="M 25 65 Q 10 75 5 90"
-                stroke="url(#skinGradient)"
-                strokeWidth="12"
-                fill="none"
-                strokeLinecap="round"
-              />
-              
-              {/* Palette */}
-              <g transform="translate(-15, 85)">
-                <ellipse cx="15" cy="15" rx="22" ry="15" fill="#92400e" stroke="#78350f" strokeWidth="2" />
-                <ellipse cx="5" cy="8" rx="3" ry="3" fill="#0" />
-                {/* Paint blobs on palette */}
-                <circle cx="8" cy="10" r="5" fill="#ef4444" />
-                <circle cx="20" cy="6" r="4" fill="#3b82f6" />
-                <circle cx="28" cy="14" r="4" fill="#22c55e" />
-                <circle cx="18" cy="18" r="4" fill="#eab308" />
-                <circle cx="6" cy="20" r="3" fill="#a855f7" />
+              {/* Bird on hat (like reference!) */}
+              <g transform="translate(70, -5)">
+                <ellipse cx="10" cy="12" rx="8" ry="6" fill="#C4A484" />
+                <circle cx="5" cy="8" r="5" fill="#D4B494" />
+                <circle cx="3" cy="7" r="2" fill="#1a1a1a" />
+                <circle cx="2" cy="6" r="0.8" fill="white" />
+                <path d="M -2 8 L -6 7 L -2 9" fill="#FF9800" />
+                <path d="M 15 10 Q 22 8 20 12 Q 18 14 15 12" fill="#A08060" />
               </g>
 
-              {/* Painting arm (right) - animated */}
+              {/* Eyebrows - bushy */}
+              <path d="M 38 32 Q 48 27 52 32" stroke="#5D4037" strokeWidth="4" fill="none" strokeLinecap="round" />
+              <path d="M 68 32 Q 72 27 82 32" stroke="#5D4037" strokeWidth="4" fill="none" strokeLinecap="round" />
+
+              {/* Eyes - big and cartoon-like */}
+              <ellipse cx="45" cy="42" rx="10" ry="12" fill="white" stroke="#333" strokeWidth="1" />
+              <ellipse cx="75" cy="42" rx="10" ry="12" fill="white" stroke="#333" strokeWidth="1" />
+              {/* Pupils */}
+              <circle cx="48" cy="44" r="6" fill="#4A3728" />
+              <circle cx="78" cy="44" r="6" fill="#4A3728" />
+              {/* Eye shine */}
+              <circle cx="50" cy="41" r="2.5" fill="white" />
+              <circle cx="80" cy="41" r="2.5" fill="white" />
+
+              {/* Grey beard */}
+              <path 
+                d="M 35 65 Q 30 80 40 90 Q 60 100 80 90 Q 90 80 85 65" 
+                fill="#9CA3AF" 
+                stroke="#6B7280" 
+                strokeWidth="1"
+              />
+              {/* Beard texture */}
+              <path d="M 40 70 Q 45 85 50 88" stroke="#6B7280" strokeWidth="1" fill="none" />
+              <path d="M 60 68 Q 60 85 60 92" stroke="#6B7280" strokeWidth="1" fill="none" />
+              <path d="M 80 70 Q 75 85 70 88" stroke="#6B7280" strokeWidth="1" fill="none" />
+
+              {/* Smile in beard */}
+              <path d="M 50 75 Q 60 82 70 75" stroke="#7A5C4A" strokeWidth="2" fill="none" strokeLinecap="round" />
+
+              {/* Left arm holding palette */}
+              <path
+                d="M 25 95 Q 5 110 -10 130"
+                stroke="url(#skin)"
+                strokeWidth="16"
+                fill="none"
+                strokeLinecap="round"
+              />
+              {/* Hand */}
+              <circle cx="-12" cy="135" r="10" fill="#FFD5B8" />
+              
+              {/* Palette */}
+              <g transform="translate(-45, 115)">
+                <ellipse cx="25" cy="25" rx="32" ry="22" fill="#8B4513" stroke="#6B3410" strokeWidth="2" />
+                {/* Thumb hole */}
+                <ellipse cx="12" cy="18" rx="6" ry="8" fill="#5D3A1A" />
+                {/* Paint blobs */}
+                <circle cx="18" cy="15" r="7" fill="#EF4444" />
+                <circle cx="32" cy="10" r="6" fill="#3B82F6" />
+                <circle cx="44" cy="18" r="6" fill="#22C55E" />
+                <circle cx="38" cy="30" r="5" fill="#FFE66D" />
+                <circle cx="24" cy="35" r="5" fill="#A855F7" />
+                <circle cx="48" cy="32" r="4" fill="#F472B6" />
+              </g>
+
+              {/* Right arm painting - animated */}
               <motion.g
-                animate={{ rotate: [-12, 12, -12] }}
-                transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                style={{ originX: "70px", originY: "60px" }}
+                animate={{ rotate: [-15, 15, -15] }}
+                transition={{ duration: 0.8, repeat: Infinity, ease: "easeInOut" }}
+                style={{ originX: "90px", originY: "95px" }}
               >
-                {/* Upper arm */}
+                {/* Arm */}
                 <path
-                  d="M 70 60 Q 90 50 105 40"
-                  stroke="url(#skinGradient)"
-                  strokeWidth="12"
+                  d="M 90 95 Q 115 80 135 55"
+                  stroke="url(#skin)"
+                  strokeWidth="16"
                   fill="none"
                   strokeLinecap="round"
                 />
                 {/* Hand */}
-                <circle cx="108" cy="38" r="8" fill="#fcd5b8" />
-                {/* Fingers holding brush */}
-                <circle cx="112" cy="33" r="3" fill="#fcd5b8" />
+                <circle cx="138" cy="50" r="10" fill="#FFD5B8" />
+                {/* Fingers */}
+                <circle cx="145" cy="44" r="4" fill="#FFD5B8" />
+                <circle cx="143" cy="38" r="3.5" fill="#FFD5B8" />
                 
                 {/* Paintbrush */}
-                <g>
-                  {/* Brush handle */}
-                  <line x1="112" y1="32" x2="135" y2="10" stroke="#92400e" strokeWidth="4" strokeLinecap="round" />
-                  {/* Ferrule (metal part) */}
-                  <line x1="132" y1="13" x2="138" y2="6" stroke="#9ca3af" strokeWidth="5" strokeLinecap="round" />
-                  {/* Brush tip */}
-                  <motion.ellipse
-                    cx="142"
-                    cy="2"
-                    rx="6"
-                    ry="10"
-                    fill="#a78bfa"
-                    transform="rotate(-50 142 2)"
-                    animate={{ fill: ["#a78bfa", "#f472b6", "#34d399", "#fbbf24", "#a78bfa"] }}
-                    transition={{ duration: 4, repeat: Infinity }}
-                  />
-                </g>
+                <line x1="145" y1="42" x2="175" y2="15" stroke="#C4956A" strokeWidth="5" strokeLinecap="round" />
+                <line x1="172" y1="18" x2="180" y2="8" stroke="#9CA3AF" strokeWidth="6" strokeLinecap="round" />
+                {/* Brush tip with color-changing animation */}
+                <motion.ellipse
+                  cx="184"
+                  cy="3"
+                  rx="8"
+                  ry="12"
+                  transform="rotate(-50 184 3)"
+                  animate={{ fill: splatColors }}
+                  transition={{ duration: 3, repeat: Infinity }}
+                />
               </motion.g>
             </g>
 
-            {/* Floating magical sparkles */}
-            <motion.g>
-              {[
-                { cx: 280, cy: 60, r: 3, delay: 0 },
-                { cx: 60, cy: 80, r: 2.5, delay: 0.5 },
-                { cx: 300, cy: 120, r: 2, delay: 1 },
-                { cx: 40, cy: 140, r: 2.5, delay: 1.5 },
-                { cx: 320, cy: 170, r: 2, delay: 0.8 },
-              ].map((spark, i) => (
+            {/* Flying paint splatters */}
+            {splatColors.map((color, i) => (
+              <motion.g key={i}>
                 <motion.circle
-                  key={i}
-                  cx={spark.cx}
-                  cy={spark.cy}
-                  r={spark.r}
-                  fill="#fbbf24"
-                  animate={{
+                  cx={290 + Math.sin(i * 1.2) * 30}
+                  cy={70 + i * 15}
+                  r={6 + i % 3 * 2}
+                  fill={color}
+                  initial={{ x: 0, y: 0, opacity: 0, scale: 0 }}
+                  animate={{ 
+                    x: [0, 40 + i * 10, 60 + i * 15],
+                    y: [0, -30 - i * 5, 20 + i * 10],
                     opacity: [0, 1, 0],
-                    scale: [0.5, 1.5, 0.5],
-                    y: [0, -20, 0],
+                    scale: [0, 1.2, 0.5]
                   }}
-                  transition={{
+                  transition={{ 
                     duration: 2,
                     repeat: Infinity,
-                    delay: spark.delay,
+                    delay: i * 0.3,
+                    ease: "easeOut"
                   }}
                 />
-              ))}
-            </motion.g>
+                {/* Splatter drops */}
+                <motion.circle
+                  cx={295 + Math.cos(i * 1.5) * 25}
+                  cy={65 + i * 12}
+                  r={3}
+                  fill={color}
+                  initial={{ opacity: 0 }}
+                  animate={{ 
+                    x: [0, 25, 45],
+                    y: [0, -15, 30],
+                    opacity: [0, 0.8, 0]
+                  }}
+                  transition={{ 
+                    duration: 1.5,
+                    repeat: Infinity,
+                    delay: i * 0.3 + 0.2,
+                  }}
+                />
+              </motion.g>
+            ))}
+
+            {/* Additional paint drips from brush */}
+            {[0, 1, 2].map((i) => (
+              <motion.circle
+                key={`drip-${i}`}
+                cx={360}
+                cy={60}
+                r={4}
+                fill={splatColors[i]}
+                initial={{ y: 0, opacity: 0 }}
+                animate={{ 
+                  y: [0, 100],
+                  opacity: [0, 1, 0]
+                }}
+                transition={{ 
+                  duration: 1.5,
+                  repeat: Infinity,
+                  delay: i * 0.5,
+                }}
+              />
+            ))}
           </motion.svg>
         </motion.div>
 
         {/* Loading text */}
         <div className="text-center space-y-3 px-6">
           <motion.h2
-            className="text-2xl font-bold text-white"
+            className="text-2xl font-bold text-gray-800"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5 }}
           >
-            Bringing Your Dreams to Life
+            Painting Your Dreams
           </motion.h2>
           
           <motion.div
@@ -368,12 +432,12 @@ export const DreamLoadingAnimation = ({ hasFaces = false }: DreamLoadingAnimatio
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3 }}
           >
-            <span className="text-purple-200">Creating magic</span>
+            <span className="text-gray-600">Creating masterpiece</span>
             <motion.span className="flex">
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  className="text-purple-400"
+                  className="text-purple-500 font-bold"
                   animate={{ opacity: [0, 1, 0] }}
                   transition={{
                     duration: 1.5,
@@ -388,19 +452,19 @@ export const DreamLoadingAnimation = ({ hasFaces = false }: DreamLoadingAnimatio
           </motion.div>
 
           <motion.p
-            className="text-sm text-purple-300/80 max-w-xs"
+            className="text-sm text-gray-500 max-w-xs"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
           >
             {hasFaces 
-              ? "Face insertion takes a bit longer — up to 2 minutes"
-              : "Our AI is painting your dream into reality"}
+              ? "Adding faces takes a bit longer — up to 2 minutes"
+              : "Our artist is bringing your dream to life"}
           </motion.p>
           
           {hasFaces && (
             <motion.div
-              className="flex items-center justify-center gap-2 text-xs text-purple-400/70"
+              className="flex items-center justify-center gap-2 text-xs text-purple-500"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1 }}
