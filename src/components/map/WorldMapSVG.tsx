@@ -3,7 +3,6 @@ import {
   ComposableMap,
   Geographies,
   Geography,
-  ZoomableGroup,
 } from 'react-simple-maps';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
@@ -72,10 +71,6 @@ interface WorldMapSVGProps {
 
 const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, selectedCountry }) => {
   const [zoom, setZoom] = useState(1);
-  const [center, setCenter] = useState<[number, number]>([0, 30]);
-  
-  // Fixed center position - no panning allowed
-  const defaultCenter: [number, number] = [0, 30];
   
   // Calculate max for normalization - use percentage-based scaling
   const maxPercentage = Math.max(...Object.values(countryData), 1);
@@ -90,7 +85,15 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
 
   const handleReset = useCallback(() => {
     setZoom(1);
-    setCenter(defaultCenter);
+  }, []);
+
+  // Handle pinch zoom
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    if (e.ctrlKey) {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.2 : 0.2;
+      setZoom(prev => Math.max(1, Math.min(3, prev + delta)));
+    }
   }, []);
 
   const getCountryOpacity = (countryCode: string) => {
@@ -116,7 +119,8 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="w-full h-full relative"
+      className="w-full h-full relative overflow-hidden"
+      onWheel={handleWheel}
     >
       {/* Zoom controls */}
       <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
@@ -150,23 +154,18 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
         )}
       </div>
 
-      <ComposableMap
-        projection="geoMercator"
-        projectionConfig={{
-          scale: 120,
-          center: defaultCenter,
-        }}
-        style={{ width: '100%', height: '100%' }}
+      {/* Map container with CSS zoom - no panning possible */}
+      <div 
+        className="w-full h-full transition-transform duration-200 ease-out origin-center"
+        style={{ transform: `scale(${zoom})` }}
       >
-        <ZoomableGroup 
-          zoom={zoom} 
-          center={defaultCenter}
-          minZoom={1} 
-          maxZoom={3}
-          onMoveEnd={({ zoom: newZoom }) => {
-            // Only update zoom, keep center fixed
-            setZoom(Math.max(1, Math.min(3, newZoom)));
+        <ComposableMap
+          projection="geoMercator"
+          projectionConfig={{
+            scale: 120,
+            center: [0, 30],
           }}
+          style={{ width: '100%', height: '100%' }}
         >
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
@@ -216,8 +215,8 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
               })
             }
           </Geographies>
-        </ZoomableGroup>
-      </ComposableMap>
+        </ComposableMap>
+      </div>
     </motion.div>
   );
 };
