@@ -346,7 +346,7 @@ serve(async (req) => {
                 content: [
                   {
                     type: "text",
-                    text: "Add a semi-transparent watermark text 'DREAMARAI' diagonally across the center of this image. The watermark should be visible but not completely obscure the image. Make it look professional like a stock photo watermark. Keep everything else in the image exactly the same."
+                    text: "Add a subtle watermark to this image. Place the text 'dreamarai' (lowercase) at the bottom center of the image, horizontally centered. Style: 60-70% transparent, thin modern sans-serif font, width approximately 20% of the image width, very small height like Instagram-style minimal branding. The watermark should be barely noticeable but readable on close inspection. Keep everything else in the image exactly the same."
                   },
                   {
                     type: "image_url",
