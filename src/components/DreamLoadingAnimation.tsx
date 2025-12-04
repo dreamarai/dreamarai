@@ -1,7 +1,11 @@
 import { motion } from "framer-motion";
-import { Sparkles, Palette, Wand2 } from "lucide-react";
+import { Sparkles, Palette, Wand2, Users } from "lucide-react";
 
-export const DreamLoadingAnimation = () => {
+interface DreamLoadingAnimationProps {
+  hasFaces?: boolean;
+}
+
+export const DreamLoadingAnimation = ({ hasFaces = false }: DreamLoadingAnimationProps) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 backdrop-blur-sm">
       <div className="relative flex flex-col items-center gap-8">
@@ -186,8 +190,22 @@ export const DreamLoadingAnimation = () => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
           >
-            Our AI is painting your dream into reality
+            {hasFaces 
+              ? "Face insertion takes a bit longer — up to 2 minutes"
+              : "Our AI is painting your dream into reality"}
           </motion.p>
+          
+          {hasFaces && (
+            <motion.div
+              className="flex items-center justify-center gap-2 text-xs text-primary/70"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1 }}
+            >
+              <Users className="w-4 h-4" />
+              <span>Merging faces into your dream</span>
+            </motion.div>
+          )}
         </div>
       </div>
     </div>
