@@ -24,6 +24,48 @@ async function fetchImageAsBlob(imageUrl: string): Promise<Blob> {
   return new Blob([arrayBuffer], { type: contentType });
 }
 
+// Download video from temporary URL and upload to Supabase storage
+async function downloadAndStoreVideo(
+  temporaryUrl: string,
+  userId: string,
+  dreamId: string,
+  supabase: any
+): Promise<string> {
+  console.log("Downloading video from temporary URL:", temporaryUrl.substring(0, 100));
+  
+  const response = await fetch(temporaryUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to download video: ${response.status} ${response.statusText}`);
+  }
+  
+  const arrayBuffer = await response.arrayBuffer();
+  const videoData = new Uint8Array(arrayBuffer);
+  console.log("Video downloaded, size:", videoData.byteLength);
+  
+  // Upload to Supabase storage
+  const fileName = `${userId}/dream_${dreamId}_${Date.now()}.mp4`;
+  
+  const { data: uploadData, error: uploadError } = await supabase.storage
+    .from('dream-videos')
+    .upload(fileName, videoData, {
+      contentType: 'video/mp4',
+      upsert: true
+    });
+  
+  if (uploadError) {
+    console.error("Failed to upload video to storage:", uploadError);
+    throw new Error(`Storage upload failed: ${uploadError.message}`);
+  }
+  
+  // Get public URL
+  const { data: { publicUrl } } = supabase.storage
+    .from('dream-videos')
+    .getPublicUrl(fileName);
+  
+  console.log("Video stored permanently at:", publicUrl);
+  return publicUrl;
+}
+
 // Poll for job completion
 async function pollForResult(requestId: string, apiKey: string, maxWait = 600, interval = 5): Promise<any> {
   const start = Date.now();
@@ -128,13 +170,23 @@ async function generateVideoInBackground(
       // Check if video URL is directly in response (synchronous mode)
       const directVideoUrl = submitData.video_url || submitData.output_url || submitData.output || submitData.result?.video_url;
       if (directVideoUrl && dreamId) {
-        console.log("Background: Direct video URL received:", directVideoUrl);
-        await supabase
-          .from('dreams')
-          .update({ ai_video_url: directVideoUrl })
-          .eq('id', dreamId)
-          .eq('user_id', userId);
-        console.log("Background: Dream updated with video:", directVideoUrl);
+        console.log("Background: Direct video URL received, storing permanently...");
+        try {
+          const permanentUrl = await downloadAndStoreVideo(directVideoUrl, userId, dreamId, supabase);
+          await supabase
+            .from('dreams')
+            .update({ ai_video_url: permanentUrl })
+            .eq('id', dreamId)
+            .eq('user_id', userId);
+          console.log("Background: Dream updated with permanent video URL:", permanentUrl);
+        } catch (storeError) {
+          console.error("Background: Failed to store video permanently, using temporary URL:", storeError);
+          await supabase
+            .from('dreams')
+            .update({ ai_video_url: directVideoUrl })
+            .eq('id', dreamId)
+            .eq('user_id', userId);
+        }
         return;
       }
       
@@ -147,15 +199,27 @@ async function generateVideoInBackground(
     const result = await pollForResult(requestId, apiKey);
     console.log("Background: Poll result:", JSON.stringify(result));
     
-    const videoUrl = result.video_url || result.output_url || result.output || result.result?.video_url;
+    const temporaryVideoUrl = result.video_url || result.output_url || result.output || result.result?.video_url;
 
-    if (videoUrl && dreamId) {
-      await supabase
-        .from('dreams')
-        .update({ ai_video_url: videoUrl })
-        .eq('id', dreamId)
-        .eq('user_id', userId);
-      console.log("Background: Dream updated with video:", videoUrl);
+    if (temporaryVideoUrl && dreamId) {
+      console.log("Background: Video ready, downloading and storing permanently...");
+      try {
+        const permanentUrl = await downloadAndStoreVideo(temporaryVideoUrl, userId, dreamId, supabase);
+        await supabase
+          .from('dreams')
+          .update({ ai_video_url: permanentUrl })
+          .eq('id', dreamId)
+          .eq('user_id', userId);
+        console.log("Background: Dream updated with permanent video URL:", permanentUrl);
+      } catch (storeError) {
+        console.error("Background: Failed to store video permanently, using temporary URL:", storeError);
+        // Fallback to temporary URL if storage fails
+        await supabase
+          .from('dreams')
+          .update({ ai_video_url: temporaryVideoUrl })
+          .eq('id', dreamId)
+          .eq('user_id', userId);
+      }
     } else {
       console.error("Background: No video URL in result:", JSON.stringify(result));
     }
