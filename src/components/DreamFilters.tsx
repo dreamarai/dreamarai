@@ -22,11 +22,11 @@ interface DreamFiltersProps {
 }
 
 const EMOTIONS = [
-  { value: "happy", label: "Happy", emoji: "😊" },
-  { value: "calm", label: "Calm", emoji: "😌" },
-  { value: "excited", label: "Excited", emoji: "🤯" },
-  { value: "sad", label: "Sad", emoji: "😢" },
   { value: "scary", label: "Scary", emoji: "😱" },
+  { value: "sad", label: "Sad", emoji: "😢" },
+  { value: "neutral", label: "Neutral", emoji: "😐" },
+  { value: "calm", label: "Calm", emoji: "😌" },
+  { value: "happy", label: "Happy", emoji: "😊" },
 ];
 
 const MEDIA_TYPES = [
