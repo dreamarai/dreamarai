@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -754,6 +754,32 @@ const DreamDetail = () => {
                     </DropdownMenu>
                   </>
                 )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    // Map emotion text to slider value
+                    const emotionMap: Record<string, number> = {
+                      happy: 100,
+                      calm: 75,
+                      neutral: 50,
+                      sad: 25,
+                      scary: 0,
+                    };
+                    const emotionValue = dream.emotion ? emotionMap[dream.emotion] ?? 50 : 50;
+                    
+                    navigate("/journal", {
+                      state: {
+                        description: dream.description,
+                        emotion: emotionValue,
+                        imageStyle: "animated" as "animated" | "real",
+                      },
+                    });
+                  }}
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Recreate
+                </Button>
                 <Button
                   variant="destructive"
                   size="sm"

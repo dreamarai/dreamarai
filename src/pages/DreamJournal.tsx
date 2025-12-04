@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,15 +19,24 @@ import { BOLT_ONS } from "@/lib/pricing";
 
 const DreamJournal = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
-  const [description, setDescription] = useState("");
-  const [emotion, setEmotion] = useState(50);
+  
+  // Check for pre-populated data from recreate
+  const recreateData = location.state as {
+    description?: string;
+    emotion?: number;
+    imageStyle?: "animated" | "real";
+  } | null;
+  
+  const [description, setDescription] = useState(recreateData?.description || "");
+  const [emotion, setEmotion] = useState(recreateData?.emotion || 50);
   const [generating, setGenerating] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [imageStyle, setImageStyle] = useState<"animated" | "real">("animated");
+  const [imageStyle, setImageStyle] = useState<"animated" | "real">(recreateData?.imageStyle || "animated");
   const [insertFace, setInsertFace] = useState(false);
   const [selectedFaces, setSelectedFaces] = useState<string[]>([]);
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
