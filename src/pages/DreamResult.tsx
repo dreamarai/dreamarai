@@ -246,7 +246,7 @@ const DreamResult = () => {
         });
         
         // Navigate to dream detail page to watch for video completion
-        navigate(`/dreams/${savedDream.id}`);
+        navigate(`/dream/${savedDream.id}`);
       } else {
         throw new Error(data?.error || "Failed to start video generation");
       }
