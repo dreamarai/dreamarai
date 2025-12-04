@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePlatform } from "@/hooks/usePlatform";
 import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
+import { Media } from "@capacitor-community/media";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { purchaseProduct } from "@/lib/iap";
@@ -330,14 +332,81 @@ const DreamResult = () => {
     }
   };
 
+  // Helper to get image as a temporary file path for sharing
+  const getImageFileForShare = async (): Promise<string | null> => {
+    const imageUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
+    
+    try {
+      // If it's a base64 data URL
+      if (imageUrl.startsWith('data:')) {
+        const base64Data = imageUrl.split(',')[1];
+        const fileName = `dream-share-${Date.now()}.png`;
+        
+        const result = await Filesystem.writeFile({
+          path: fileName,
+          data: base64Data,
+          directory: Directory.Cache,
+        });
+        
+        return result.uri;
+      } else {
+        // If it's a remote URL, fetch and save locally first
+        const response = await fetch(imageUrl);
+        const blob = await response.blob();
+        const reader = new FileReader();
+        
+        return new Promise((resolve) => {
+          reader.onloadend = async () => {
+            const base64Data = (reader.result as string).split(',')[1];
+            const fileName = `dream-share-${Date.now()}.png`;
+            
+            const result = await Filesystem.writeFile({
+              path: fileName,
+              data: base64Data,
+              directory: Directory.Cache,
+            });
+            
+            resolve(result.uri);
+          };
+          reader.readAsDataURL(blob);
+        });
+      }
+    } catch (error) {
+      console.error('Error preparing image for share:', error);
+      return null;
+    }
+  };
+
   const handleShare = async () => {
-    if (navigator.share) {
+    if (isNative) {
       try {
-        const blob = await fetch(dreamData.imageUrl).then(r => r.blob());
+        const fileUri = await getImageFileForShare();
+        if (fileUri) {
+          await Share.share({
+            title: editedTitle || dreamData.title,
+            text: `Check out my dream: "${editedTitle || dreamData.title}"`,
+            files: [fileUri],
+            dialogTitle: 'Share your dream',
+          });
+        }
+      } catch (error: any) {
+        if (error.message !== 'Share canceled') {
+          console.error("Share failed:", error);
+          toast({
+            title: "Share failed",
+            description: "Could not share image",
+            variant: "destructive",
+          });
+        }
+      }
+    } else if (navigator.share) {
+      try {
+        const imageUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
+        const blob = await fetch(imageUrl).then(r => r.blob());
         const file = new File([blob], "dream.png", { type: "image/png" });
         
         await navigator.share({
-          title: dreamData.title,
+          title: editedTitle || dreamData.title,
           text: dreamData.dreamText,
           files: [file],
         });
@@ -352,28 +421,71 @@ const DreamResult = () => {
     }
   };
 
-  const shareToInstagram = () => {
-    handleDownload();
-    toast({
-      title: "Downloaded!",
-      description: "Open Instagram and upload the image from your gallery",
-    });
+  const shareToInstagram = async () => {
+    if (isNative) {
+      // Save to camera roll first, then prompt user
+      await handleDownload();
+      toast({
+        title: "Saved to Camera Roll!",
+        description: "Open Instagram and upload from your gallery",
+      });
+    } else {
+      handleDownload();
+      toast({
+        title: "Downloaded!",
+        description: "Open Instagram and upload the image from your gallery",
+      });
+    }
   };
 
-  const shareToFacebook = () => {
-    const url = encodeURIComponent(window.location.href);
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, "_blank");
+  const shareToFacebook = async () => {
+    if (isNative) {
+      try {
+        const fileUri = await getImageFileForShare();
+        if (fileUri) {
+          await Share.share({
+            files: [fileUri],
+            dialogTitle: 'Share to Facebook',
+          });
+        }
+      } catch (error: any) {
+        if (error.message !== 'Share canceled') {
+          console.error("Share failed:", error);
+        }
+      }
+    } else {
+      const url = encodeURIComponent(window.location.href);
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, "_blank");
+    }
   };
 
-  const shareToTwitter = () => {
-    const text = encodeURIComponent(`Just visualized my dream: "${dreamData.title}"`);
-    const url = encodeURIComponent(window.location.href);
-    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank");
+  const shareToTwitter = async () => {
+    if (isNative) {
+      try {
+        const fileUri = await getImageFileForShare();
+        if (fileUri) {
+          await Share.share({
+            title: `Just visualized my dream: "${editedTitle || dreamData.title}"`,
+            files: [fileUri],
+            dialogTitle: 'Share to Twitter/X',
+          });
+        }
+      } catch (error: any) {
+        if (error.message !== 'Share canceled') {
+          console.error("Share failed:", error);
+        }
+      }
+    } else {
+      const text = encodeURIComponent(`Just visualized my dream: "${editedTitle || dreamData.title}"`);
+      const url = encodeURIComponent(window.location.href);
+      window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank");
+    }
   };
 
   const copyToClipboard = async () => {
     try {
-      const blob = await fetch(dreamData.imageUrl).then(r => r.blob());
+      const imageUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
+      const blob = await fetch(imageUrl).then(r => r.blob());
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": blob })
       ]);
@@ -395,21 +507,33 @@ const DreamResult = () => {
     
     if (isNative) {
       try {
-        const base64Data = downloadUrl.split(',')[1];
-        const fileName = `dream-${Date.now()}.png`;
+        let base64Data: string;
         
-        await Filesystem.writeFile({
-          path: fileName,
-          data: base64Data,
-          directory: Directory.Documents,
+        // Handle both data URLs and remote URLs
+        if (downloadUrl.startsWith('data:')) {
+          base64Data = downloadUrl.split(',')[1];
+        } else {
+          const response = await fetch(downloadUrl);
+          const blob = await response.blob();
+          base64Data = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+            reader.readAsDataURL(blob);
+          });
+        }
+        
+        // Save to camera roll using Media plugin
+        await Media.savePhoto({
+          path: `data:image/png;base64,${base64Data}`,
+          albumIdentifier: undefined,
         });
 
         toast({
-          title: "Saved!",
+          title: "Saved to Camera Roll!",
           description: "Image saved to your photo gallery",
         });
       } catch (error) {
-        console.error("Error saving to gallery:", error);
+        console.error("Error saving to camera roll:", error);
         toast({
           title: "Error",
           description: "Could not save to photo gallery",
