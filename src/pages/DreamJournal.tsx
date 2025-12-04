@@ -181,19 +181,31 @@ const DreamJournal = () => {
         return;
       }
 
-      // Generate title and tags in parallel for faster loading
+      // Generate title and tags in parallel with timeout - don't let these block image generation
+      const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T | null> =>
+        Promise.race([
+          promise,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))
+        ]);
+
       const [titleResult, tagsResult] = await Promise.all([
-        supabase.functions.invoke("generate-dream-title", {
-          body: { dreamText: description },
-        }).catch(() => ({ data: null, error: true })),
-        supabase.functions.invoke("suggest-tags", {
-          body: { dreamText: description },
-        }).catch(() => ({ data: null, error: true })),
+        withTimeout(
+          supabase.functions.invoke("generate-dream-title", {
+            body: { dreamText: description.substring(0, 500) }, // Limit description length
+          }),
+          10000 // 10 second timeout for title
+        ).catch(() => null),
+        withTimeout(
+          supabase.functions.invoke("suggest-tags", {
+            body: { dreamText: description.substring(0, 500) }, // Limit description length
+          }),
+          10000 // 10 second timeout for tags
+        ).catch(() => null),
       ]);
 
       // Process title result
       let finalTitle = "";
-      if (titleResult.data?.title) {
+      if (titleResult?.data?.title) {
         finalTitle = titleResult.data.title;
       } else {
         const now = new Date();
@@ -207,7 +219,7 @@ const DreamJournal = () => {
       }
 
       // Process tags result
-      const tagsArray: string[] = tagsResult.data?.tags || [];
+      const tagsArray: string[] = tagsResult?.data?.tags || [];
 
       // Get face URLs if faces are selected
       let faceUrls: string[] = [];
