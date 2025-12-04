@@ -611,8 +611,9 @@ const DreamDetail = () => {
                       variant="outline"
                       size="sm"
                       onClick={async () => {
-                        const mediaUrl = dream.ai_video_url || dream.ai_image_url;
-                        const isVideo = !!dream.ai_video_url;
+                        // Download based on what's currently being viewed
+                        const isVideo = showVideo && dream.ai_video_url && !videoError;
+                        const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                         const extension = isVideo ? "mp4" : "png";
                         const fileName = `dream-${dream.id}.${extension}`;
                         
@@ -684,7 +685,8 @@ const DreamDetail = () => {
                         <DropdownMenuItem
                           onClick={async () => {
                             const shareText = `Check out my dream: "${dream.title}"`;
-                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            const isVideo = showVideo && dream.ai_video_url && !videoError;
+                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             
                             if (isNative) {
                               await Share.share({
@@ -707,7 +709,9 @@ const DreamDetail = () => {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
-                            const shareText = `Check out my dream: "${dream.title}" ${dream.ai_video_url || dream.ai_image_url}`;
+                            const isVideo = showVideo && dream.ai_video_url && !videoError;
+                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
+                            const shareText = `Check out my dream: "${dream.title}" ${mediaUrl}`;
                             window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank");
                           }}
                         >
@@ -717,7 +721,8 @@ const DreamDetail = () => {
                         <DropdownMenuItem
                           onClick={() => {
                             const shareText = `Check out my dream: "${dream.title}"`;
-                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            const isVideo = showVideo && dream.ai_video_url && !videoError;
+                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(mediaUrl)}&quote=${encodeURIComponent(shareText)}`, "_blank");
                           }}
                         >
@@ -726,7 +731,9 @@ const DreamDetail = () => {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
-                            const shareText = `Check out my dream: "${dream.title}" ${dream.ai_video_url || dream.ai_image_url}`;
+                            const isVideo = showVideo && dream.ai_video_url && !videoError;
+                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
+                            const shareText = `Check out my dream: "${dream.title}" ${mediaUrl}`;
                             window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, "_blank");
                           }}
                         >
@@ -735,7 +742,8 @@ const DreamDetail = () => {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
-                            const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                            const isVideo = showVideo && dream.ai_video_url && !videoError;
+                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             window.open(`https://www.instagram.com/`, "_blank");
                             navigator.clipboard.writeText(mediaUrl);
                             toast({
