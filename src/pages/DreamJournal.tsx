@@ -222,49 +222,17 @@ const DreamJournal = () => {
         }
       }
 
-      // Face insertion takes longer, so we use a direct fetch with longer timeout
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-      
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), faceUrls.length > 0 ? 120000 : 60000); // 2 min for faces, 1 min otherwise
-      
-      let data: any;
-      let error: any;
-      
-      try {
-        const response = await fetch(`${supabaseUrl}/functions/v1/generate-dream-image`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': supabaseKey,
-            'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-          },
-          body: JSON.stringify({
-            dreamText: description,
-            emotion: emotion.toString(),
-            tags: tagsArray,
-            userId: user.id,
-            style: imageStyle,
-            faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
-            hasPaidFace: hasPaidFace,
-          }),
-          signal: controller.signal,
-        });
-        
-        clearTimeout(timeoutId);
-        data = await response.json();
-        if (!response.ok) {
-          error = { message: data.error || 'Generation failed' };
-        }
-      } catch (fetchError: any) {
-        clearTimeout(timeoutId);
-        if (fetchError.name === 'AbortError') {
-          error = { message: 'Generation timed out. Face insertion can take up to 2 minutes. Please try again.' };
-        } else {
-          error = { message: fetchError.message || 'Network error' };
-        }
-      }
+      const { data, error } = await supabase.functions.invoke("generate-dream-image", {
+        body: {
+          dreamText: description,
+          emotion: emotion.toString(),
+          tags: tagsArray,
+          userId: user.id,
+          style: imageStyle,
+          faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
+          hasPaidFace: hasPaidFace,
+        },
+      });
 
       if (error) {
         if (error.message?.includes("429") || data?.error === "Generation limit reached") {
