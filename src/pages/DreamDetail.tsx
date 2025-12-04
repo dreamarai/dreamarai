@@ -585,7 +585,7 @@ const DreamDetail = () => {
                 )}
               </div>
 
-              <div className="flex gap-2 pt-4 border-t border-border">
+              <div className="flex flex-wrap gap-2 pt-4 border-t border-border">
                 {dream.ai_image_url && (
                   <>
                     <Button
@@ -758,36 +758,28 @@ const DreamDetail = () => {
                   variant="secondary"
                   size="sm"
                   onClick={() => {
-                    // Map emotion text to slider value
                     const emotionMap: Record<string, number> = {
-                      happy: 100,
-                      calm: 75,
-                      neutral: 50,
-                      sad: 25,
-                      scary: 0,
+                      happy: 100, calm: 75, neutral: 50, sad: 25, scary: 0,
                     };
-                    const emotionValue = dream.emotion ? emotionMap[dream.emotion] ?? 50 : 50;
-                    
                     navigate("/journal", {
                       state: {
                         description: dream.description,
-                        emotion: emotionValue,
+                        emotion: dream.emotion ? emotionMap[dream.emotion] ?? 50 : 50,
                         imageStyle: "animated" as "animated" | "real",
                       },
                     });
                   }}
                 >
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Recreate
+                  <RefreshCw className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Recreate</span>
                 </Button>
                 <Button
                   variant="destructive"
                   size="sm"
                   onClick={handleDelete}
-                  className="ml-auto"
                 >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
+                  <Trash2 className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Delete</span>
                 </Button>
               </div>
             </div>

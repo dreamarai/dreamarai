@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film, Globe } from "lucide-react";
+import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film, Globe, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect } from "react";
@@ -689,20 +689,34 @@ const DreamResult = () => {
                 </Card>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-4 gap-2">
                 <Button
                   onClick={handleSave}
                   disabled={saving}
                   className="bg-primary hover:bg-primary/90 shadow-glow"
                 >
-                  {saving ? "Saving..." : "Save to Log"}
+                  {saving ? "..." : "Save"}
+                </Button>
+                
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    navigate("/journal", {
+                      state: {
+                        description: dreamData.dreamText,
+                        emotion: parseInt(dreamData.emotion) || 50,
+                        imageStyle: "animated" as "animated" | "real",
+                      },
+                    });
+                  }}
+                >
+                  <RefreshCw className="h-4 w-4" />
                 </Button>
                 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline">
-                      <Share2 className="h-4 w-4 mr-2" />
-                      Share
+                      <Share2 className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
