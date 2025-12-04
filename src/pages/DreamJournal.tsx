@@ -258,7 +258,6 @@ const DreamJournal = () => {
             dreamText: description,
             emotion: emotion.toString(),
             tags: tagsArray,
-            userId: user.id,
             style: imageStyle,
             faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
             hasPaidFace: hasPaidFace,

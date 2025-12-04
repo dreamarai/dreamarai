@@ -266,7 +266,6 @@ const DreamDetail = () => {
             body: { 
               imageUrl: imageToUse, 
               prompt: dream.description,
-              userId: session.user.id,
               dreamId: id,
               videoLength: videoLength
             },

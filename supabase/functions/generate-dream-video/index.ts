@@ -234,19 +234,41 @@ serve(async (req) => {
   }
 
   try {
-    const { imageUrl, prompt, userId, dreamId, videoLength = 5 } = await req.json();
+    // Extract user from JWT token
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: "Missing authorization header" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Verify the JWT and get user
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     
-    console.log("Starting video generation for dream:", dreamId, "videoLength:", videoLength);
+    if (authError || !user) {
+      console.error("Auth error:", authError);
+      return new Response(
+        JSON.stringify({ error: "Invalid or expired token" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const userId = user.id;
+    const { imageUrl, prompt, dreamId, videoLength = 5 } = await req.json();
+    
+    console.log("Starting video generation for dream:", dreamId, "user:", userId, "videoLength:", videoLength);
     console.log("Image URL type:", imageUrl?.startsWith('data:') ? 'base64' : 'storage URL');
 
     const DEAPI_API_KEY = Deno.env.get("DEAPI_API_KEY");
     if (!DEAPI_API_KEY) {
       throw new Error("DEAPI_API_KEY is not configured");
     }
-
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Verify user can generate video
     const { data: profile, error: profileError } = await supabase
