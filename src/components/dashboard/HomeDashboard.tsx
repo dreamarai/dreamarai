@@ -22,11 +22,11 @@ interface EmotionStreak {
 }
 
 const emotionConfig = {
-  happy: { emoji: "😊", color: "text-green-400", bg: "bg-green-500/20", border: "border-green-500/30", label: "Happy", filter: "happy" },
-  sad: { emoji: "😢", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Sad", filter: "sad" },
-  scary: { emoji: "😱", color: "text-purple-400", bg: "bg-purple-500/20", border: "border-purple-500/30", label: "Scary", filter: "scary" },
-  calm: { emoji: "😌", color: "text-cyan-400", bg: "bg-cyan-500/20", border: "border-cyan-500/30", label: "Calm", filter: "calm" },
-  excited: { emoji: "🤯", color: "text-orange-400", bg: "bg-orange-500/20", border: "border-orange-500/30", label: "Excited", filter: "excited" },
+  scary: { emoji: "😱", color: "text-red-400", bg: "bg-red-500/20", border: "border-red-500/30", label: "Scary", filter: "scary" },
+  sad: { emoji: "😢", color: "text-indigo-400", bg: "bg-indigo-500/20", border: "border-indigo-500/30", label: "Sad", filter: "sad" },
+  neutral: { emoji: "😐", color: "text-gray-400", bg: "bg-gray-500/20", border: "border-gray-500/30", label: "Neutral", filter: "neutral" },
+  calm: { emoji: "😌", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Calm", filter: "calm" },
+  happy: { emoji: "😊", color: "text-yellow-400", bg: "bg-yellow-500/20", border: "border-yellow-500/30", label: "Happy", filter: "happy" },
 };
 
 const emotionToEmoji = (emotion: string | null): string => {
@@ -43,11 +43,11 @@ const emotionToEmoji = (emotion: string | null): string => {
 const getEmotionCategory = (emotion: string | null): string | null => {
   if (!emotion) return null;
   const lower = emotion.toLowerCase();
-  if (lower.includes("happy") || lower.includes("joy")) return "happy";
-  if (lower.includes("sad") || lower.includes("melancholy")) return "sad";
   if (lower.includes("scary") || lower.includes("fear") || lower.includes("nightmare")) return "scary";
+  if (lower.includes("sad") || lower.includes("melancholy")) return "sad";
+  if (lower.includes("neutral") || lower.includes("mixed") || lower.includes("uncertain")) return "neutral";
   if (lower.includes("calm") || lower.includes("peaceful")) return "calm";
-  if (lower.includes("excited") || lower.includes("wild")) return "excited";
+  if (lower.includes("happy") || lower.includes("joy") || lower.includes("excited")) return "happy";
   return null;
 };
 
@@ -85,18 +85,18 @@ export const HomeDashboard = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
   const [emotionCounts, setEmotionCounts] = useState<Record<string, number>>({
-    happy: 0,
-    sad: 0,
     scary: 0,
+    sad: 0,
+    neutral: 0,
     calm: 0,
-    excited: 0,
+    happy: 0,
   });
   const [streaks, setStreaks] = useState<Record<string, EmotionStreak>>({
-    happy: { count: 0, trend: "stable" },
-    sad: { count: 0, trend: "stable" },
     scary: { count: 0, trend: "stable" },
+    sad: { count: 0, trend: "stable" },
+    neutral: { count: 0, trend: "stable" },
     calm: { count: 0, trend: "stable" },
-    excited: { count: 0, trend: "stable" },
+    happy: { count: 0, trend: "stable" },
   });
   const [tipIndex, setTipIndex] = useState(0);
 
@@ -120,7 +120,7 @@ export const HomeDashboard = () => {
       .eq("user_id", user.id);
 
     if (allDreams) {
-      const counts: Record<string, number> = { happy: 0, sad: 0, scary: 0, calm: 0, excited: 0 };
+      const counts: Record<string, number> = { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
       allDreams.forEach((dream) => {
         const category = getEmotionCategory(dream.emotion);
         if (category && category in counts) {
@@ -148,11 +148,11 @@ export const HomeDashboard = () => {
 
   const calculateStreaks = (dreamData: Dream[]) => {
     const emotionDays: Record<string, number[]> = {
-      happy: [],
-      sad: [],
       scary: [],
+      sad: [],
+      neutral: [],
       calm: [],
-      excited: [],
+      happy: [],
     };
 
     // Group dreams by day and count emotions
@@ -195,11 +195,11 @@ export const HomeDashboard = () => {
     
     for (const dream of dayDreams) {
       const emotion = dream.emotion?.toLowerCase() || "";
-      if (emotion.includes("happy") || emotion.includes("joy")) return "happy";
-      if (emotion.includes("sad") || emotion.includes("melancholy")) return "sad";
       if (emotion.includes("scary") || emotion.includes("fear") || emotion.includes("nightmare")) return "scary";
+      if (emotion.includes("sad") || emotion.includes("melancholy")) return "sad";
+      if (emotion.includes("neutral") || emotion.includes("mixed") || emotion.includes("uncertain")) return "neutral";
       if (emotion.includes("calm") || emotion.includes("peaceful")) return "calm";
-      if (emotion.includes("excited") || emotion.includes("wild")) return "excited";
+      if (emotion.includes("happy") || emotion.includes("joy") || emotion.includes("excited")) return "happy";
     }
     return null;
   };
