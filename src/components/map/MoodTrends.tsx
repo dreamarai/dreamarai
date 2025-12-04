@@ -19,8 +19,8 @@ const moodConfig: Record<string, { label: string; icon: React.ReactNode; color: 
   happy: { 
     label: 'Happy', 
     icon: <Smile className="w-4 h-4" />, 
-    color: 'text-yellow-400',
-    bgColor: 'bg-yellow-400/20'
+    color: 'text-green-400',
+    bgColor: 'bg-green-400/20'
   },
   calm: { 
     label: 'Calm', 
@@ -122,7 +122,7 @@ const MoodTrends: React.FC<MoodTrendsProps> = ({ moods, title, icon, isLoading }
                       transition={{ duration: 0.5, delay: index * 0.1 }}
                       className={`h-full rounded-full ${config.bgColor.replace('/20', '')}`}
                       style={{ 
-                        backgroundColor: config.color.includes('yellow') ? 'rgb(250 204 21)' :
+                        backgroundColor: config.color.includes('green') ? 'rgb(74 222 128)' :
                                         config.color.includes('blue') ? 'rgb(96 165 250)' :
                                         config.color.includes('gray') ? 'rgb(156 163 175)' :
                                         config.color.includes('indigo') ? 'rgb(129 140 248)' :
