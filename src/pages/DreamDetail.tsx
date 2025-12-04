@@ -726,13 +726,38 @@ const DreamDetail = () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
                             const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             
-                            if (isNative) {
-                              await Share.share({
-                                title: dream.title,
-                                text: shareText,
-                                url: mediaUrl,
-                                dialogTitle: "Share your dream",
-                              });
+                            if (isNative && mediaUrl) {
+                              try {
+                                // Download file to cache first
+                                const response = await fetch(mediaUrl);
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                const base64Data = await new Promise<string>((resolve) => {
+                                  reader.onloadend = () => resolve(reader.result as string);
+                                  reader.readAsDataURL(blob);
+                                });
+                                
+                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                const fileUri = await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                await Share.share({
+                                  files: [fileUri.uri],
+                                  title: dream.title,
+                                  text: shareText,
+                                  dialogTitle: "Share your dream",
+                                });
+                              } catch (error) {
+                                console.error("Share error:", error);
+                                toast({
+                                  title: "Share failed",
+                                  description: "Could not share file",
+                                  variant: "destructive",
+                                });
+                              }
                             } else if (navigator.share) {
                               await navigator.share({
                                 title: dream.title,
@@ -746,48 +771,179 @@ const DreamDetail = () => {
                           Share via...
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() => {
+                          onClick={async () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
                             const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
-                            const shareText = `Check out my dream: "${dream.title}" ${mediaUrl}`;
-                            window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank");
+                            const shareText = `Check out my dream: "${dream.title}"`;
+                            
+                            if (isNative && mediaUrl) {
+                              try {
+                                const response = await fetch(mediaUrl);
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                const base64Data = await new Promise<string>((resolve) => {
+                                  reader.onloadend = () => resolve(reader.result as string);
+                                  reader.readAsDataURL(blob);
+                                });
+                                
+                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                const fileUri = await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                await Share.share({
+                                  files: [fileUri.uri],
+                                  title: dream.title,
+                                  text: shareText,
+                                  dialogTitle: "Share to WhatsApp",
+                                });
+                              } catch (error) {
+                                console.error("WhatsApp share error:", error);
+                                toast({
+                                  title: "Share failed",
+                                  variant: "destructive",
+                                });
+                              }
+                            } else {
+                              window.open(`https://wa.me/?text=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
+                            }
                           }}
                         >
                           <MessageCircle className="h-4 w-4 mr-2" />
                           WhatsApp
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() => {
+                          onClick={async () => {
                             const shareText = `Check out my dream: "${dream.title}"`;
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
                             const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
-                            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(mediaUrl)}&quote=${encodeURIComponent(shareText)}`, "_blank");
+                            
+                            if (isNative && mediaUrl) {
+                              try {
+                                const response = await fetch(mediaUrl);
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                const base64Data = await new Promise<string>((resolve) => {
+                                  reader.onloadend = () => resolve(reader.result as string);
+                                  reader.readAsDataURL(blob);
+                                });
+                                
+                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                const fileUri = await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                await Share.share({
+                                  files: [fileUri.uri],
+                                  title: dream.title,
+                                  text: shareText,
+                                  dialogTitle: "Share to Facebook",
+                                });
+                              } catch (error) {
+                                console.error("Facebook share error:", error);
+                                toast({
+                                  title: "Share failed",
+                                  variant: "destructive",
+                                });
+                              }
+                            } else {
+                              window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(mediaUrl!)}&quote=${encodeURIComponent(shareText)}`, "_blank");
+                            }
                           }}
                         >
                           <span className="h-4 w-4 mr-2 text-center">f</span>
                           Facebook
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() => {
+                          onClick={async () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
                             const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
-                            const shareText = `Check out my dream: "${dream.title}" ${mediaUrl}`;
-                            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, "_blank");
+                            const shareText = `Check out my dream: "${dream.title}"`;
+                            
+                            if (isNative && mediaUrl) {
+                              try {
+                                const response = await fetch(mediaUrl);
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                const base64Data = await new Promise<string>((resolve) => {
+                                  reader.onloadend = () => resolve(reader.result as string);
+                                  reader.readAsDataURL(blob);
+                                });
+                                
+                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                const fileUri = await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                await Share.share({
+                                  files: [fileUri.uri],
+                                  title: dream.title,
+                                  text: shareText,
+                                  dialogTitle: "Share to X",
+                                });
+                              } catch (error) {
+                                console.error("Twitter share error:", error);
+                                toast({
+                                  title: "Share failed",
+                                  variant: "destructive",
+                                });
+                              }
+                            } else {
+                              window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
+                            }
                           }}
                         >
                           <span className="h-4 w-4 mr-2 text-center">𝕏</span>
                           X (Twitter)
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() => {
+                          onClick={async () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
                             const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
-                            window.open(`https://www.instagram.com/`, "_blank");
-                            navigator.clipboard.writeText(mediaUrl);
-                            toast({
-                              title: "Link copied!",
-                              description: "Paste it in Instagram to share",
-                            });
+                            
+                            if (isNative && mediaUrl) {
+                              try {
+                                const response = await fetch(mediaUrl);
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                const base64Data = await new Promise<string>((resolve) => {
+                                  reader.onloadend = () => resolve(reader.result as string);
+                                  reader.readAsDataURL(blob);
+                                });
+                                
+                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                const fileUri = await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                await Share.share({
+                                  files: [fileUri.uri],
+                                  title: dream.title,
+                                  dialogTitle: "Share to Instagram",
+                                });
+                              } catch (error) {
+                                console.error("Instagram share error:", error);
+                                toast({
+                                  title: "Share failed",
+                                  variant: "destructive",
+                                });
+                              }
+                            } else {
+                              window.open(`https://www.instagram.com/`, "_blank");
+                              navigator.clipboard.writeText(mediaUrl!);
+                              toast({
+                                title: "Link copied!",
+                                description: "Paste it in Instagram to share",
+                              });
+                            }
                           }}
                         >
                           <span className="h-4 w-4 mr-2 text-center">📷</span>
