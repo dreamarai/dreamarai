@@ -22,11 +22,11 @@ interface EmotionStreak {
 }
 
 const emotionConfig = {
-  scary: { emoji: "😱", color: "text-red-400", bg: "bg-red-500/20", border: "border-red-500/30", label: "Scary", filter: "scary" },
-  sad: { emoji: "😢", color: "text-indigo-400", bg: "bg-indigo-500/20", border: "border-indigo-500/30", label: "Sad", filter: "sad" },
-  neutral: { emoji: "😐", color: "text-gray-400", bg: "bg-gray-500/20", border: "border-gray-500/30", label: "Neutral", filter: "neutral" },
+  happy: { emoji: "😊", color: "text-green-400", bg: "bg-green-500/20", border: "border-green-500/30", label: "Happy", filter: "happy" },
   calm: { emoji: "😌", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Calm", filter: "calm" },
-  happy: { emoji: "😊", color: "text-yellow-400", bg: "bg-yellow-500/20", border: "border-yellow-500/30", label: "Happy", filter: "happy" },
+  neutral: { emoji: "😐", color: "text-gray-400", bg: "bg-gray-500/20", border: "border-gray-500/30", label: "Neutral", filter: "neutral" },
+  sad: { emoji: "😢", color: "text-indigo-400", bg: "bg-indigo-500/20", border: "border-indigo-500/30", label: "Sad", filter: "sad" },
+  scary: { emoji: "😱", color: "text-red-400", bg: "bg-red-500/20", border: "border-red-500/30", label: "Scary", filter: "scary" },
 };
 
 const emotionToEmoji = (emotion: string | null): string => {
