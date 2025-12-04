@@ -24,7 +24,8 @@ interface DreamFiltersProps {
 const EMOTIONS = [
   { value: "happy", label: "Happy", emoji: "😊" },
   { value: "calm", label: "Calm", emoji: "😌" },
-  { value: "neutral", label: "Neutral", emoji: "😐" },
+  { value: "excited", label: "Excited", emoji: "🤯" },
+  { value: "romantic", label: "Romantic", emoji: "❤️" },
   { value: "sad", label: "Sad", emoji: "😢" },
   { value: "scary", label: "Scary", emoji: "😱" },
 ];

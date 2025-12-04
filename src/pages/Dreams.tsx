@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,6 +29,22 @@ const Dreams = () => {
   const [dateFilter, setDateFilter] = useState<DateFilter>({ startDate: null, endDate: null, preset: null });
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Read mood filter from URL on mount
+  useEffect(() => {
+    const moodParam = searchParams.get("mood");
+    if (moodParam) {
+      // Use lowercase to match filter values
+      const validMoods = ["happy", "sad", "scary", "calm", "excited", "romantic"];
+      const mood = moodParam.toLowerCase();
+      if (validMoods.includes(mood)) {
+        setFilters(prev => ({ ...prev, emotions: [mood] }));
+      }
+      // Clear the URL param after reading
+      setSearchParams({});
+    }
+  }, []);
 
   useEffect(() => {
     fetchDreams();
@@ -94,9 +110,19 @@ const Dreams = () => {
   // Filter and sort dreams
   const filteredDreams = useMemo(() => {
     let result = dreams.filter(dream => {
-      // Emotion filter
-      if (filters.emotions.length > 0 && !filters.emotions.includes(dream.emotion || "")) {
-        return false;
+      // Emotion filter - case insensitive and partial match
+      if (filters.emotions.length > 0) {
+        const dreamEmotion = (dream.emotion || "").toLowerCase();
+        const hasMatchingEmotion = filters.emotions.some(filterEmotion => {
+          const filter = filterEmotion.toLowerCase();
+          return dreamEmotion.includes(filter) || 
+                 (filter === "scary" && (dreamEmotion.includes("fear") || dreamEmotion.includes("nightmare"))) ||
+                 (filter === "happy" && dreamEmotion.includes("joy")) ||
+                 (filter === "calm" && dreamEmotion.includes("peaceful")) ||
+                 (filter === "romantic" && dreamEmotion.includes("love")) ||
+                 (filter === "excited" && dreamEmotion.includes("wild"));
+        });
+        if (!hasMatchingEmotion) return false;
       }
       
       // Media type filter
