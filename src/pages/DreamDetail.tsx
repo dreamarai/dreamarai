@@ -191,6 +191,27 @@ const DreamDetail = () => {
     }
   };
 
+  // Helper to get image base64 with watermark applied if needed
+  const getImageBase64ForShare = async (): Promise<string> => {
+    const sourceUrl = dream?.ai_image_url_original || dream?.ai_image_url;
+    if (!sourceUrl) throw new Error("No image URL");
+    
+    if (dream?.has_watermark) {
+      // Apply watermark client-side
+      const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
+      return watermarkedBase64;
+    } else {
+      // No watermark needed
+      const response = await fetch(sourceUrl);
+      const blob = await response.blob();
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+    }
+  };
+
   const handleDelete = async () => {
     try {
       const { error } = await supabase.from("dreams").delete().eq("id", id);
@@ -843,20 +864,26 @@ const DreamDetail = () => {
                           onClick={async () => {
                             const shareText = `Check out my dream: "${dream.title}"`;
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
-                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             
-                            if (isNative && mediaUrl) {
+                            if (isNative) {
                               try {
-                                // Download file to cache first
-                                const response = await fetch(mediaUrl);
-                                const blob = await response.blob();
-                                const reader = new FileReader();
-                                const base64Data = await new Promise<string>((resolve) => {
-                                  reader.onloadend = () => resolve(reader.result as string);
-                                  reader.readAsDataURL(blob);
-                                });
+                                let base64Data: string;
+                                let fileName: string;
                                 
-                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                if (isVideo && dream.ai_video_url) {
+                                  const response = await fetch(dream.ai_video_url);
+                                  const blob = await response.blob();
+                                  base64Data = await new Promise<string>((resolve) => {
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => resolve(reader.result as string);
+                                    reader.readAsDataURL(blob);
+                                  });
+                                  fileName = `dream-${dream.id}.mp4`;
+                                } else {
+                                  base64Data = await getImageBase64ForShare();
+                                  fileName = `dream-${dream.id}.png`;
+                                }
+                                
                                 const fileUri = await Filesystem.writeFile({
                                   path: fileName,
                                   data: base64Data,
@@ -878,11 +905,26 @@ const DreamDetail = () => {
                                 });
                               }
                             } else if (navigator.share) {
-                              await navigator.share({
-                                title: dream.title,
-                                text: shareText,
-                                url: mediaUrl,
-                              });
+                              try {
+                                if (isVideo && dream.ai_video_url) {
+                                  await navigator.share({
+                                    title: dream.title,
+                                    text: shareText,
+                                    url: dream.ai_video_url,
+                                  });
+                                } else {
+                                  const base64Data = await getImageBase64ForShare();
+                                  const blob = await fetch(base64Data).then(r => r.blob());
+                                  const file = new File([blob], "dream.png", { type: "image/png" });
+                                  await navigator.share({
+                                    title: dream.title,
+                                    text: shareText,
+                                    files: [file],
+                                  });
+                                }
+                              } catch (error) {
+                                console.log("Share cancelled:", error);
+                              }
                             }
                           }}
                         >
@@ -892,20 +934,27 @@ const DreamDetail = () => {
                         <DropdownMenuItem
                           onClick={async () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
-                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             const shareText = `Check out my dream: "${dream.title}"`;
                             
-                            if (isNative && mediaUrl) {
+                            if (isNative) {
                               try {
-                                const response = await fetch(mediaUrl);
-                                const blob = await response.blob();
-                                const reader = new FileReader();
-                                const base64Data = await new Promise<string>((resolve) => {
-                                  reader.onloadend = () => resolve(reader.result as string);
-                                  reader.readAsDataURL(blob);
-                                });
+                                let base64Data: string;
+                                let fileName: string;
                                 
-                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                if (isVideo && dream.ai_video_url) {
+                                  const response = await fetch(dream.ai_video_url);
+                                  const blob = await response.blob();
+                                  base64Data = await new Promise<string>((resolve) => {
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => resolve(reader.result as string);
+                                    reader.readAsDataURL(blob);
+                                  });
+                                  fileName = `dream-${dream.id}.mp4`;
+                                } else {
+                                  base64Data = await getImageBase64ForShare();
+                                  fileName = `dream-${dream.id}.png`;
+                                }
+                                
                                 const fileUri = await Filesystem.writeFile({
                                   path: fileName,
                                   data: base64Data,
@@ -926,6 +975,7 @@ const DreamDetail = () => {
                                 });
                               }
                             } else {
+                              const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                               window.open(`https://wa.me/?text=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
                             }
                           }}
@@ -937,19 +987,26 @@ const DreamDetail = () => {
                           onClick={async () => {
                             const shareText = `Check out my dream: "${dream.title}"`;
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
-                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             
-                            if (isNative && mediaUrl) {
+                            if (isNative) {
                               try {
-                                const response = await fetch(mediaUrl);
-                                const blob = await response.blob();
-                                const reader = new FileReader();
-                                const base64Data = await new Promise<string>((resolve) => {
-                                  reader.onloadend = () => resolve(reader.result as string);
-                                  reader.readAsDataURL(blob);
-                                });
+                                let base64Data: string;
+                                let fileName: string;
                                 
-                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                if (isVideo && dream.ai_video_url) {
+                                  const response = await fetch(dream.ai_video_url);
+                                  const blob = await response.blob();
+                                  base64Data = await new Promise<string>((resolve) => {
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => resolve(reader.result as string);
+                                    reader.readAsDataURL(blob);
+                                  });
+                                  fileName = `dream-${dream.id}.mp4`;
+                                } else {
+                                  base64Data = await getImageBase64ForShare();
+                                  fileName = `dream-${dream.id}.png`;
+                                }
+                                
                                 const fileUri = await Filesystem.writeFile({
                                   path: fileName,
                                   data: base64Data,
@@ -970,6 +1027,7 @@ const DreamDetail = () => {
                                 });
                               }
                             } else {
+                              const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                               window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(mediaUrl!)}&quote=${encodeURIComponent(shareText)}`, "_blank");
                             }
                           }}
@@ -980,20 +1038,27 @@ const DreamDetail = () => {
                         <DropdownMenuItem
                           onClick={async () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
-                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             const shareText = `Check out my dream: "${dream.title}"`;
                             
-                            if (isNative && mediaUrl) {
+                            if (isNative) {
                               try {
-                                const response = await fetch(mediaUrl);
-                                const blob = await response.blob();
-                                const reader = new FileReader();
-                                const base64Data = await new Promise<string>((resolve) => {
-                                  reader.onloadend = () => resolve(reader.result as string);
-                                  reader.readAsDataURL(blob);
-                                });
+                                let base64Data: string;
+                                let fileName: string;
                                 
-                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                if (isVideo && dream.ai_video_url) {
+                                  const response = await fetch(dream.ai_video_url);
+                                  const blob = await response.blob();
+                                  base64Data = await new Promise<string>((resolve) => {
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => resolve(reader.result as string);
+                                    reader.readAsDataURL(blob);
+                                  });
+                                  fileName = `dream-${dream.id}.mp4`;
+                                } else {
+                                  base64Data = await getImageBase64ForShare();
+                                  fileName = `dream-${dream.id}.png`;
+                                }
+                                
                                 const fileUri = await Filesystem.writeFile({
                                   path: fileName,
                                   data: base64Data,
@@ -1014,6 +1079,7 @@ const DreamDetail = () => {
                                 });
                               }
                             } else {
+                              const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                               window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
                             }
                           }}
@@ -1024,19 +1090,26 @@ const DreamDetail = () => {
                         <DropdownMenuItem
                           onClick={async () => {
                             const isVideo = showVideo && dream.ai_video_url && !videoError;
-                            const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                             
-                            if (isNative && mediaUrl) {
+                            if (isNative) {
                               try {
-                                const response = await fetch(mediaUrl);
-                                const blob = await response.blob();
-                                const reader = new FileReader();
-                                const base64Data = await new Promise<string>((resolve) => {
-                                  reader.onloadend = () => resolve(reader.result as string);
-                                  reader.readAsDataURL(blob);
-                                });
+                                let base64Data: string;
+                                let fileName: string;
                                 
-                                const fileName = isVideo ? `dream-${dream.id}.mp4` : `dream-${dream.id}.jpg`;
+                                if (isVideo && dream.ai_video_url) {
+                                  const response = await fetch(dream.ai_video_url);
+                                  const blob = await response.blob();
+                                  base64Data = await new Promise<string>((resolve) => {
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => resolve(reader.result as string);
+                                    reader.readAsDataURL(blob);
+                                  });
+                                  fileName = `dream-${dream.id}.mp4`;
+                                } else {
+                                  base64Data = await getImageBase64ForShare();
+                                  fileName = `dream-${dream.id}.png`;
+                                }
+                                
                                 const fileUri = await Filesystem.writeFile({
                                   path: fileName,
                                   data: base64Data,
@@ -1056,6 +1129,7 @@ const DreamDetail = () => {
                                 });
                               }
                             } else {
+                              const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
                               window.open(`https://www.instagram.com/`, "_blank");
                               navigator.clipboard.writeText(mediaUrl!);
                               toast({

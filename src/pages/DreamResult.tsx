@@ -334,43 +334,36 @@ const DreamResult = () => {
 
   // Helper to get image as a temporary file path for sharing
   const getImageFileForShare = async (): Promise<string | null> => {
-    const imageUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
+    const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
     
     try {
-      // If it's a base64 data URL
-      if (imageUrl.startsWith('data:')) {
-        const base64Data = imageUrl.split(',')[1];
-        const fileName = `dream-share-${Date.now()}.png`;
-        
-        const result = await Filesystem.writeFile({
-          path: fileName,
-          data: base64Data,
-          directory: Directory.Cache,
-        });
-        
-        return result.uri;
+      let base64Data: string;
+      
+      if (dreamData.hasWatermark) {
+        // Apply watermark client-side before sharing
+        const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
+        base64Data = watermarkedBase64.split(',')[1];
+      } else if (sourceUrl.startsWith('data:')) {
+        base64Data = sourceUrl.split(',')[1];
       } else {
-        // If it's a remote URL, fetch and save locally first
-        const response = await fetch(imageUrl);
+        // Fetch remote URL
+        const response = await fetch(sourceUrl);
         const blob = await response.blob();
-        const reader = new FileReader();
-        
-        return new Promise((resolve) => {
-          reader.onloadend = async () => {
-            const base64Data = (reader.result as string).split(',')[1];
-            const fileName = `dream-share-${Date.now()}.png`;
-            
-            const result = await Filesystem.writeFile({
-              path: fileName,
-              data: base64Data,
-              directory: Directory.Cache,
-            });
-            
-            resolve(result.uri);
-          };
+        base64Data = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
           reader.readAsDataURL(blob);
         });
       }
+      
+      const fileName = `dream-share-${Date.now()}.png`;
+      const result = await Filesystem.writeFile({
+        path: fileName,
+        data: base64Data,
+        directory: Directory.Cache,
+      });
+      
+      return result.uri;
     } catch (error) {
       console.error('Error preparing image for share:', error);
       return null;
@@ -401,8 +394,15 @@ const DreamResult = () => {
       }
     } else if (navigator.share) {
       try {
-        const imageUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
-        const blob = await fetch(imageUrl).then(r => r.blob());
+        const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+        let blob: Blob;
+        
+        if (dreamData.hasWatermark) {
+          blob = await applyWatermark(sourceUrl);
+        } else {
+          blob = await fetch(sourceUrl).then(r => r.blob());
+        }
+        
         const file = new File([blob], "dream.png", { type: "image/png" });
         
         await navigator.share({
@@ -484,8 +484,15 @@ const DreamResult = () => {
 
   const copyToClipboard = async () => {
     try {
-      const imageUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
-      const blob = await fetch(imageUrl).then(r => r.blob());
+      const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+      let blob: Blob;
+      
+      if (dreamData.hasWatermark) {
+        blob = await applyWatermark(sourceUrl);
+      } else {
+        blob = await fetch(sourceUrl).then(r => r.blob());
+      }
+      
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": blob })
       ]);
