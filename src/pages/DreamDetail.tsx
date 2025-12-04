@@ -14,6 +14,7 @@ import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { Media } from "@capacitor-community/media";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -640,15 +641,33 @@ const DreamDetail = () => {
                                 directory: Directory.Cache,
                               });
                               
-                              // Use Share to let user save to Photos/Gallery
-                              await Share.share({
-                                files: [fileUri.uri],
-                                title: dream.title,
-                              });
+                              // Create or get Dreamarai album
+                              const albumName = "Dreamarai";
+                              let albums = await Media.getAlbums();
+                              let album = albums.albums.find(a => a.name === albumName);
+                              
+                              if (!album) {
+                                await Media.createAlbum({ name: albumName });
+                                albums = await Media.getAlbums();
+                                album = albums.albums.find(a => a.name === albumName);
+                              }
+                              
+                              // Save to camera roll in Dreamarai album
+                              if (isVideo) {
+                                await Media.saveVideo({
+                                  path: fileUri.uri,
+                                  albumIdentifier: album?.identifier
+                                });
+                              } else {
+                                await Media.savePhoto({
+                                  path: fileUri.uri,
+                                  albumIdentifier: album?.identifier
+                                });
+                              }
                               
                               toast({
-                                title: "Ready to save!",
-                                description: "Choose 'Save Image' to add to your camera roll",
+                                title: "Saved to camera roll!",
+                                description: `${isVideo ? 'Video' : 'Image'} saved to Dreamarai album`,
                               });
                             };
                             
@@ -662,11 +681,30 @@ const DreamDetail = () => {
                             });
                           }
                         } else {
-                          // Web download
-                          const link = document.createElement("a");
-                          link.href = mediaUrl;
-                          link.download = fileName;
-                          link.click();
+                          // Web download - fetch as blob for proper download
+                          try {
+                            const response = await fetch(mediaUrl);
+                            const blob = await response.blob();
+                            const blobUrl = URL.createObjectURL(blob);
+                            const link = document.createElement("a");
+                            link.href = blobUrl;
+                            link.download = fileName;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            URL.revokeObjectURL(blobUrl);
+                            toast({
+                              title: "Download started",
+                              description: `Saving ${isVideo ? 'video' : 'image'} to your device`,
+                            });
+                          } catch (error) {
+                            console.error("Web download error:", error);
+                            toast({
+                              title: "Download failed",
+                              description: "Could not download file",
+                              variant: "destructive",
+                            });
+                          }
                         }
                       }}
                     >
