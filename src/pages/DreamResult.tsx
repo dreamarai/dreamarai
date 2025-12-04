@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Clock } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
+import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -502,48 +503,74 @@ const DreamResult = () => {
   };
 
   const handleDownload = async () => {
-    const downloadUrl = dreamData.hasWatermark ? dreamData.imageUrl : dreamData.imageUrlOriginal;
+    // Use original image URL for watermarking (we apply watermark client-side)
+    const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
     
-    if (isNative) {
-      try {
-        let base64Data: string;
-        
-        // Handle both data URLs and remote URLs
-        if (downloadUrl.startsWith('data:')) {
-          base64Data = downloadUrl.split(',')[1];
-        } else {
-          const response = await fetch(downloadUrl);
-          const blob = await response.blob();
-          base64Data = await new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-            reader.readAsDataURL(blob);
+    try {
+      if (dreamData.hasWatermark) {
+        // Apply watermark client-side for free tier
+        if (isNative) {
+          const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
+          const base64Data = watermarkedBase64.split(',')[1];
+          
+          await Media.savePhoto({
+            path: `data:image/png;base64,${base64Data}`,
+            albumIdentifier: undefined,
           });
-        }
-        
-        // Save to camera roll using Media plugin
-        await Media.savePhoto({
-          path: `data:image/png;base64,${base64Data}`,
-          albumIdentifier: undefined,
-        });
 
-        toast({
-          title: "Saved to Camera Roll!",
-          description: "Image saved to your photo gallery",
-        });
-      } catch (error) {
-        console.error("Error saving to camera roll:", error);
-        toast({
-          title: "Error",
-          description: "Could not save to photo gallery",
-          variant: "destructive",
-        });
+          toast({
+            title: "Saved to Camera Roll!",
+            description: "Image saved to your photo gallery",
+          });
+        } else {
+          const watermarkedBlob = await applyWatermark(sourceUrl);
+          const blobUrl = URL.createObjectURL(watermarkedBlob);
+          const link = document.createElement("a");
+          link.href = blobUrl;
+          link.download = `dream-${Date.now()}.png`;
+          link.click();
+          URL.revokeObjectURL(blobUrl);
+        }
+      } else {
+        // No watermark needed - download original
+        if (isNative) {
+          let base64Data: string;
+          
+          if (sourceUrl.startsWith('data:')) {
+            base64Data = sourceUrl.split(',')[1];
+          } else {
+            const response = await fetch(sourceUrl);
+            const blob = await response.blob();
+            base64Data = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+              reader.readAsDataURL(blob);
+            });
+          }
+          
+          await Media.savePhoto({
+            path: `data:image/png;base64,${base64Data}`,
+            albumIdentifier: undefined,
+          });
+
+          toast({
+            title: "Saved to Camera Roll!",
+            description: "Image saved to your photo gallery",
+          });
+        } else {
+          const link = document.createElement("a");
+          link.href = sourceUrl;
+          link.download = `dream-${Date.now()}.png`;
+          link.click();
+        }
       }
-    } else {
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.download = `dream-${Date.now()}.png`;
-      link.click();
+    } catch (error) {
+      console.error("Error downloading:", error);
+      toast({
+        title: "Error",
+        description: "Could not save image",
+        variant: "destructive",
+      });
     }
   };
 

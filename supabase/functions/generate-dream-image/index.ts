@@ -314,75 +314,14 @@ serve(async (req) => {
 
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
-    // Upload ORIGINAL (unwatermarked) image to storage
+    // Upload image to storage (single copy - watermark applied client-side on download)
     const timestamp = Date.now();
-    const originalFileName = `dream_${timestamp}_original.png`;
-    const imageUrlOriginal = await uploadImageToStorage(supabase, imageData, userId, originalFileName);
-    console.log("Original image uploaded to storage:", imageUrlOriginal);
+    const fileName = `dream_${timestamp}.png`;
+    const imageUrl = await uploadImageToStorage(supabase, imageData, userId, fileName);
+    console.log("Image uploaded to storage:", imageUrl);
 
-    // Determine watermark status based on tier
+    // Determine watermark status based on tier (applied client-side on download)
     const hasWatermark = tier === "free";
-    
-    let imageUrl = imageUrlOriginal;
-    let displayImageBase64 = imageData;
-
-    // For free tier, burn watermark into a second copy
-    if (hasWatermark) {
-      console.log("Free tier - burning watermark into image...");
-      
-      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-      if (LOVABLE_API_KEY) {
-        try {
-          const watermarkResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "google/gemini-2.5-flash-image-preview",
-              messages: [{
-                role: "user",
-                content: [
-                  {
-                    type: "text",
-                    text: "Add a subtle watermark to this image. Place the text 'dreamarai' (lowercase) at the bottom center of the image, horizontally centered. Style: 60-70% transparent, thin modern sans-serif font, width approximately 20% of the image width, very small height like Instagram-style minimal branding. The watermark should be barely noticeable but readable on close inspection. Keep everything else in the image exactly the same."
-                  },
-                  {
-                    type: "image_url",
-                    image_url: { url: imageData }
-                  }
-                ]
-              }],
-              modalities: ["image", "text"]
-            }),
-          });
-
-          if (watermarkResponse.ok) {
-            const watermarkData = await watermarkResponse.json();
-            const watermarkedImage = watermarkData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-            
-            if (watermarkedImage) {
-              console.log("Watermark burned successfully");
-              
-              // Upload watermarked version
-              const watermarkedFileName = `dream_${timestamp}.png`;
-              imageUrl = await uploadImageToStorage(supabase, watermarkedImage, userId, watermarkedFileName);
-              displayImageBase64 = watermarkedImage;
-              console.log("Watermarked image uploaded to storage:", imageUrl);
-            } else {
-              console.log("No watermarked image returned, using original");
-            }
-          } else {
-            const errText = await watermarkResponse.text();
-            console.log("Watermark generation failed:", watermarkResponse.status, errText);
-          }
-        } catch (e) {
-          console.error("Watermark error:", e);
-          // Fall back to using original without watermark burned in
-        }
-      }
-    }
 
     // Update user's generation count
     await supabase
@@ -395,8 +334,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         imageUrl: imageUrl,
-        imageUrlOriginal: imageUrlOriginal,
-        imageBase64: displayImageBase64,
+        imageUrlOriginal: imageUrl, // Same URL - watermark applied client-side
+        imageBase64: imageData,
         videoUrl: null,
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
