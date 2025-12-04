@@ -181,26 +181,21 @@ const DreamJournal = () => {
         return;
       }
 
-      // Auto-generate title
-      let finalTitle = "";
-      try {
-        const { data: titleData, error: titleError } = await supabase.functions.invoke("generate-dream-title", {
+      // Generate title and tags in parallel for faster loading
+      const [titleResult, tagsResult] = await Promise.all([
+        supabase.functions.invoke("generate-dream-title", {
           body: { dreamText: description },
-        });
-        
-        if (!titleError && titleData?.title) {
-          finalTitle = titleData.title;
-        } else {
-          const now = new Date();
-          finalTitle = now.toLocaleString('en-US', { 
-            month: 'short', 
-            day: 'numeric', 
-            hour: 'numeric', 
-            minute: '2-digit',
-            hour12: true 
-          });
-        }
-      } catch (error) {
+        }).catch(() => ({ data: null, error: true })),
+        supabase.functions.invoke("suggest-tags", {
+          body: { dreamText: description },
+        }).catch(() => ({ data: null, error: true })),
+      ]);
+
+      // Process title result
+      let finalTitle = "";
+      if (titleResult.data?.title) {
+        finalTitle = titleResult.data.title;
+      } else {
         const now = new Date();
         finalTitle = now.toLocaleString('en-US', { 
           month: 'short', 
@@ -211,19 +206,8 @@ const DreamJournal = () => {
         });
       }
 
-      // Auto-generate tags
-      let tagsArray: string[] = [];
-      try {
-        const { data: tagsData, error: tagsError } = await supabase.functions.invoke("suggest-tags", {
-          body: { dreamText: description },
-        });
-        
-        if (!tagsError && tagsData?.tags) {
-          tagsArray = tagsData.tags;
-        }
-      } catch (error) {
-        console.error("Error generating tags:", error);
-      }
+      // Process tags result
+      const tagsArray: string[] = tagsResult.data?.tags || [];
 
       // Get face URLs if faces are selected
       let faceUrls: string[] = [];
