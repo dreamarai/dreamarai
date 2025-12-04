@@ -116,11 +116,34 @@ const DreamDetail = () => {
     });
     
     // Update dream based on bolt-on type
-    if (boltOnType === "watermark_removal") {
+    if (boltOnType === "watermark_removal" && dream) {
+      // Get the original unwatermarked image URL
+      const originalUrl = dream.ai_image_url_original;
+      const watermarkedUrl = dream.ai_image_url;
+      
+      // Update dream to use original image and remove watermark flag
       await supabase
         .from("dreams")
-        .update({ has_watermark: false })
+        .update({ 
+          has_watermark: false,
+          ai_image_url: originalUrl // Swap to original unwatermarked image
+        })
         .eq("id", id);
+      
+      // Delete the watermarked file from storage if it's different from original
+      if (watermarkedUrl && originalUrl && watermarkedUrl !== originalUrl) {
+        try {
+          // Extract file path from URL (format: .../dream-images/userId/filename.png)
+          const urlParts = watermarkedUrl.split('/dream-images/');
+          if (urlParts.length > 1) {
+            const filePath = urlParts[1];
+            await supabase.storage.from('dream-images').remove([filePath]);
+            console.log("Deleted watermarked image:", filePath);
+          }
+        } catch (err) {
+          console.error("Failed to delete watermarked image:", err);
+        }
+      }
     }
     
     // Refresh dream data

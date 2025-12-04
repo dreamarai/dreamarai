@@ -314,10 +314,75 @@ serve(async (req) => {
 
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
-    // Upload image to storage and get URL
+    // Upload ORIGINAL (unwatermarked) image to storage
     const timestamp = Date.now();
-    const imageUrl = await uploadImageToStorage(supabase, imageData, userId, `dream_${timestamp}.png`);
-    console.log("Image uploaded to storage:", imageUrl);
+    const originalFileName = `dream_${timestamp}_original.png`;
+    const imageUrlOriginal = await uploadImageToStorage(supabase, imageData, userId, originalFileName);
+    console.log("Original image uploaded to storage:", imageUrlOriginal);
+
+    // Determine watermark status based on tier
+    const hasWatermark = tier === "free";
+    
+    let imageUrl = imageUrlOriginal;
+    let displayImageBase64 = imageData;
+
+    // For free tier, burn watermark into a second copy
+    if (hasWatermark) {
+      console.log("Free tier - burning watermark into image...");
+      
+      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+      if (LOVABLE_API_KEY) {
+        try {
+          const watermarkResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "google/gemini-2.5-flash-image-preview",
+              messages: [{
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: "Add a semi-transparent watermark text 'DREAMARAI' diagonally across the center of this image. The watermark should be visible but not completely obscure the image. Make it look professional like a stock photo watermark. Keep everything else in the image exactly the same."
+                  },
+                  {
+                    type: "image_url",
+                    image_url: { url: imageData }
+                  }
+                ]
+              }],
+              modalities: ["image", "text"]
+            }),
+          });
+
+          if (watermarkResponse.ok) {
+            const watermarkData = await watermarkResponse.json();
+            const watermarkedImage = watermarkData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+            
+            if (watermarkedImage) {
+              console.log("Watermark burned successfully");
+              
+              // Upload watermarked version
+              const watermarkedFileName = `dream_${timestamp}.png`;
+              imageUrl = await uploadImageToStorage(supabase, watermarkedImage, userId, watermarkedFileName);
+              displayImageBase64 = watermarkedImage;
+              console.log("Watermarked image uploaded to storage:", imageUrl);
+            } else {
+              console.log("No watermarked image returned, using original");
+            }
+          } else {
+            const errText = await watermarkResponse.text();
+            console.log("Watermark generation failed:", watermarkResponse.status, errText);
+          }
+        } catch (e) {
+          console.error("Watermark error:", e);
+          // Fall back to using original without watermark burned in
+        }
+      }
+    }
 
     // Update user's generation count
     await supabase
@@ -327,14 +392,11 @@ serve(async (req) => {
       })
       .eq("id", userId);
 
-    // Determine watermark status based on tier
-    const hasWatermark = tier === "free";
-
     return new Response(
       JSON.stringify({
         imageUrl: imageUrl,
-        imageUrlOriginal: imageUrl,
-        imageBase64: imageData, // Still return base64 for immediate display
+        imageUrlOriginal: imageUrlOriginal,
+        imageBase64: displayImageBase64,
         videoUrl: null,
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
