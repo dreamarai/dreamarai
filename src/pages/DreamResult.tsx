@@ -220,7 +220,6 @@ const DreamResult = () => {
         body: { 
           imageUrl: imageToUse, 
           prompt: dreamData.dreamText,
-          userId: user.id,
           dreamId: savedDream.id,
           videoLength: videoLength 
         },
