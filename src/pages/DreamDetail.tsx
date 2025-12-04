@@ -20,6 +20,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const DreamDetail = () => {
   const { id } = useParams();
@@ -35,6 +45,8 @@ const DreamDetail = () => {
   const [showVideoOptions, setShowVideoOptions] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
   const [showVideo, setShowVideo] = useState(true); // Toggle between video/image view
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [videoError, setVideoError] = useState(false);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -155,8 +167,6 @@ const DreamDetail = () => {
   };
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this dream?")) return;
-
     try {
       const { error } = await supabase.from("dreams").delete().eq("id", id);
 
@@ -373,7 +383,7 @@ const DreamDetail = () => {
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             {(dream.ai_video_url || dream.ai_image_url) && (
               <div className="relative aspect-video rounded-t-3xl overflow-hidden">
-                {dream.ai_video_url && showVideo ? (
+                {dream.ai_video_url && showVideo && !videoError ? (
                   <video
                     src={dream.ai_video_url}
                     controls
@@ -381,6 +391,15 @@ const DreamDetail = () => {
                     loop
                     muted
                     className="w-full h-full object-cover"
+                    onError={() => {
+                      setVideoError(true);
+                      setShowVideo(false);
+                      toast({
+                        title: "Video expired",
+                        description: "The video link has expired. Please regenerate the video.",
+                        variant: "destructive",
+                      });
+                    }}
                   >
                     Your browser does not support the video tag.
                   </video>
@@ -399,7 +418,7 @@ const DreamDetail = () => {
                   </div>
                 )}
                 {/* Toggle between image and video */}
-                {dream.ai_video_url && dream.ai_image_url && (
+                {dream.ai_video_url && dream.ai_image_url && !videoError && (
                   <div className="absolute bottom-4 right-4 flex gap-2 bg-black/70 backdrop-blur-md rounded-lg p-1.5">
                     <button
                       onClick={() => setShowVideo(false)}
@@ -776,7 +795,7 @@ const DreamDetail = () => {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={handleDelete}
+                  onClick={() => setShowDeleteDialog(true)}
                 >
                   <Trash2 className="h-4 w-4 sm:mr-2" />
                   <span className="hidden sm:inline">Delete</span>
@@ -784,6 +803,23 @@ const DreamDetail = () => {
               </div>
             </div>
           </Card>
+
+          <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this dream?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This action cannot be undone. This will permanently delete your dream from your journal.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </motion.div>
       </div>
     </div>
