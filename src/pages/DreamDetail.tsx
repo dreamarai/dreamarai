@@ -343,10 +343,17 @@ const DreamDetail = () => {
       if (isNative) {
         // Native in-app purchase
         let productId: string;
-        if (boltOnType === "watermark_removal") {
-          productId = isIOS ? IAP_PRODUCTS.watermarkRemoval.ios : IAP_PRODUCTS.watermarkRemoval.android;
-        } else if (boltOnType === "video_generation") {
-          productId = isIOS ? IAP_PRODUCTS.videoGeneration.ios : IAP_PRODUCTS.videoGeneration.android;
+        if (boltOnType === "video_generation") {
+          // Use tier-specific video product
+          if (tier === "ultra") {
+            productId = isIOS ? IAP_PRODUCTS.videoUltra.ios : IAP_PRODUCTS.videoUltra.android;
+          } else if (tier === "premium") {
+            productId = isIOS ? IAP_PRODUCTS.videoPremium.ios : IAP_PRODUCTS.videoPremium.android;
+          } else {
+            productId = isIOS ? IAP_PRODUCTS.videoFree.ios : IAP_PRODUCTS.videoFree.android;
+          }
+        } else if (boltOnType === "face_insertion") {
+          productId = isIOS ? IAP_PRODUCTS.faceInsertion.ios : IAP_PRODUCTS.faceInsertion.android;
         } else {
           throw new Error("Unknown bolt-on type");
         }
@@ -387,8 +394,10 @@ const DreamDetail = () => {
     const tier = profile?.subscription_tier || "free";
     if (tier === "ultra") {
       return { price: BOLT_ONS.videoUltra.price, priceId: BOLT_ONS.videoUltra.priceId };
+    } else if (tier === "premium") {
+      return { price: BOLT_ONS.videoPremium.price, priceId: BOLT_ONS.videoPremium.priceId };
     }
-    return { price: BOLT_ONS.videoFreePremium.price, priceId: BOLT_ONS.videoFreePremium.priceId };
+    return { price: BOLT_ONS.videoFree.price, priceId: BOLT_ONS.videoFree.priceId };
   };
 
   if (loading) {
@@ -522,24 +531,24 @@ const DreamDetail = () => {
 
               {/* Bolt-on Options */}
               <div className="space-y-3 pt-4">
-                {/* Watermark Removal */}
+                {/* Watermark notice for free tier */}
                 {dream.has_watermark && (
-                  <Card className="p-4 bg-primary/5 border-primary/20">
+                  <Card className="p-4 bg-muted/5 border-muted/20">
                     <div className="flex items-center justify-between">
                       <div className="flex items-start gap-3">
                         <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-medium">Remove Watermark</p>
+                          <p className="text-sm font-medium">Watermarked Image</p>
                           <p className="text-xs text-muted-foreground">
-                            Get the clean version of this dream image
+                            Upgrade to Premium or Ultra for watermark-free images
                           </p>
                         </div>
                       </div>
                       <Button 
                         size="sm" 
-                        onClick={() => handleBoltOnPurchase("watermark_removal", BOLT_ONS.watermarkRemoval.priceId)}
+                        onClick={() => navigate("/subscriptions")}
                       >
-                        £{BOLT_ONS.watermarkRemoval.price.toFixed(2)}
+                        Upgrade
                       </Button>
                     </div>
                   </Card>

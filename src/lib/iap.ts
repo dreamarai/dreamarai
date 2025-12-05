@@ -2,6 +2,7 @@ import { CapacitorPurchases } from '@capgo/capacitor-purchases';
 
 // Product IDs should match what you create in App Store Connect and Google Play Console
 export const IAP_PRODUCTS = {
+  // Subscriptions
   premium: {
     ios: 'com.dreamarai.premium.monthly',
     android: 'com.dreamarai.premium.monthly',
@@ -10,13 +11,22 @@ export const IAP_PRODUCTS = {
     ios: 'com.dreamarai.ultra.monthly',
     android: 'com.dreamarai.ultra.monthly',
   },
-  watermarkRemoval: {
-    ios: 'com.dreamarai.watermark.removal',
-    android: 'com.dreamarai.watermark.removal',
+  // Consumable products
+  videoFree: {
+    ios: 'com.dreamarai.video.free', // £1.99
+    android: 'com.dreamarai.video.free',
   },
-  videoGeneration: {
-    ios: 'com.dreamarai.video.generation',
-    android: 'com.dreamarai.video.generation',
+  videoPremium: {
+    ios: 'com.dreamarai.video.premium', // £1.49
+    android: 'com.dreamarai.video.premium',
+  },
+  videoUltra: {
+    ios: 'com.dreamarai.video.ultra', // £0.99
+    android: 'com.dreamarai.video.ultra',
+  },
+  faceInsertion: {
+    ios: 'com.dreamarai.face.insertion', // £0.99 (free tier only)
+    android: 'com.dreamarai.face.insertion',
   },
 };
 
