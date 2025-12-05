@@ -282,9 +282,9 @@ serve(async (req) => {
 
       console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
 
-      // Use lower resolution for free tier (faster), higher for paid tiers
-      const imageSize = tier === "free" ? "512x512" : "1024x1024";
-      console.log("Image size for tier", tier, ":", imageSize);
+      // Use lower quality for free tier (faster generation)
+      const imageQuality = tier === "free" ? "low" : "high";
+      console.log("Image quality for tier", tier, ":", imageQuality);
 
       // Generate image with OpenAI - try gpt-image-1, fallback to dall-e-3 if 403
       let response = await fetch("https://api.openai.com/v1/images/generations", {
@@ -297,8 +297,8 @@ serve(async (req) => {
           model: "gpt-image-1",
           prompt: prompt,
           n: 1,
-          size: imageSize,
-          quality: tier === "free" ? "medium" : "high"
+          size: "1024x1024",
+          quality: imageQuality
         }),
       });
 
