@@ -4,29 +4,57 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp } from "lucide-react";
+import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp, X } from "lucide-react";
 import { HomeDashboard } from "@/components/dashboard/HomeDashboard";
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
+import { shouldShowAds } from "@/lib/pricing";
 
 const Index = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const navigate = useNavigate();
+  
+  const showAds = shouldShowAds(subscriptionTier);
 
   useEffect(() => {
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, currentSession) => {
+      async (event, currentSession) => {
         setSession(currentSession);
         setLoading(false);
+        
+        // Fetch subscription tier
+        if (currentSession?.user) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("subscription_tier")
+            .eq("id", currentSession.user.id)
+            .single();
+          if (profile?.subscription_tier) {
+            setSubscriptionTier(profile.subscription_tier);
+          }
+        }
       }
     );
 
     // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+    supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {
       setSession(currentSession);
       setLoading(false);
+      
+      // Fetch subscription tier
+      if (currentSession?.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("subscription_tier")
+          .eq("id", currentSession.user.id)
+          .single();
+        if (profile?.subscription_tier) {
+          setSubscriptionTier(profile.subscription_tier);
+        }
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -200,6 +228,44 @@ const Index = () => {
               );
             })}
           </div>
+
+          {/* Ad Banner - Free Tier Only */}
+          {showAds && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="mb-6"
+            >
+              <Card className="relative overflow-hidden bg-gradient-to-r from-muted/50 via-muted/30 to-muted/50 border-border/50">
+                <div className="flex items-center justify-between p-3">
+                  <div className="flex items-center gap-3 flex-1">
+                    <div className="bg-muted/50 px-2 py-0.5 rounded text-[10px] text-muted-foreground uppercase tracking-wider">
+                      Ad
+                    </div>
+                    <div className="flex-1 flex items-center justify-center">
+                      {/* AdSense/AdMob banner will be inserted here */}
+                      <div className="text-center py-4">
+                        <p className="text-sm text-muted-foreground">Advertisement</p>
+                        <p className="text-xs text-muted-foreground/60 mt-1">
+                          Upgrade to Premium to remove ads
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => navigate("/subscriptions")}
+                  >
+                    <Crown className="h-3 w-3 mr-1" />
+                    Remove Ads
+                  </Button>
+                </div>
+              </Card>
+            </motion.div>
+          )}
 
           {/* Personalized Dashboard */}
           <HomeDashboard />
