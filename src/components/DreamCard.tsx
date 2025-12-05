@@ -56,6 +56,13 @@ export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
         )}
         
         
+        {/* Watermark overlay at bottom center */}
+        {dream.has_watermark && (imageLoaded || isBase64) && (
+          <div className="absolute bottom-2 left-0 right-0 flex justify-center pointer-events-none">
+            <span className="text-white/35 text-[8px] font-light tracking-wide drop-shadow-sm">dreamarai</span>
+          </div>
+        )}
+        
         {/* Video indicator */}
         {dream.ai_video_url && (imageLoaded || isBase64) && (
           <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-sm rounded-md px-2 py-1 flex items-center gap-1">
