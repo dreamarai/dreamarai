@@ -282,6 +282,10 @@ serve(async (req) => {
 
       console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
 
+      // Use lower resolution for free tier (faster), higher for paid tiers
+      const imageSize = tier === "free" ? "512x512" : "1024x1024";
+      console.log("Image size for tier", tier, ":", imageSize);
+
       // Generate image with OpenAI - try gpt-image-1, fallback to dall-e-3 if 403
       let response = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
@@ -293,8 +297,8 @@ serve(async (req) => {
           model: "gpt-image-1",
           prompt: prompt,
           n: 1,
-          size: "1024x1024",
-          quality: "high"
+          size: imageSize,
+          quality: tier === "free" ? "medium" : "high"
         }),
       });
 
@@ -303,6 +307,7 @@ serve(async (req) => {
         console.log("gpt-image-1 returned 403, falling back to dall-e-3...");
         usedModel = "dall-e-3";
         
+        // dall-e-3 only supports 1024x1024, 1792x1024, 1024x1792 - use 1024x1024 for all
         response = await fetch("https://api.openai.com/v1/images/generations", {
           method: "POST",
           headers: {
@@ -314,7 +319,7 @@ serve(async (req) => {
             prompt: prompt,
             n: 1,
             size: "1024x1024",
-            quality: "hd",
+            quality: tier === "free" ? "standard" : "hd",
             response_format: "b64_json"
           }),
         });
