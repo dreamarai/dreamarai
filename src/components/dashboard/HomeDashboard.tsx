@@ -280,7 +280,7 @@ export const HomeDashboard = () => {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/60 backdrop-blur-md rounded-xl"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/20 backdrop-blur-md rounded-xl"
           >
             <div className="text-center p-6 max-w-sm">
               <div className="bg-primary/20 p-4 rounded-full w-fit mx-auto mb-4">
