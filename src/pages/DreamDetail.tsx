@@ -456,10 +456,8 @@ const DreamDetail = () => {
                   />
                 )}
                 {dream.has_watermark && !showVideo && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <span className="text-white/30 text-4xl font-bold tracking-widest rotate-[-15deg]">
-                      DREAMARAI
-                    </span>
+                  <div className="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
+                    <span className="text-white/35 text-sm font-light tracking-wide drop-shadow-sm">dreamarai</span>
                   </div>
                 )}
                 {/* Toggle between image and video */}
