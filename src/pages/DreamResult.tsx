@@ -649,11 +649,6 @@ const DreamResult = () => {
                   className="w-full aspect-square object-cover rounded-t-3xl"
                 />
               )}
-              {dreamData.hasWatermark && (
-                <div className="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
-                  <span className="text-white/35 text-sm font-light tracking-wide drop-shadow-sm">dreamarai</span>
-                </div>
-              )}
             </div>
 
             <div className="p-6 space-y-4">
