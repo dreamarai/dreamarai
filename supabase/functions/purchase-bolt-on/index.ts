@@ -42,6 +42,23 @@ serve(async (req) => {
       customerId = customers.data[0].id;
     }
 
+    // Determine success URL based on bolt-on type
+    const origin = req.headers.get("origin") || "https://dreamarai.com";
+    let successUrl: string;
+    let cancelUrl: string;
+    
+    if (boltOnType === "extra_dream") {
+      // For extra dream purchases, redirect to journal to create a new dream
+      successUrl = `${origin}/journal?extra_dream_purchased=true`;
+      cancelUrl = `${origin}/subscriptions`;
+    } else if (dreamId) {
+      successUrl = `${origin}/dream/${dreamId}?bolt_on_success=${boltOnType}`;
+      cancelUrl = `${origin}/dream/${dreamId}`;
+    } else {
+      successUrl = `${origin}/subscriptions?bolt_on_success=${boltOnType}`;
+      cancelUrl = `${origin}/subscriptions`;
+    }
+
     // Create checkout session for one-time payment
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -53,14 +70,20 @@ serve(async (req) => {
         },
       ],
       mode: "payment",
-      success_url: `${req.headers.get("origin")}/dream/${dreamId}?bolt_on_success=${boltOnType}`,
-      cancel_url: `${req.headers.get("origin")}/dream/${dreamId}`,
+      success_url: successUrl,
+      cancel_url: cancelUrl,
       metadata: {
         userId: user.id,
-        dreamId: dreamId,
+        dreamId: dreamId || "",
         boltOnType: boltOnType,
       },
     });
+
+    // If it's an extra dream purchase, immediately increment the user's limit
+    // (The actual credit is given on successful payment redirect)
+    if (boltOnType === "extra_dream") {
+      console.log("Extra dream purchase initiated for user:", user.id);
+    }
 
     console.log("Checkout session created:", session.id);
 
