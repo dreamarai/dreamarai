@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, memo } from "react";
 import { Play } from "lucide-react";
 
 interface DreamCardProps {
@@ -14,8 +14,12 @@ interface DreamCardProps {
   onClick?: () => void;
 }
 
-export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
+export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  
+  // Check if it's a base64 image (which loads instantly)
+  const isBase64 = dream.ai_image_url?.startsWith('data:');
   const imageSrc = dream.ai_image_url;
 
   return (
@@ -28,20 +32,21 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
       onClick={onClick}
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-        {/* Show skeleton until image loads */}
-        {!imageLoaded && imageSrc && (
+        {/* Show skeleton until image loads (skip for base64) */}
+        {!imageLoaded && !imageError && imageSrc && !isBase64 && (
           <Skeleton className="absolute inset-0 w-full h-full" />
         )}
         
-        {imageSrc ? (
+        {imageSrc && !imageError ? (
           <img
             src={imageSrc}
             alt={dream.title}
             loading="lazy"
             decoding="async"
             onLoad={() => setImageLoaded(true)}
+            onError={() => setImageError(true)}
             className={`w-full h-full object-cover transition-opacity duration-200 ${
-              imageLoaded ? "opacity-100" : "opacity-0"
+              imageLoaded || isBase64 ? "opacity-100" : "opacity-0"
             }`}
           />
         ) : (
@@ -50,14 +55,15 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
           </div>
         )}
         
-        {dream.has_watermark && imageLoaded && (
+        {/* Watermark overlay at bottom center */}
+        {dream.has_watermark && (imageLoaded || isBase64) && (
           <div className="absolute bottom-2 left-0 right-0 flex justify-center pointer-events-none">
             <span className="text-white/35 text-[8px] font-light tracking-wide drop-shadow-sm">dreamarai</span>
           </div>
         )}
         
         {/* Video indicator */}
-        {dream.ai_video_url && imageLoaded && (
+        {dream.ai_video_url && (imageLoaded || isBase64) && (
           <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-sm rounded-md px-2 py-1 flex items-center gap-1">
             <Play className="h-3 w-3 text-white fill-white" />
             <span className="text-white text-xs font-medium">Video</span>
@@ -66,4 +72,6 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
       </div>
     </motion.div>
   );
-};
+});
+
+DreamCard.displayName = 'DreamCard';
