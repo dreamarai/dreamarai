@@ -650,8 +650,8 @@ const DreamResult = () => {
                 />
               )}
               {dreamData.hasWatermark && (
-                <div className="absolute inset-0 flex items-center justify-center bg-background/10 backdrop-blur-[2px] pointer-events-none">
-                  <span className="text-white/50 text-2xl font-bold tracking-wider">DREAMARAI</span>
+                <div className="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
+                  <span className="text-white/35 text-sm font-light tracking-wide drop-shadow-sm">dreamarai</span>
                 </div>
               )}
             </div>

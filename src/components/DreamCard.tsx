@@ -51,8 +51,8 @@ export const DreamCard = ({ dream, onClick }: DreamCardProps) => {
         )}
         
         {dream.has_watermark && imageLoaded && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/20 backdrop-blur-[1px]">
-            <span className="text-white/40 text-[8px] font-bold">DREAMARAI</span>
+          <div className="absolute bottom-2 left-0 right-0 flex justify-center pointer-events-none">
+            <span className="text-white/35 text-[8px] font-light tracking-wide drop-shadow-sm">dreamarai</span>
           </div>
         )}
         
