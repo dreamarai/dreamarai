@@ -44,9 +44,10 @@ export const SUBSCRIPTION_TIERS = {
     priceId: STRIPE_PRICES.PREMIUM_MONTHLY,
     features: [
       "100 images per month",
+      "High definition imaging",
       "No watermarks",
       "No ads",
-      "5 free face insertions/day",
+      "3 free face insertions/day",
       "10 free videos/month",
       "Mood tracking dashboard",
       "Faster processing",
@@ -55,10 +56,11 @@ export const SUBSCRIPTION_TIERS = {
       imagesPerMonth: 100,
       hasWatermark: false,
       freeVideosPerMonth: 10,
-      freeFaceInsertionsPerDay: 5,
+      freeFaceInsertionsPerDay: 3,
       hasAds: false,
       hasDashboard: true,
       priorityProcessing: true,
+      hdImaging: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_PREMIUM,
     videoPrice: 1.49,
@@ -71,6 +73,8 @@ export const SUBSCRIPTION_TIERS = {
     priceId: STRIPE_PRICES.ULTRA_MONTHLY,
     features: [
       "Unlimited images",
+      "High definition imaging",
+      "Unlimited face insertions",
       "30 free videos/month",
       "Premium video quality",
       "Priority queue",
@@ -82,10 +86,11 @@ export const SUBSCRIPTION_TIERS = {
       imagesPerMonth: 999999, // Unlimited (fair use)
       hasWatermark: false,
       freeVideosPerMonth: 30,
-      freeFaceInsertionsPerDay: 999, // Unlimited
+      freeFaceInsertionsPerDay: 999999, // Unlimited
       hasAds: false,
       hasDashboard: true,
       priorityProcessing: true,
+      hdImaging: true,
       premiumVideoQuality: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_ULTRA,
