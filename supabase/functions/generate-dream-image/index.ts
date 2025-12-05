@@ -40,6 +40,55 @@ async function uploadImageToStorage(
   return publicUrl;
 }
 
+// Apply watermark using AI image editing
+async function applyWatermarkWithAI(
+  base64Image: string,
+  lovableApiKey: string
+): Promise<string> {
+  console.log("Applying watermark via AI...");
+  
+  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${lovableApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash-image-preview",
+      messages: [{
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: "Add a subtle watermark text 'dreamarai' in small, semi-transparent white text at the bottom center of this image. The watermark should be visible but not intrusive - about 30% opacity. Keep the rest of the image exactly the same."
+          },
+          {
+            type: "image_url",
+            image_url: { url: base64Image }
+          }
+        ]
+      }],
+      modalities: ["image", "text"]
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    console.error("Watermark AI error:", response.status, errText);
+    throw new Error("Failed to apply watermark");
+  }
+
+  const data = await response.json();
+  const watermarkedImage = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+  
+  if (!watermarkedImage) {
+    throw new Error("No watermarked image in response");
+  }
+  
+  console.log("Watermark applied successfully via AI");
+  return watermarkedImage;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -317,10 +366,31 @@ serve(async (req) => {
     const timestamp = Date.now();
     const hasWatermark = tier === "free";
     
-    // Upload image to storage (watermark applied client-side on download/share for free tier)
-    const fileName = `dream_${timestamp}.png`;
-    const imageUrl = await uploadImageToStorage(supabase, imageData, userId, fileName);
-    console.log("Image uploaded to storage:", imageUrl);
+    let finalImageUrl: string;
+    let originalImageUrl: string;
+    
+    // Upload original image first
+    const originalFileName = `dream_${timestamp}_original.png`;
+    originalImageUrl = await uploadImageToStorage(supabase, imageData, userId, originalFileName);
+    console.log("Original image uploaded:", originalImageUrl);
+    
+    // For free tier, apply watermark and upload watermarked version
+    if (hasWatermark && LOVABLE_API_KEY) {
+      console.log("Applying server-side watermark for free tier user");
+      try {
+        const watermarkedImage = await applyWatermarkWithAI(imageData, LOVABLE_API_KEY);
+        const watermarkedFileName = `dream_${timestamp}.png`;
+        finalImageUrl = await uploadImageToStorage(supabase, watermarkedImage, userId, watermarkedFileName);
+        console.log("Final image uploaded to storage:", finalImageUrl);
+      } catch (watermarkError) {
+        console.error("Watermark failed, using original:", watermarkError);
+        // If watermark fails, use original but still mark as having watermark (client-side fallback)
+        finalImageUrl = originalImageUrl;
+      }
+    } else {
+      // Premium/Ultra users get unwatermarked image
+      finalImageUrl = originalImageUrl;
+    }
 
     // Only increment generation count AFTER successful upload
     await supabase
@@ -332,8 +402,8 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        imageUrl: imageUrl,
-        imageUrlOriginal: imageUrl, // Same URL - watermark applied client-side
+        imageUrl: finalImageUrl,
+        imageUrlOriginal: originalImageUrl,
         imageBase64: imageData,
         videoUrl: null,
         hasWatermark,
