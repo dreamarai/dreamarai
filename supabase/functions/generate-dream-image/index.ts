@@ -314,14 +314,71 @@ serve(async (req) => {
 
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
-    // Upload image to storage (single copy - watermark applied client-side on download/share)
     const timestamp = Date.now();
-    const fileName = `dream_${timestamp}.png`;
-    const imageUrl = await uploadImageToStorage(supabase, imageData, userId, fileName);
-    console.log("Image uploaded to storage:", imageUrl);
-
-    // Determine watermark status based on tier (applied client-side on download/share)
     const hasWatermark = tier === "free";
+    
+    let finalImageData = imageData;
+    let originalImageUrl: string | null = null;
+    
+    // Apply watermark server-side for free tier users
+    if (hasWatermark && LOVABLE_API_KEY) {
+      console.log("Applying server-side watermark for free tier user");
+      
+      // First, upload the original (unwatermarked) image
+      const originalFileName = `dream_${timestamp}_original.png`;
+      originalImageUrl = await uploadImageToStorage(supabase, imageData, userId, originalFileName);
+      console.log("Original image uploaded:", originalImageUrl);
+      
+      // Use Lovable AI to add watermark to the image
+      try {
+        const watermarkResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash-image-preview",
+            messages: [{
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: "Add a small, subtle watermark text 'dreamarai' at the bottom center of this image. The watermark should be semi-transparent white text (about 35% opacity) with a very subtle drop shadow. Keep it small and unobtrusive - approximately 2-3% of the image width. Do not change anything else about the image."
+                },
+                {
+                  type: "image_url",
+                  image_url: { url: imageData }
+                }
+              ]
+            }],
+            modalities: ["image", "text"]
+          }),
+        });
+
+        if (watermarkResponse.ok) {
+          const watermarkData = await watermarkResponse.json();
+          const watermarkedImage = watermarkData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+          
+          if (watermarkedImage) {
+            console.log("Watermark applied successfully via AI");
+            finalImageData = watermarkedImage;
+          } else {
+            console.log("No watermarked image in response, using original");
+          }
+        } else {
+          const errText = await watermarkResponse.text();
+          console.log("Watermark AI request failed:", watermarkResponse.status, errText);
+        }
+      } catch (e) {
+        console.error("Watermark error:", e);
+      }
+    }
+    
+    // Upload the final image (watermarked for free tier, original for paid)
+    const fileName = `dream_${timestamp}.png`;
+    const imageUrl = await uploadImageToStorage(supabase, finalImageData, userId, fileName);
+    console.log("Final image uploaded to storage:", imageUrl);
 
     // Update user's generation count
     await supabase
@@ -334,8 +391,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         imageUrl: imageUrl,
-        imageUrlOriginal: imageUrl, // Same URL - watermark applied client-side
-        imageBase64: imageData,
+        imageUrlOriginal: originalImageUrl || imageUrl, // Original without watermark for upgrades
+        imageBase64: finalImageData,
         videoUrl: null,
         hasWatermark,
         generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
