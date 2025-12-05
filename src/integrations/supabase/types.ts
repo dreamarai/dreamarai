@@ -139,8 +139,13 @@ export type Database = {
           face_feature_unlocked: boolean | null
           first_name: string | null
           free_videos_remaining: number | null
+          has_ads: boolean | null
           id: string
           last_name: string | null
+          monthly_face_insertions_used: number | null
+          monthly_generations_used: number | null
+          monthly_reset_date: string | null
+          monthly_videos_used: number | null
           notification_time: string | null
           sex: string | null
           subscription_tier:
@@ -149,8 +154,6 @@ export type Database = {
           updated_at: string
           username: string | null
           video_feature_unlocked: boolean | null
-          weekly_generations_used: number | null
-          weekly_reset_date: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -160,8 +163,13 @@ export type Database = {
           face_feature_unlocked?: boolean | null
           first_name?: string | null
           free_videos_remaining?: number | null
+          has_ads?: boolean | null
           id: string
           last_name?: string | null
+          monthly_face_insertions_used?: number | null
+          monthly_generations_used?: number | null
+          monthly_reset_date?: string | null
+          monthly_videos_used?: number | null
           notification_time?: string | null
           sex?: string | null
           subscription_tier?:
@@ -170,8 +178,6 @@ export type Database = {
           updated_at?: string
           username?: string | null
           video_feature_unlocked?: boolean | null
-          weekly_generations_used?: number | null
-          weekly_reset_date?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -181,8 +187,13 @@ export type Database = {
           face_feature_unlocked?: boolean | null
           first_name?: string | null
           free_videos_remaining?: number | null
+          has_ads?: boolean | null
           id?: string
           last_name?: string | null
+          monthly_face_insertions_used?: number | null
+          monthly_generations_used?: number | null
+          monthly_reset_date?: string | null
+          monthly_videos_used?: number | null
           notification_time?: string | null
           sex?: string | null
           subscription_tier?:
@@ -191,8 +202,6 @@ export type Database = {
           updated_at?: string
           username?: string | null
           video_feature_unlocked?: boolean | null
-          weekly_generations_used?: number | null
-          weekly_reset_date?: string | null
         }
         Relationships: []
       }
@@ -249,7 +258,7 @@ export type Database = {
           tag_count: number
         }[]
       }
-      reset_weekly_generations: { Args: never; Returns: undefined }
+      reset_monthly_generations: { Args: never; Returns: undefined }
     }
     Enums: {
       subscription_tier: "free" | "premium" | "ultra"

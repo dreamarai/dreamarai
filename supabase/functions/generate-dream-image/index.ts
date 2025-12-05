@@ -139,7 +139,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, weekly_generations_used, weekly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url")
+      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used")
       .eq("id", userId)
       .single();
 
@@ -150,19 +150,19 @@ serve(async (req) => {
 
     const tier = profile.subscription_tier || "free";
     
-    // Define limits per tier
+    // Define limits per tier (MONTHLY)
     const limits: Record<string, number> = {
-      free: 3,
-      premium: 30,
-      ultra: 999999,
+      free: 50,
+      premium: 100,
+      ultra: 999999, // Unlimited (fair use)
     };
 
     // Check generation limits (except for ultra or if user has extra dream credit)
-    if (tier !== "ultra" && !hasExtraDreamCredit && profile.weekly_generations_used >= limits[tier]) {
+    if (tier !== "ultra" && !hasExtraDreamCredit && (profile.monthly_generations_used || 0) >= limits[tier]) {
       return new Response(
         JSON.stringify({
           error: "Generation limit reached",
-          message: `You've reached your ${tier === "free" ? "weekly" : "monthly"} limit of ${limits[tier]} generations. Upgrade to generate more!`,
+          message: `You've reached your monthly limit of ${limits[tier]} images. Upgrade your plan to generate more!`,
         }),
         {
           status: 429,
@@ -402,7 +402,7 @@ serve(async (req) => {
     await supabase
       .from("profiles")
       .update({
-        weekly_generations_used: profile.weekly_generations_used + 1,
+        monthly_generations_used: (profile.monthly_generations_used || 0) + 1,
       })
       .eq("id", userId);
 
@@ -413,7 +413,7 @@ serve(async (req) => {
         imageBase64: imageData,
         videoUrl: null,
         hasWatermark,
-        generationsRemaining: limits[tier] - (profile.weekly_generations_used + 1),
+        generationsRemaining: limits[tier] - ((profile.monthly_generations_used || 0) + 1),
         tier,
         canGenerateVideo: true,
       }),

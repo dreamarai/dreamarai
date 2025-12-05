@@ -44,8 +44,6 @@ const DreamJournal = () => {
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
   const [hasPaidFace, setHasPaidFace] = useState(false);
   const [showBuyExtraDream, setShowBuyExtraDream] = useState(false);
-  const [buyingExtraDream, setBuyingExtraDream] = useState(false);
-  const [hasExtraDreamCredit, setHasExtraDreamCredit] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -63,30 +61,6 @@ const DreamJournal = () => {
       });
     }
 
-    // Check for extra dream purchase success
-    const extraDreamPurchased = searchParams.get("extra_dream_purchased");
-    if (extraDreamPurchased === "true") {
-      // Restore pending dream data
-      const pendingDream = sessionStorage.getItem("pendingDream");
-      if (pendingDream) {
-        try {
-          const data = JSON.parse(pendingDream);
-          if (data.description) setDescription(data.description);
-          if (data.emotion) setEmotion(data.emotion);
-          if (data.imageStyle) setImageStyle(data.imageStyle);
-          if (data.selectedFaces) setSelectedFaces(data.selectedFaces);
-          if (data.insertFace) setInsertFace(data.insertFace);
-          sessionStorage.removeItem("pendingDream");
-        } catch (e) {
-          console.error("Error restoring pending dream:", e);
-        }
-      }
-      toast({
-        title: "Extra dream purchased! 🌙",
-        description: "Click 'Generate Dream Image' to create your dream",
-      });
-      setHasExtraDreamCredit(true);
-    }
   }, [searchParams]);
 
   const checkUserTier = async () => {
@@ -109,61 +83,10 @@ const DreamJournal = () => {
     }
   };
 
-  const handleBuyExtraDream = async () => {
-    setBuyingExtraDream(true);
-    try {
-      if (isNative) {
-        // Native in-app purchase
-        const result = await purchaseProduct(isIOS ? "com.dreamarai.extra.dream" : "com.dreamarai.extra.dream");
-        if (result) {
-          setShowBuyExtraDream(false);
-          toast({
-            title: "Extra dream purchased!",
-            description: "Generating your dream now...",
-          });
-          // Retry generation
-          handleGenerateImage();
-        }
-      } else {
-        // Web Stripe checkout
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          navigate("/auth");
-          return;
-        }
-        
-        const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
-          body: { 
-            priceId: BOLT_ONS.additionalDream.priceId,
-            dreamId: "extra",
-            boltOnType: "extra_dream",
-          },
-        });
-
-        if (error) throw error;
-
-        if (data?.url) {
-          // Store current dream state for after payment
-          sessionStorage.setItem("pendingDream", JSON.stringify({
-            description,
-            emotion,
-            imageStyle,
-            selectedFaces,
-            insertFace,
-          }));
-          window.location.href = data.url;
-        }
-      }
-    } catch (error) {
-      console.error("Payment error:", error);
-      toast({
-        title: "Purchase failed",
-        description: "Could not complete purchase",
-        variant: "destructive",
-      });
-    } finally {
-      setBuyingExtraDream(false);
-    }
+  const handleUpgradeForMore = () => {
+    // No extra dream purchase - redirect to subscriptions
+    setShowBuyExtraDream(false);
+    navigate("/subscriptions");
   };
 
   const handleFaceToggle = async (checked: boolean) => {
@@ -347,18 +270,12 @@ const DreamJournal = () => {
             style: imageStyle,
             faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
             hasPaidFace: hasPaidFace,
-            hasExtraDreamCredit: hasExtraDreamCredit,
           }),
           signal: controller.signal,
         }
       );
 
       clearTimeout(timeoutId);
-
-      // Clear extra dream credit after use (whether successful or not for limit)
-      if (hasExtraDreamCredit) {
-        setHasExtraDreamCredit(false);
-      }
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -680,29 +597,18 @@ const DreamJournal = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Zap className="h-5 w-5 text-primary" />
-              Out of Dreams This Week
+              Out of Dreams This Month
             </DialogTitle>
             <DialogDescription>
-              You've used all your dream generations. Get an extra dream now or upgrade your plan.
+              You've used all your monthly image generations. Upgrade your plan to continue creating dream images.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <Button 
-              onClick={handleBuyExtraDream}
-              disabled={buyingExtraDream}
+              onClick={handleUpgradeForMore}
               className="w-full bg-primary hover:bg-primary/90"
             >
               <Zap className="mr-2 h-4 w-4" />
-              {buyingExtraDream ? "Processing..." : "Buy Extra Dream - £0.24"}
-            </Button>
-            <Button 
-              variant="outline" 
-              onClick={() => {
-                setShowBuyExtraDream(false);
-                navigate("/subscriptions");
-              }}
-              className="w-full"
-            >
               View Subscription Plans
             </Button>
           </div>
