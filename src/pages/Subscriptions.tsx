@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Plus, ImagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -13,14 +13,27 @@ import { SUBSCRIPTION_TIERS, BOLT_ONS } from "@/lib/pricing";
 
 const Subscriptions = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
   const [currentTier, setCurrentTier] = useState<string>("free");
   const [loading, setLoading] = useState(true);
+  const [weeklyUsed, setWeeklyUsed] = useState(0);
+  const [weeklyLimit, setWeeklyLimit] = useState(3);
+  const [purchasingExtraDream, setPurchasingExtraDream] = useState(false);
 
   useEffect(() => {
     fetchProfile();
-  }, []);
+    
+    // Check if returning from successful bolt-on purchase
+    const boltOnSuccess = searchParams.get("bolt_on_success");
+    if (boltOnSuccess === "extra_dream") {
+      toast({
+        title: "Extra dream purchased!",
+        description: "Your generation limit has been increased by 1.",
+      });
+    }
+  }, [searchParams]);
 
   const fetchProfile = async () => {
     try {
@@ -33,17 +46,109 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier")
+        .select("subscription_tier, weekly_generations_used")
         .eq("id", user.id)
         .single();
 
       if (data) {
-        setCurrentTier(data.subscription_tier || "free");
+        const tier = data.subscription_tier || "free";
+        setCurrentTier(tier);
+        setWeeklyUsed(data.weekly_generations_used || 0);
+        
+        // Set limit based on tier
+        if (tier === "free") {
+          setWeeklyLimit(3);
+        } else if (tier === "premium") {
+          setWeeklyLimit(30);
+        } else {
+          setWeeklyLimit(999999);
+        }
       }
     } catch (error) {
       console.error("Error fetching profile:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePurchaseExtraDream = async () => {
+    setPurchasingExtraDream(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        toast({
+          title: "Not authenticated",
+          description: "Please log in to purchase",
+          variant: "destructive",
+        });
+        navigate("/auth");
+        return;
+      }
+
+      if (isNative) {
+        // Handle native IAP for extra dream
+        toast({
+          title: "Opening purchase",
+          description: "Connecting to store...",
+        });
+        
+        const productId = isIOS 
+          ? "com.dreamarai.extra.dream" 
+          : "com.dreamarai.extra.dream";
+        
+        await purchaseProduct(productId);
+        
+        // Decrement usage count (effectively giving them an extra generation)
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const newUsed = Math.max(0, weeklyUsed - 1);
+          await supabase
+            .from("profiles")
+            .update({ weekly_generations_used: newUsed })
+            .eq("id", user.id);
+          
+          setWeeklyUsed(newUsed);
+          
+          toast({
+            title: "Extra dream purchased!",
+            description: "Your generation limit has been increased.",
+          });
+        }
+      } else {
+        // Use Stripe for web
+        const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+          body: {
+            priceId: BOLT_ONS.additionalDream.priceId,
+            boltOnType: "extra_dream",
+          },
+        });
+
+        if (error) throw error;
+
+        if (data?.url) {
+          // Decrement usage count before redirecting (will be confirmed on return)
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const newUsed = Math.max(0, weeklyUsed - 1);
+            await supabase
+              .from("profiles")
+              .update({ weekly_generations_used: newUsed })
+              .eq("id", user.id);
+          }
+          
+          window.open(data.url, "_blank");
+        }
+      }
+    } catch (error: any) {
+      console.error("Error purchasing extra dream:", error);
+      toast({
+        title: "Purchase failed",
+        description: error.message || "Could not complete purchase",
+        variant: "destructive",
+      });
+    } finally {
+      setPurchasingExtraDream(false);
     }
   };
 
@@ -209,6 +314,9 @@ const Subscriptions = () => {
     }
   };
 
+  const isAtLimit = weeklyUsed >= weeklyLimit && currentTier !== "ultra";
+  const generationsRemaining = Math.max(0, weeklyLimit - weeklyUsed);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
@@ -241,6 +349,53 @@ const Subscriptions = () => {
               </Badge>
             )}
           </div>
+
+          {/* Usage Status & Buy Extra Dream */}
+          {currentTier !== "ultra" && (
+            <Card className="mb-6 p-4 bg-card/80 backdrop-blur-sm border-border">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    {currentTier === "free" ? "Weekly" : "Monthly"} Usage
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {weeklyUsed} / {weeklyLimit}
+                    <span className="text-base font-normal text-muted-foreground ml-2">
+                      generations used
+                    </span>
+                  </p>
+                </div>
+                
+                {isAtLimit && (
+                  <Button
+                    onClick={handlePurchaseExtraDream}
+                    disabled={purchasingExtraDream}
+                    className="bg-primary hover:bg-primary/90 shadow-glow"
+                  >
+                    <ImagePlus className="mr-2 h-4 w-4" />
+                    {purchasingExtraDream ? "Processing..." : `Buy Extra Dream - £${BOLT_ONS.additionalDream.price.toFixed(2)}`}
+                  </Button>
+                )}
+                
+                {!isAtLimit && generationsRemaining <= 1 && (
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-yellow-500 border-yellow-500/50">
+                      {generationsRemaining} left
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handlePurchaseExtraDream}
+                      disabled={purchasingExtraDream}
+                    >
+                      <Plus className="mr-1 h-3 w-3" />
+                      Buy Extra
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
 
           <div className="grid md:grid-cols-3 gap-6">
             {plans.map((plan, idx) => {
@@ -322,10 +477,16 @@ const Subscriptions = () => {
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">All Bolt-On Prices</h3>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div className="space-y-1">
+              <div 
+                className={`space-y-1 p-3 rounded-lg cursor-pointer transition-colors ${isAtLimit ? 'bg-primary/10 border border-primary/30 hover:bg-primary/20' : ''}`}
+                onClick={isAtLimit ? handlePurchaseExtraDream : undefined}
+              >
                 <p className="font-medium">Extra Dream</p>
                 <p className="text-2xl font-bold">£{BOLT_ONS.additionalDream.price.toFixed(2)}</p>
                 <p className="text-sm text-muted-foreground">per image</p>
+                {isAtLimit && (
+                  <Badge className="mt-2 bg-primary text-xs">Click to buy</Badge>
+                )}
               </div>
               <div className="space-y-1">
                 <p className="font-medium">Remove Watermark</p>
