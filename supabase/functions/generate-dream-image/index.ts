@@ -121,7 +121,7 @@ serve(async (req) => {
     }
 
     const userId = user.id;
-    const { dreamText, emotion, tags, style, faceUrls, generateVideo, videoLength, hasPaidFace } = await req.json();
+    const { dreamText, emotion, tags, style, faceUrls, generateVideo, videoLength, hasPaidFace, hasExtraDreamCredit } = await req.json();
     
     console.log("Generating dream image for user:", userId);
     console.log("Dream text:", dreamText);
@@ -129,6 +129,7 @@ serve(async (req) => {
     console.log("Style:", style);
     console.log("Face URLs:", faceUrls?.length || 0);
     console.log("Has paid face:", hasPaidFace);
+    console.log("Has extra dream credit:", hasExtraDreamCredit);
 
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
     if (!OPENAI_API_KEY) {
@@ -156,8 +157,8 @@ serve(async (req) => {
       ultra: 999999,
     };
 
-    // Check generation limits (except for ultra)
-    if (tier !== "ultra" && profile.weekly_generations_used >= limits[tier]) {
+    // Check generation limits (except for ultra or if user has extra dream credit)
+    if (tier !== "ultra" && !hasExtraDreamCredit && profile.weekly_generations_used >= limits[tier]) {
       return new Response(
         JSON.stringify({
           error: "Generation limit reached",
