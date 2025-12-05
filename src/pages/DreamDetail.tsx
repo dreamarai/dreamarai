@@ -455,11 +455,6 @@ const DreamDetail = () => {
                     className="w-full h-full object-cover"
                   />
                 )}
-                {dream.has_watermark && !showVideo && (
-                  <div className="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
-                    <span className="text-white/35 text-sm font-light tracking-wide drop-shadow-sm">dreamarai</span>
-                  </div>
-                )}
                 {/* Toggle between image and video */}
                 {dream.ai_video_url && dream.ai_image_url && !videoError && (
                   <div className="absolute bottom-4 right-4 flex gap-2 bg-black/70 backdrop-blur-md rounded-lg p-1.5">
