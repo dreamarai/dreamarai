@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { motion } from "framer-motion";
 import { ArrowLeft, Plus } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface Dream {
   id: string;
@@ -35,13 +36,11 @@ const Dreams = () => {
   useEffect(() => {
     const moodParam = searchParams.get("mood");
     if (moodParam) {
-      // Use lowercase to match filter values
       const validMoods = ["happy", "sad", "scary", "calm", "excited", "romantic"];
       const mood = moodParam.toLowerCase();
       if (validMoods.includes(mood)) {
         setFilters(prev => ({ ...prev, emotions: [mood] }));
       }
-      // Clear the URL param after reading
       setSearchParams({});
     }
   }, []);
@@ -50,7 +49,7 @@ const Dreams = () => {
     fetchDreams();
   }, []);
 
-  const fetchDreams = async () => {
+  const fetchDreams = useCallback(async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
@@ -59,53 +58,23 @@ const Dreams = () => {
         return;
       }
 
-      // First, quickly fetch metadata (no images)
+      // Fetch all dream data in one query - include ai_image_url directly
+      // This is faster than progressive loading for most use cases
       const { data, error } = await supabase
         .from("dreams")
-        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url")
+        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
       
-      // Set dreams immediately with placeholders
-      const dreamsWithoutImages = (data || []).map(d => ({ ...d, ai_image_url: undefined }));
-      setDreams(dreamsWithoutImages);
+      setDreams(data || []);
       setLoading(false);
-      
-      // Then progressively load images in batches
-      if (data && data.length > 0) {
-        await loadImagesProgressively(data.map(d => d.id));
-      }
     } catch (error) {
       console.error("Error fetching dreams:", error);
       setLoading(false);
     }
-  };
-
-  const loadImagesProgressively = async (dreamIds: string[]) => {
-    const batchSize = 4;
-    
-    for (let i = 0; i < dreamIds.length; i += batchSize) {
-      const batchIds = dreamIds.slice(i, i + batchSize);
-      
-      const { data: imageData } = await supabase
-        .from("dreams")
-        .select("id, ai_image_url")
-        .in("id", batchIds);
-      
-      if (imageData) {
-        setDreams(prev => prev.map(dream => {
-          const found = imageData.find(img => img.id === dream.id);
-          return found ? { ...dream, ai_image_url: found.ai_image_url || undefined } : dream;
-        }));
-      }
-      
-      if (i + batchSize < dreamIds.length) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-    }
-  };
+  }, [navigate]);
 
   // Filter and sort dreams
   const filteredDreams = useMemo(() => {
@@ -163,7 +132,6 @@ const Dreams = () => {
         break;
       case "newest":
       default:
-        // Already sorted by newest from DB
         break;
     }
 
@@ -173,13 +141,22 @@ const Dreams = () => {
   const activeFilterCount = filters.emotions.length + (filters.mediaType !== "all" ? 1 : 0);
   const isDateFilterActive = dateFilter.startDate !== null;
 
+  // Skeleton loader grid
+  const SkeletonGrid = () => (
+    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+      {Array.from({ length: 12 }).map((_, i) => (
+        <Skeleton key={i} className="aspect-square rounded-xl" />
+      ))}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
       <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.3 }}
         >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
             <Button variant="ghost" onClick={() => navigate("/")}>
@@ -187,7 +164,6 @@ const Dreams = () => {
               Back
             </Button>
             <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto items-center">
-              {/* Row 1: Calendar, Sort, Filter */}
               <div className="flex gap-2 w-full sm:w-auto justify-center sm:justify-start">
                 <div className="flex-1 sm:flex-none">
                   <DreamCalendarFilter 
@@ -207,7 +183,6 @@ const Dreams = () => {
                   />
                 </div>
               </div>
-              {/* Row 2: New Dream button */}
               <Button
                 onClick={() => navigate("/journal")}
                 className="bg-primary hover:bg-primary/90 shadow-glow w-full sm:w-auto h-9"
@@ -221,9 +196,7 @@ const Dreams = () => {
           <h1 className="text-4xl font-bold mb-8">My Dream Journal</h1>
 
           {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <p className="text-muted-foreground">Loading dreams...</p>
-            </div>
+            <SkeletonGrid />
           ) : dreams.length === 0 ? (
             <Card className="p-12 text-center bg-card/80 backdrop-blur-sm border-border shadow-deep">
               <div className="max-w-md mx-auto space-y-4">
