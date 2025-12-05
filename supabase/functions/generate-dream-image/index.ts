@@ -314,13 +314,13 @@ serve(async (req) => {
 
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
 
-    // Upload image to storage (single copy - watermark applied client-side on download)
+    // Upload image to storage (single copy - watermark applied client-side on download/share)
     const timestamp = Date.now();
     const fileName = `dream_${timestamp}.png`;
     const imageUrl = await uploadImageToStorage(supabase, imageData, userId, fileName);
     console.log("Image uploaded to storage:", imageUrl);
 
-    // Determine watermark status based on tier (applied client-side on download)
+    // Determine watermark status based on tier (applied client-side on download/share)
     const hasWatermark = tier === "free";
 
     // Update user's generation count
