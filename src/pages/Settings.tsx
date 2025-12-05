@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Crown, Lock, Globe, User, Zap } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { toast } from "sonner";
-
+import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
 const Settings = () => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<any>(null);
@@ -46,14 +46,17 @@ const Settings = () => {
     }
   };
 
-  const tierInfo = {
-    free: { name: "Free", color: "text-muted-foreground", limit: 3 },
-    premium: { name: "Premium", color: "text-secondary", limit: 15 },
-    ultra: { name: "Ultra", color: "text-primary", limit: "∞" },
+  const currentTier = (profile?.subscription_tier || "free") as keyof typeof SUBSCRIPTION_TIERS;
+  const tierConfig = SUBSCRIPTION_TIERS[currentTier];
+  
+  const tierColors = {
+    free: "text-muted-foreground",
+    premium: "text-secondary",
+    ultra: "text-primary",
   };
-
-  const currentTier = profile?.subscription_tier || "free";
-  const tierData = tierInfo[currentTier as keyof typeof tierInfo];
+  
+  const tierColor = tierColors[currentTier];
+  const monthlyLimit = tierConfig.limits.imagesPerMonth >= 999999 ? "∞" : tierConfig.limits.imagesPerMonth;
 
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
@@ -76,15 +79,15 @@ const Settings = () => {
                 <div>
                   <Label className="text-sm text-muted-foreground">Current Plan</Label>
                   <div className="flex items-center gap-2 mt-1">
-                    <h3 className={`text-xl font-bold ${tierData.color}`}>
-                      {tierData.name}
+                    <h3 className={`text-xl font-bold ${tierColor}`}>
+                      {tierConfig.name}
                     </h3>
                     <Badge variant="secondary">
-                      {profile.weekly_generations_used}/{tierData.limit} this week
+                      {profile.monthly_generations_used || 0}/{monthlyLimit} this month
                     </Badge>
                   </div>
                 </div>
-                <Zap className={`h-8 w-8 ${tierData.color}`} />
+                <Zap className={`h-8 w-8 ${tierColor}`} />
               </div>
             </Card>
           )}
