@@ -399,64 +399,64 @@ export const HomeDashboard = () => {
               </div>
             </Card>
           </motion.div>
+
+          {/* Sleep Tips */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <Card className="p-5 bg-gradient-to-br from-primary/10 to-accent/10 border-primary/20">
+              <h3 className="text-lg font-semibold mb-3">💡 Sleep Tip</h3>
+              <div className="flex items-center gap-3">
+                <span className="text-3xl">{sleepTips[tipIndex].icon}</span>
+                <p className="text-muted-foreground">{sleepTips[tipIndex].tip}</p>
+              </div>
+            </Card>
+          </motion.div>
+
+          {/* Continue Dreaming */}
+          {lastDream && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.35 }}
+            >
+              <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50 overflow-hidden">
+                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-secondary" />
+                  Continue Your Journey
+                </h3>
+                <div className="flex gap-4">
+                  {lastDream.ai_image_url && (
+                    <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0">
+                      <img
+                        src={lastDream.ai_image_url}
+                        alt={lastDream.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium truncate">{lastDream.title}</h4>
+                    <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                      {lastDream.description.slice(0, 80)}...
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => hasAccess && navigate(`/dream/${lastDream.id}`)}
+                    >
+                      <Sparkles className="h-4 w-4 mr-1" />
+                      View Dream
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </motion.div>
+          )}
         </div>
       </div>
-
-      {/* Sleep Tips */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-      >
-        <Card className="p-5 bg-gradient-to-br from-primary/10 to-accent/10 border-primary/20">
-          <h3 className="text-lg font-semibold mb-3">💡 Sleep Tip</h3>
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">{sleepTips[tipIndex].icon}</span>
-            <p className="text-muted-foreground">{sleepTips[tipIndex].tip}</p>
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* Continue Dreaming */}
-      {lastDream && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
-        >
-          <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50 overflow-hidden">
-            <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-secondary" />
-              Continue Your Journey
-            </h3>
-            <div className="flex gap-4">
-              {lastDream.ai_image_url && (
-                <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0">
-                  <img
-                    src={lastDream.ai_image_url}
-                    alt={lastDream.title}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <h4 className="font-medium truncate">{lastDream.title}</h4>
-                <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-                  {lastDream.description.slice(0, 80)}...
-                </p>
-                <Button
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => navigate(`/dream/${lastDream.id}`)}
-                >
-                  <Sparkles className="h-4 w-4 mr-1" />
-                  View Dream
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </motion.div>
-      )}
     </div>
   );
 };
