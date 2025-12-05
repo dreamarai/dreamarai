@@ -23,9 +23,13 @@ interface Dream {
   created_at: string;
 }
 
+const DREAMS_PER_PAGE = 18;
+
 const Dreams = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filters, setFilters] = useState<DreamFilters>({ emotions: [], mediaType: "all" });
   const [dateFilter, setDateFilter] = useState<DateFilter>({ startDate: null, endDate: null, preset: null });
   const [sortBy, setSortBy] = useState<SortOption>("newest");
@@ -58,23 +62,51 @@ const Dreams = () => {
         return;
       }
 
-      // Fetch all dream data in one query - include ai_image_url directly
-      // This is faster than progressive loading for most use cases
       const { data, error } = await supabase
         .from("dreams")
         .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url")
         .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(DREAMS_PER_PAGE);
 
       if (error) throw error;
       
       setDreams(data || []);
+      setHasMore((data?.length || 0) >= DREAMS_PER_PAGE);
       setLoading(false);
     } catch (error) {
       console.error("Error fetching dreams:", error);
       setLoading(false);
     }
   }, [navigate]);
+
+  const loadMoreDreams = useCallback(async () => {
+    if (loadingMore || !hasMore || dreams.length === 0) return;
+    
+    setLoadingMore(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const lastDream = dreams[dreams.length - 1];
+      const { data, error } = await supabase
+        .from("dreams")
+        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url")
+        .eq("user_id", user.id)
+        .lt("created_at", lastDream.created_at)
+        .order("created_at", { ascending: false })
+        .limit(DREAMS_PER_PAGE);
+
+      if (error) throw error;
+      
+      setDreams(prev => [...prev, ...(data || [])]);
+      setHasMore((data?.length || 0) >= DREAMS_PER_PAGE);
+    } catch (error) {
+      console.error("Error loading more dreams:", error);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [dreams, loadingMore, hasMore]);
 
   // Filter and sort dreams
   const filteredDreams = useMemo(() => {
@@ -233,15 +265,28 @@ const Dreams = () => {
               </div>
             </Card>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
-              {filteredDreams.map((dream) => (
-                <DreamCard
-                  key={dream.id}
-                  dream={dream}
-                  onClick={() => navigate(`/dream/${dream.id}`)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+                {filteredDreams.map((dream) => (
+                  <DreamCard
+                    key={dream.id}
+                    dream={dream}
+                    onClick={() => navigate(`/dream/${dream.id}`)}
+                  />
+                ))}
+              </div>
+              {hasMore && filters.emotions.length === 0 && filters.mediaType === "all" && !isDateFilterActive && (
+                <div className="flex justify-center mt-6">
+                  <Button 
+                    variant="outline" 
+                    onClick={loadMoreDreams}
+                    disabled={loadingMore}
+                  >
+                    {loadingMore ? "Loading..." : "Load More Dreams"}
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </motion.div>
       </div>
