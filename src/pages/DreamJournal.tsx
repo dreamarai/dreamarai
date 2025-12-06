@@ -7,6 +7,7 @@ import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
 import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
 import { DreamStreak } from "@/components/DreamStreak";
+import { BannerAd } from "@/components/BannerAd";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift } from "lucide-react";
@@ -629,6 +630,11 @@ const DreamJournal = () => {
                 <Wand2 className="mr-2 h-4 w-4" />
                 {generating ? "Generating..." : "Generate Dream Image"}
               </Button>
+
+              {/* Banner ad for free users */}
+              {userTier === "free" && (
+                <BannerAd className="mt-4" />
+              )}
             </div>
           </Card>
         </motion.div>
