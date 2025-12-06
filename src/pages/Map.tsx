@@ -24,12 +24,31 @@ const Map = () => {
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
+  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const feedRefetchRef = useRef<(() => Promise<void>) | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const touchStartY = useRef(0);
   const isPulling = useRef(false);
 
   const { countryData, trendingTags, globalTrends, moodTrends, globalMoodTrends, isLoading, refetchAll } = useCountryTrends(selectedCountry);
+
+  // Fetch user subscription tier
+  useEffect(() => {
+    const fetchUserTier = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('subscription_tier')
+          .eq('id', user.id)
+          .single();
+        if (profile) {
+          setSubscriptionTier(profile.subscription_tier || 'free');
+        }
+      }
+    };
+    fetchUserTier();
+  }, []);
 
   // Detect user's country on mount
   useEffect(() => {
@@ -264,8 +283,10 @@ const Map = () => {
               <span>More dreams</span>
             </div>
 
-            {/* Banner ad below map */}
-            <BannerAd adSlot="world-map-banner" className="mb-6" />
+            {/* Banner ad below map - free users only */}
+            {subscriptionTier === "free" && (
+              <BannerAd adSlot="world-map-banner" className="mb-6" />
+            )}
 
             {/* Trending Section */}
             <div className="grid md:grid-cols-2 gap-4 mb-6">
