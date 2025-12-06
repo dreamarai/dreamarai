@@ -139,7 +139,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used")
+      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used, streak_face_insertions")
       .eq("id", userId)
       .single();
 
@@ -182,12 +182,25 @@ serve(async (req) => {
 
     const emotionDesc = emotionDescriptors[emotion as string] || "natural lighting";
     
+    // Check if user has free streak face insertions (free tier only)
+    const hasStreakFaces = tier === "free" && (profile.streak_face_insertions || 0) > 0;
+    
     // Determine if face insertion is allowed
     const canUseFace = faceUrls && faceUrls.length > 0 && (
       tier === "ultra" || // Ultra gets free face insertion
       hasPaidFace || // User paid for face bolt-on
-      profile.face_feature_unlocked // Legacy unlock
+      profile.face_feature_unlocked || // Legacy unlock
+      hasStreakFaces // Free user with streak-earned faces
     );
+
+    // If using streak face insertion, decrement the counter
+    if (canUseFace && hasStreakFaces && !hasPaidFace && !profile.face_feature_unlocked) {
+      console.log("Using streak face insertion, decrementing counter");
+      await supabase
+        .from("profiles")
+        .update({ streak_face_insertions: (profile.streak_face_insertions || 1) - 1 })
+        .eq("id", userId);
+    }
 
     const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
     

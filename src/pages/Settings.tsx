@@ -9,8 +9,10 @@ import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
 import { ArrowLeft, Crown, Lock, Globe, User, Zap } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
+import { DreamStreak } from "@/components/DreamStreak";
 import { toast } from "sonner";
 import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
+
 const Settings = () => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<any>(null);
@@ -48,6 +50,7 @@ const Settings = () => {
 
   const currentTier = (profile?.subscription_tier || "free") as keyof typeof SUBSCRIPTION_TIERS;
   const tierConfig = SUBSCRIPTION_TIERS[currentTier];
+  const isFreeUser = currentTier === "free";
   
   const tierColors = {
     free: "text-muted-foreground",
@@ -74,22 +77,36 @@ const Settings = () => {
           <h1 className="text-3xl font-bold mb-6">Settings</h1>
 
           {!loading && profile && (
-            <Card className="p-6 bg-card/80 backdrop-blur-sm border-border mb-4 shadow-deep">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-sm text-muted-foreground">Current Plan</Label>
-                  <div className="flex items-center gap-2 mt-1">
-                    <h3 className={`text-xl font-bold ${tierColor}`}>
-                      {tierConfig.name}
-                    </h3>
-                    <Badge variant="secondary">
-                      {profile.monthly_generations_used || 0}/{monthlyLimit} this month
-                    </Badge>
+            <>
+              <Card className="p-6 bg-card/80 backdrop-blur-sm border-border mb-4 shadow-deep">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm text-muted-foreground">Current Plan</Label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <h3 className={`text-xl font-bold ${tierColor}`}>
+                        {tierConfig.name}
+                      </h3>
+                      <Badge variant="secondary">
+                        {profile.monthly_generations_used || 0}/{monthlyLimit} this month
+                      </Badge>
+                    </div>
                   </div>
+                  <Zap className={`h-8 w-8 ${tierColor}`} />
                 </div>
-                <Zap className={`h-8 w-8 ${tierColor}`} />
-              </div>
-            </Card>
+              </Card>
+
+              {/* Dream Streak - Free Users Only */}
+              {isFreeUser && (
+                <div className="mb-4">
+                  <DreamStreak
+                    streakCount={profile.dream_streak_count || 0}
+                    streakFaceInsertions={profile.streak_face_insertions || 0}
+                    lastDreamDate={profile.last_dream_date}
+                    variant="full"
+                  />
+                </div>
+              )}
+            </>
           )}
 
           <Card 
