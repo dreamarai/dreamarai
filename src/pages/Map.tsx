@@ -11,6 +11,7 @@ import { useCountryTrends, codeToCountryName } from "@/hooks/useCountryTrends";
 import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { BannerAd } from "@/components/BannerAd";
 
 const Map = () => {
   const navigate = useNavigate();
@@ -262,6 +263,9 @@ const Map = () => {
               </div>
               <span>More dreams</span>
             </div>
+
+            {/* Banner ad below map */}
+            <BannerAd adSlot="world-map-banner" className="mb-6" />
 
             {/* Trending Section */}
             <div className="grid md:grid-cols-2 gap-4 mb-6">
