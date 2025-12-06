@@ -6,12 +6,13 @@ import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
 import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
+import { VideoAdOverlay } from "@/components/VideoAdOverlay";
 import { DreamStreak } from "@/components/DreamStreak";
 import { BannerAd } from "@/components/BannerAd";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
@@ -20,6 +21,16 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
 import { BOLT_ONS } from "@/lib/pricing";
+
+interface GenerationResult {
+  imageUrl: string;
+  imageUrlOriginal?: string;
+  videoUrl?: string;
+  hasWatermark: boolean;
+  tier: string;
+  tags: string[];
+  title: string;
+}
 
 const DreamJournal = () => {
   const navigate = useNavigate();
@@ -38,6 +49,9 @@ const DreamJournal = () => {
   const [description, setDescription] = useState(recreateData?.description || "");
   const [emotion, setEmotion] = useState(recreateData?.emotion || 50);
   const [generating, setGenerating] = useState(false);
+  const [showVideoAd, setShowVideoAd] = useState(false);
+  const [generationComplete, setGenerationComplete] = useState(false);
+  const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [imageStyle, setImageStyle] = useState<"animated" | "real">(recreateData?.imageStyle || "animated");
@@ -180,6 +194,29 @@ const DreamJournal = () => {
     }
   };
 
+  // Handle ad completion - navigate to result
+  const handleAdComplete = useCallback(() => {
+    if (generationResult) {
+      setShowVideoAd(false);
+      setGenerating(false);
+      setGenerationComplete(false);
+      navigate("/dream-result", {
+        state: {
+          imageUrl: generationResult.imageUrl,
+          imageUrlOriginal: generationResult.imageUrlOriginal,
+          videoUrl: generationResult.videoUrl,
+          hasWatermark: generationResult.hasWatermark,
+          tier: generationResult.tier,
+          dreamText: description,
+          emotion: emotion.toString(),
+          tags: generationResult.tags,
+          title: generationResult.title,
+        },
+      });
+      setGenerationResult(null);
+    }
+  }, [generationResult, description, emotion, navigate]);
+
   const handleGenerateImage = async () => {
     if (!description) {
       toast({
@@ -201,6 +238,14 @@ const DreamJournal = () => {
     }
 
     setGenerating(true);
+    setGenerationComplete(false);
+    setGenerationResult(null);
+    
+    // Show video ad for free users
+    if (userTier === "free") {
+      setShowVideoAd(true);
+    }
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
@@ -302,6 +347,7 @@ const DreamJournal = () => {
           // Show buy extra dream option for free/premium users
           setShowBuyExtraDream(true);
           setGenerating(false);
+          setShowVideoAd(false);
           return;
         }
         throw new Error(errorData?.error || `Request failed with status ${response.status}`);
@@ -315,22 +361,40 @@ const DreamJournal = () => {
           description: data.message || data.error,
           variant: "destructive",
         });
+        setShowVideoAd(false);
         return;
       }
 
-      navigate("/dream-result", {
-        state: {
-          imageUrl: data.imageUrl,
-          imageUrlOriginal: data.imageUrlOriginal,
-          videoUrl: data.videoUrl,
-          hasWatermark: data.hasWatermark,
-          tier: data.tier,
-          dreamText: description,
-          emotion: emotion.toString(),
-          tags: tagsArray,
-          title: finalTitle,
-        },
-      });
+      // Store the result
+      const result: GenerationResult = {
+        imageUrl: data.imageUrl,
+        imageUrlOriginal: data.imageUrlOriginal,
+        videoUrl: data.videoUrl,
+        hasWatermark: data.hasWatermark,
+        tier: data.tier,
+        tags: tagsArray,
+        title: finalTitle,
+      };
+      
+      setGenerationResult(result);
+      setGenerationComplete(true);
+
+      // If not showing video ad (premium/ultra), navigate immediately
+      if (userTier !== "free") {
+        navigate("/dream-result", {
+          state: {
+            imageUrl: data.imageUrl,
+            imageUrlOriginal: data.imageUrlOriginal,
+            videoUrl: data.videoUrl,
+            hasWatermark: data.hasWatermark,
+            tier: data.tier,
+            dreamText: description,
+            emotion: emotion.toString(),
+            tags: tagsArray,
+            title: finalTitle,
+          },
+        });
+      }
     } catch (error: any) {
       console.error("Error generating dream image:", error);
       toast({
@@ -338,8 +402,11 @@ const DreamJournal = () => {
         description: error.message || "Could not generate dream image",
         variant: "destructive",
       });
+      setShowVideoAd(false);
     } finally {
-      setGenerating(false);
+      if (userTier !== "free") {
+        setGenerating(false);
+      }
     }
   };
 
@@ -444,7 +511,19 @@ const DreamJournal = () => {
 
   return (
     <>
-      {generating && <DreamLoadingAnimation hasFaces={insertFace && selectedFaces.length > 0} />}
+      {/* Video ad overlay for free users */}
+      {showVideoAd && userTier === "free" && (
+        <VideoAdOverlay 
+          onAdComplete={handleAdComplete}
+          adDurationSeconds={15}
+          isGenerationComplete={generationComplete}
+        />
+      )}
+      
+      {/* Standard loading animation for paid users */}
+      {generating && userTier !== "free" && (
+        <DreamLoadingAnimation hasFaces={insertFace && selectedFaces.length > 0} />
+      )}
       
       <div className="min-h-screen bg-gradient-nebula p-4">
         <div className="max-w-2xl mx-auto">
