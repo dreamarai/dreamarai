@@ -67,7 +67,7 @@ export const DreamStreak = ({
           <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/30">
             <Gift className="h-4 w-4 text-emerald-400" />
             <span className="text-sm text-emerald-300 font-medium">
-              {streakFaceInsertions} free face{streakFaceInsertions > 1 ? 's' : ''} earned!
+              1 free face available today!
             </span>
           </div>
         )}
@@ -75,18 +75,22 @@ export const DreamStreak = ({
         {!isEarning ? (
           <div className="space-y-2">
             <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground">Progress to free faces</span>
+              <span className="text-muted-foreground">Progress to daily free faces</span>
               <span className="text-orange-300">{daysUntilFree} day{daysUntilFree > 1 ? 's' : ''} left</span>
             </div>
             <Progress value={progressValue} className="h-2 bg-muted/50" />
             <p className="text-xs text-muted-foreground">
-              Log a dream daily for 5 days to start earning free face insertions!
+              Log a dream daily for 5 days to unlock 1 free face insertion per day!
             </p>
+          </div>
+        ) : streakFaceInsertions === 0 ? (
+          <div className="text-sm text-amber-400">
+            <p>You've used today's free face. Log a dream tomorrow to get another!</p>
           </div>
         ) : (
           <div className="flex items-center gap-2 text-sm text-emerald-400">
             <Sparkles className="h-4 w-4" />
-            <span>Earning 1 free face per day! Keep it up!</span>
+            <span>1 free face per day while you maintain your streak!</span>
           </div>
         )}
       </motion.div>
@@ -117,7 +121,7 @@ export const DreamStreak = ({
         </div>
       </div>
 
-      {/* Free faces earned */}
+      {/* Free face available today */}
       {streakFaceInsertions > 0 && (
         <motion.div 
           initial={{ scale: 0.9, opacity: 0 }}
@@ -127,14 +131,14 @@ export const DreamStreak = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Gift className="h-5 w-5 text-emerald-400" />
-              <span className="font-semibold text-emerald-300">Free Face Insertions Earned</span>
+              <span className="font-semibold text-emerald-300">Free Face Available Today!</span>
             </div>
             <Badge className="bg-emerald-500 text-white text-lg px-3">
-              {streakFaceInsertions}
+              1
             </Badge>
           </div>
           <p className="text-xs text-emerald-400/80 mt-1">
-            Use these on any dream generation!
+            Use it on your next dream with faces!
           </p>
         </motion.div>
       )}
@@ -145,7 +149,7 @@ export const DreamStreak = ({
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground flex items-center gap-2">
               <Calendar className="h-4 w-4" />
-              Days until free faces
+              Days until daily free faces
             </span>
             <Badge variant="outline" className="bg-orange-500/20 border-orange-500/40">
               {daysUntilFree} more day{daysUntilFree > 1 ? 's' : ''}
@@ -158,8 +162,20 @@ export const DreamStreak = ({
           </div>
           <p className="text-sm text-muted-foreground bg-muted/30 p-3 rounded-lg">
             🎯 <strong>Goal:</strong> Log a dream every day for 5 consecutive days. 
-            After that, each additional day earns you 1 free face insertion!
+            After that, you get 1 free face insertion per day while maintaining your streak!
           </p>
+        </div>
+      ) : streakFaceInsertions === 0 ? (
+        <div className="p-4 rounded-xl bg-amber-500/20 border border-amber-500/40">
+          <div className="flex items-center gap-3">
+            <Calendar className="h-6 w-6 text-amber-400" />
+            <div>
+              <p className="font-semibold text-amber-300">Today's free face used!</p>
+              <p className="text-sm text-amber-400/80">
+                Log a dream tomorrow to get another free face insertion.
+              </p>
+            </div>
+          </div>
         </div>
       ) : (
         <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border border-emerald-500/40">
@@ -171,9 +187,9 @@ export const DreamStreak = ({
               <Sparkles className="h-6 w-6 text-emerald-400" />
             </motion.div>
             <div>
-              <p className="font-semibold text-emerald-300">You're earning free faces!</p>
+              <p className="font-semibold text-emerald-300">1 free face per day!</p>
               <p className="text-sm text-emerald-400/80">
-                Each day you log a dream = 1 free face insertion. Don't break the streak!
+                Maintain your streak to keep getting daily free faces.
               </p>
             </div>
           </div>

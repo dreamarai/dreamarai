@@ -611,7 +611,7 @@ const DreamJournal = () => {
                       <div className="mt-3 p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/30">
                         <p className="text-xs text-emerald-400 flex items-center gap-2">
                           <Flame className="h-3 w-3" />
-                          Using 1 of {streakData.streakFaceInsertions} free streak face insertions
+                          Using today's free streak face insertion
                         </p>
                       </div>
                     )}
