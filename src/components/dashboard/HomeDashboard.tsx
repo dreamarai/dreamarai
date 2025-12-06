@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Minus, Sparkles, Lightbulb, AlertCircle, Crown, Lock } from "lucide-react";
 import { format, subDays, startOfDay, isSameDay } from "date-fns";
 import { hasDashboardAccess } from "@/lib/pricing";
+import { BannerAd } from "@/components/BannerAd";
 
 interface Dream {
   id: string;
@@ -457,6 +458,11 @@ export const HomeDashboard = () => {
           )}
         </div>
       </div>
+
+      {/* Banner ad for free users */}
+      {subscriptionTier === "free" && (
+        <BannerAd adSlot="home-dashboard-banner" />
+      )}
     </div>
   );
 };
