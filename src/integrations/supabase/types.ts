@@ -135,12 +135,14 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           date_of_birth: string | null
+          dream_streak_count: number | null
           ethnicity: string | null
           face_feature_unlocked: boolean | null
           first_name: string | null
           free_videos_remaining: number | null
           has_ads: boolean | null
           id: string
+          last_dream_date: string | null
           last_name: string | null
           monthly_face_insertions_used: number | null
           monthly_generations_used: number | null
@@ -148,6 +150,7 @@ export type Database = {
           monthly_videos_used: number | null
           notification_time: string | null
           sex: string | null
+          streak_face_insertions: number | null
           subscription_tier:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
@@ -159,12 +162,14 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           date_of_birth?: string | null
+          dream_streak_count?: number | null
           ethnicity?: string | null
           face_feature_unlocked?: boolean | null
           first_name?: string | null
           free_videos_remaining?: number | null
           has_ads?: boolean | null
           id: string
+          last_dream_date?: string | null
           last_name?: string | null
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
@@ -172,6 +177,7 @@ export type Database = {
           monthly_videos_used?: number | null
           notification_time?: string | null
           sex?: string | null
+          streak_face_insertions?: number | null
           subscription_tier?:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
@@ -183,12 +189,14 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           date_of_birth?: string | null
+          dream_streak_count?: number | null
           ethnicity?: string | null
           face_feature_unlocked?: boolean | null
           first_name?: string | null
           free_videos_remaining?: number | null
           has_ads?: boolean | null
           id?: string
+          last_dream_date?: string | null
           last_name?: string | null
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
@@ -196,6 +204,7 @@ export type Database = {
           monthly_videos_used?: number | null
           notification_time?: string | null
           sex?: string | null
+          streak_face_insertions?: number | null
           subscription_tier?:
             | Database["public"]["Enums"]["subscription_tier"]
             | null

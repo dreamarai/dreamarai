@@ -6,13 +6,15 @@ import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
 import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
+import { DreamStreak } from "@/components/DreamStreak";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
@@ -44,6 +46,11 @@ const DreamJournal = () => {
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
   const [hasPaidFace, setHasPaidFace] = useState(false);
   const [showBuyExtraDream, setShowBuyExtraDream] = useState(false);
+  const [streakData, setStreakData] = useState({
+    streakCount: 0,
+    streakFaceInsertions: 0,
+    lastDreamDate: null as string | null,
+  });
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -70,13 +77,18 @@ const DreamJournal = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier, face_feature_unlocked")
+        .select("subscription_tier, face_feature_unlocked, dream_streak_count, streak_face_insertions, last_dream_date")
         .eq("id", user.id)
         .single();
 
       if (profile) {
         setUserTier(profile.subscription_tier || "free");
         setFaceFeatureUnlocked(profile.face_feature_unlocked || false);
+        setStreakData({
+          streakCount: profile.dream_streak_count || 0,
+          streakFaceInsertions: profile.streak_face_insertions || 0,
+          lastDreamDate: profile.last_dream_date,
+        });
       }
     } catch (error) {
       console.error("Error checking user tier:", error);
@@ -98,6 +110,12 @@ const DreamJournal = () => {
     
     // If already paid for this session or feature unlocked
     if (hasPaidFace || faceFeatureUnlocked) {
+      setInsertFace(checked);
+      return;
+    }
+
+    // Check if free user has streak-earned free face insertions
+    if (userTier === "free" && streakData.streakFaceInsertions > 0) {
       setInsertFace(checked);
       return;
     }
@@ -543,6 +561,17 @@ const DreamJournal = () => {
 
               <div className="space-y-4">
                 <Label className="mb-3 block">Insert Face</Label>
+                
+                {/* Show streak info for free users */}
+                {userTier === "free" && (
+                  <DreamStreak
+                    streakCount={streakData.streakCount}
+                    streakFaceInsertions={streakData.streakFaceInsertions}
+                    lastDreamDate={streakData.lastDreamDate}
+                    variant="compact"
+                  />
+                )}
+
                 <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
                   <div className="flex items-center gap-3">
                     <Users className="h-5 w-5 text-primary" />
@@ -553,6 +582,13 @@ const DreamJournal = () => {
                       <p className="text-xs text-muted-foreground">
                         {userTier === "ultra" 
                           ? "Free with Ultra"
+                          : userTier === "free" && streakData.streakFaceInsertions > 0
+                          ? (
+                            <span className="flex items-center gap-1 text-emerald-400">
+                              <Gift className="h-3 w-3" />
+                              {streakData.streakFaceInsertions} free from streak!
+                            </span>
+                          )
                           : hasPaidFace || faceFeatureUnlocked
                           ? "Include specific people"
                           : "£0.99 per image"}
@@ -565,12 +601,20 @@ const DreamJournal = () => {
                   />
                 </div>
                 
-                {insertFace && (userTier === "ultra" || hasPaidFace || faceFeatureUnlocked) && (
+                {insertFace && (userTier === "ultra" || hasPaidFace || faceFeatureUnlocked || (userTier === "free" && streakData.streakFaceInsertions > 0)) && (
                   <div className="mt-4">
                     <FaceSelector 
                       selectedFaces={selectedFaces}
                       onFacesChange={setSelectedFaces}
                     />
+                    {userTier === "free" && streakData.streakFaceInsertions > 0 && (
+                      <div className="mt-3 p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/30">
+                        <p className="text-xs text-emerald-400 flex items-center gap-2">
+                          <Flame className="h-3 w-3" />
+                          Using 1 of {streakData.streakFaceInsertions} free streak face insertions
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 
