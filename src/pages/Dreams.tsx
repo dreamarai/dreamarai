@@ -7,6 +7,7 @@ import { DreamCard } from "@/components/DreamCard";
 import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
 import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
+import { BannerAd } from "@/components/BannerAd";
 import { motion } from "framer-motion";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,6 +34,7 @@ const Dreams = () => {
   const [filters, setFilters] = useState<DreamFilters>({ emotions: [], mediaType: "all" });
   const [dateFilter, setDateFilter] = useState<DateFilter>({ startDate: null, endDate: null, preset: null });
   const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -51,7 +53,22 @@ const Dreams = () => {
 
   useEffect(() => {
     fetchDreams();
+    fetchUserTier();
   }, []);
+
+  const fetchUserTier = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('subscription_tier')
+        .eq('id', user.id)
+        .single();
+      if (profile) {
+        setSubscriptionTier(profile.subscription_tier || 'free');
+      }
+    }
+  };
 
   const fetchDreams = useCallback(async () => {
     try {
@@ -224,6 +241,11 @@ const Dreams = () => {
               </Button>
             </div>
           </div>
+
+          {/* Banner ad for free users */}
+          {subscriptionTier === "free" && (
+            <BannerAd adSlot="dreams-page-banner" className="mb-6" />
+          )}
 
           <h1 className="text-4xl font-bold mb-8">My Dream Journal</h1>
 
