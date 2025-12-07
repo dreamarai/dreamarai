@@ -219,35 +219,44 @@ serve(async (req) => {
     }
 
     let imageData: string;
-    let usedModel = "gpt-image-1";
+    let usedModel = "lovable-ai";
 
-    // Try Lovable AI image generation with face reference if we have faces
+    // Always try Lovable AI first (free usage included)
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
-    if (canUseFace && faceUrls && faceUrls.length > 0 && LOVABLE_API_KEY) {
-      console.log("Using Lovable AI for face-referenced image generation with", faceUrls.length, "faces");
-      
+    if (LOVABLE_API_KEY) {
       const stylePrompt = style === "real" 
         ? `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`
         : `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
       
-      const faceInstruction = faceUrls.length === 1 
-        ? "The main person in this scene MUST look exactly like the person in the reference photo - same face, same features, same likeness."
-        : `Feature exactly ${faceUrls.length} distinct people who look EXACTLY like the people in the reference photos - maintain accurate likeness for each person.`;
+      // Build the prompt based on whether we have faces
+      let fullPrompt: string;
+      const messageContent: any[] = [];
       
-      const fullPrompt = `${dreamText}. ${tagString}${faceInstruction} ${stylePrompt}`;
-      
-      // Build message content with face images
-      const messageContent: any[] = [
-        { type: "text", text: fullPrompt }
-      ];
-      
-      for (const faceUrl of faceUrls) {
-        messageContent.push({
-          type: "image_url",
-          image_url: { url: faceUrl }
-        });
+      if (canUseFace && faceUrls && faceUrls.length > 0) {
+        console.log("Using Lovable AI with face reference:", faceUrls.length, "faces");
+        
+        const faceInstruction = faceUrls.length === 1 
+          ? "The main person in this scene MUST look exactly like the person in the reference photo - same face, same features, same likeness."
+          : `Feature exactly ${faceUrls.length} distinct people who look EXACTLY like the people in the reference photos - maintain accurate likeness for each person.`;
+        
+        fullPrompt = `${dreamText}. ${tagString}${faceInstruction} ${stylePrompt}`;
+        
+        messageContent.push({ type: "text", text: fullPrompt });
+        
+        for (const faceUrl of faceUrls) {
+          messageContent.push({
+            type: "image_url",
+            image_url: { url: faceUrl }
+          });
+        }
+      } else {
+        console.log("Using Lovable AI for image generation (no faces)");
+        fullPrompt = `Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
+        messageContent.push({ type: "text", text: fullPrompt });
       }
+      
+      console.log("Lovable AI prompt:", fullPrompt.substring(0, 300) + "...");
       
       try {
         const lovableResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -270,7 +279,8 @@ serve(async (req) => {
           if (generatedImage) {
             console.log("Lovable AI image generated successfully");
             imageData = generatedImage;
-            usedModel = "lovable-ai";
+          } else {
+            console.log("Lovable AI response had no image");
           }
         } else {
           const errText = await lovableResponse.text();
