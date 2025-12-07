@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/select";
 import { ArrowUpDown } from "lucide-react";
 
-export type SortOption = "newest" | "oldest" | "happy-to-scary" | "scary-to-happy";
+export type SortOption = "newest" | "oldest" | "happy-to-scary" | "scary-to-happy" | "most-likes" | "least-likes";
 
 interface DreamSortProps {
   value: SortOption;
@@ -17,6 +17,8 @@ interface DreamSortProps {
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest" },
   { value: "oldest", label: "Oldest" },
+  { value: "most-likes", label: "Most ❤️" },
+  { value: "least-likes", label: "Least ❤️" },
   { value: "happy-to-scary", label: "😊→😱" },
   { value: "scary-to-happy", label: "😱→😊" },
 ];

@@ -22,6 +22,7 @@ interface Dream {
   ai_video_url?: string;
   has_watermark?: boolean;
   created_at: string;
+  likes_count?: number;
 }
 
 const DREAMS_PER_PAGE = 18;
@@ -88,7 +89,26 @@ const Dreams = () => {
 
       if (error) throw error;
       
-      setDreams(data || []);
+      // Fetch like counts for all dreams
+      const dreamIds = (data || []).map(d => d.id);
+      const { data: likesData } = await supabase
+        .from("dream_likes")
+        .select("dream_id")
+        .in("dream_id", dreamIds);
+      
+      // Count likes per dream
+      const likeCounts: Record<string, number> = {};
+      (likesData || []).forEach(like => {
+        likeCounts[like.dream_id] = (likeCounts[like.dream_id] || 0) + 1;
+      });
+      
+      // Merge likes into dreams
+      const dreamsWithLikes = (data || []).map(dream => ({
+        ...dream,
+        likes_count: likeCounts[dream.id] || 0
+      }));
+      
+      setDreams(dreamsWithLikes);
       setHasMore((data?.length || 0) >= DREAMS_PER_PAGE);
       setLoading(false);
     } catch (error) {
@@ -116,7 +136,24 @@ const Dreams = () => {
 
       if (error) throw error;
       
-      setDreams(prev => [...prev, ...(data || [])]);
+      // Fetch like counts for new dreams
+      const dreamIds = (data || []).map(d => d.id);
+      const { data: likesData } = await supabase
+        .from("dream_likes")
+        .select("dream_id")
+        .in("dream_id", dreamIds);
+      
+      const likeCounts: Record<string, number> = {};
+      (likesData || []).forEach(like => {
+        likeCounts[like.dream_id] = (likeCounts[like.dream_id] || 0) + 1;
+      });
+      
+      const dreamsWithLikes = (data || []).map(dream => ({
+        ...dream,
+        likes_count: likeCounts[dream.id] || 0
+      }));
+      
+      setDreams(prev => [...prev, ...dreamsWithLikes]);
       setHasMore((data?.length || 0) >= DREAMS_PER_PAGE);
     } catch (error) {
       console.error("Error loading more dreams:", error);
@@ -167,6 +204,16 @@ const Dreams = () => {
       case "oldest":
         result = [...result].sort((a, b) => 
           new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+        break;
+      case "most-likes":
+        result = [...result].sort((a, b) => 
+          (b.likes_count || 0) - (a.likes_count || 0)
+        );
+        break;
+      case "least-likes":
+        result = [...result].sort((a, b) => 
+          (a.likes_count || 0) - (b.likes_count || 0)
         );
         break;
       case "happy-to-scary":

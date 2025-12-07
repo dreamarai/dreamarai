@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { useState, memo } from "react";
-import { Play } from "lucide-react";
+import { Play, Heart } from "lucide-react";
 
 interface DreamCardProps {
   dream: {
@@ -10,6 +10,7 @@ interface DreamCardProps {
     ai_image_url?: string;
     ai_video_url?: string;
     has_watermark?: boolean;
+    likes_count?: number;
   };
   onClick?: () => void;
 }
@@ -60,6 +61,14 @@ export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
         {dream.has_watermark && (imageLoaded || isBase64) && (
           <div className="absolute bottom-2 left-0 right-0 flex justify-center pointer-events-none">
             <span className="text-white/35 text-[8px] font-light tracking-wide drop-shadow-sm">dreamarai</span>
+          </div>
+        )}
+        
+        {/* Likes indicator */}
+        {dream.likes_count !== undefined && dream.likes_count > 0 && (imageLoaded || isBase64) && (
+          <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm rounded-md px-2 py-1 flex items-center gap-1">
+            <Heart className="h-3 w-3 text-red-500 fill-red-500" />
+            <span className="text-white text-xs font-medium">{dream.likes_count}</span>
           </div>
         )}
         
