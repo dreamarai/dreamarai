@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
 interface PublicDream {
   id: string;
@@ -139,6 +140,10 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
     if (lastTap && lastTap.id === dream.id && now - lastTap.time < 300) {
       // Double tap detected - like if not already liked
       if (!dream.user_has_liked) {
+        // Trigger haptic feedback
+        Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {
+          // Haptics not available (web browser) - silently ignore
+        });
         handleLike(dream.id, false);
         // Show heart animation
         setDoubleTapHeart(dream.id);
