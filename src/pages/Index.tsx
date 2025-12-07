@@ -116,7 +116,7 @@ const Index = () => {
           
           <div className="space-y-4">
             <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
-              Dreamarai
+              dreamarai
             </h1>
             <p className="text-xl text-muted-foreground max-w-lg mx-auto leading-relaxed">
               Transform your dreams into stunning visual art with AI. Record, visualize, and explore the cosmos of your subconscious.
@@ -206,7 +206,7 @@ const Index = () => {
           <div className="flex items-center justify-between mb-12">
             <img src={logo} alt="Dreamarai" className="h-12 w-12 md:h-16 md:w-16 rounded-3xl" />
             <div className="text-center">
-              <h1 className="text-2xl md:text-4xl font-bold">Dreamarai</h1>
+              <h1 className="text-2xl md:text-4xl font-bold">dreamarai</h1>
               <p className="text-sm md:text-base text-muted-foreground">Welcome back, dreamer</p>
             </div>
             <Button
