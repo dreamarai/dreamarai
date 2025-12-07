@@ -102,8 +102,16 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
           .insert({ dream_id: dreamId, user_id: currentUserId });
       }
     },
-    onSuccess: () => {
+    onSuccess: (_, { dreamId, isLiked }) => {
       queryClient.invalidateQueries({ queryKey: ['public-dreams'] });
+      // Update selectedDream if it's the one being liked
+      if (selectedDream && selectedDream.id === dreamId) {
+        setSelectedDream(prev => prev ? {
+          ...prev,
+          user_has_liked: !isLiked,
+          likes_count: isLiked ? prev.likes_count - 1 : prev.likes_count + 1
+        } : null);
+      }
     },
     onError: (error) => {
       toast.error(error.message || 'Failed to like dream');
