@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -528,6 +528,60 @@ const DreamDetail = () => {
                   ))}
                 </div>
               )}
+
+              {/* Public/Private Toggle */}
+              <Card className="p-4 bg-card/50 border-border">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-start gap-3">
+                    {dream.is_public ? (
+                      <Globe className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <Lock className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="text-sm font-medium">
+                        {dream.is_public ? "Public Dream" : "Private Dream"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {dream.is_public 
+                          ? "Visible on the worldwide dream feed" 
+                          : "Only you can see this dream"}
+                      </p>
+                    </div>
+                  </div>
+                  <Button 
+                    size="sm" 
+                    variant={dream.is_public ? "outline" : "default"}
+                    onClick={async () => {
+                      try {
+                        const { error } = await supabase
+                          .from("dreams")
+                          .update({ is_public: !dream.is_public })
+                          .eq("id", id);
+                        
+                        if (error) throw error;
+                        
+                        setDream((prev: any) => ({ ...prev, is_public: !prev.is_public }));
+                        toast({
+                          title: dream.is_public ? "Dream is now private" : "Dream is now public!",
+                          description: dream.is_public 
+                            ? "Removed from the worldwide feed" 
+                            : "Your dream is now visible on the worldwide feed",
+                        });
+                      } catch (error) {
+                        console.error("Error updating dream:", error);
+                        toast({
+                          title: "Error",
+                          description: "Could not update dream visibility",
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                  >
+                    {dream.is_public ? "Make Private" : "Share Publicly"}
+                  </Button>
+                </div>
+              </Card>
 
               {/* Bolt-on Options */}
               <div className="space-y-3 pt-4">
