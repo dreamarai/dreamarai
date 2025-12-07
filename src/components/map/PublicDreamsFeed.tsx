@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, Globe, MapPin, X } from 'lucide-react';
+import { Heart, Globe, MapPin } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,6 +31,8 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
   const queryClient = useQueryClient();
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [selectedDream, setSelectedDream] = useState<PublicDream | null>(null);
+  const [doubleTapHeart, setDoubleTapHeart] = useState<string | null>(null);
+  const lastTapRef = useRef<{ id: string; time: number } | null>(null);
 
   React.useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -108,14 +110,45 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
     },
   });
 
-  const handleLike = (e: React.MouseEvent, dreamId: string, isLiked: boolean) => {
-    e.stopPropagation();
+  const handleLike = useCallback((dreamId: string, isLiked: boolean) => {
     if (!currentUserId) {
       toast.error('Please log in to like dreams');
       return;
     }
     likeMutation.mutate({ dreamId, isLiked });
+  }, [currentUserId, likeMutation]);
+
+  const handleLikeClick = (e: React.MouseEvent, dreamId: string, isLiked: boolean) => {
+    e.stopPropagation();
+    handleLike(dreamId, isLiked);
   };
+
+  // Double-tap to like handler
+  const handleThumbnailTap = useCallback((dream: PublicDream) => {
+    const now = Date.now();
+    const lastTap = lastTapRef.current;
+    
+    if (lastTap && lastTap.id === dream.id && now - lastTap.time < 300) {
+      // Double tap detected - like if not already liked
+      if (!dream.user_has_liked) {
+        handleLike(dream.id, false);
+        // Show heart animation
+        setDoubleTapHeart(dream.id);
+        setTimeout(() => setDoubleTapHeart(null), 800);
+      }
+      lastTapRef.current = null;
+    } else {
+      // First tap - wait for potential second tap
+      lastTapRef.current = { id: dream.id, time: now };
+      // Open modal after delay if no second tap
+      setTimeout(() => {
+        if (lastTapRef.current?.id === dream.id && lastTapRef.current?.time === now) {
+          setSelectedDream(dream);
+          lastTapRef.current = null;
+        }
+      }, 300);
+    }
+  }, [handleLike]);
 
   if (isLoading) {
     return (
@@ -177,7 +210,7 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
               animate={{ opacity: 1 }}
               transition={{ delay: index * 0.02 }}
               className="relative aspect-square cursor-pointer group"
-              onClick={() => setSelectedDream(dream)}
+              onClick={() => handleThumbnailTap(dream)}
             >
               {dream.ai_image_url ? (
                 <img
@@ -192,10 +225,25 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
                 </div>
               )}
               
-              {/* Hover overlay with like button */}
+              {/* Double-tap heart animation */}
+              <AnimatePresence>
+                {doubleTapHeart === dream.id && (
+                  <motion.div
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1.2, opacity: 1 }}
+                    exit={{ scale: 1.5, opacity: 0 }}
+                    transition={{ duration: 0.4 }}
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                  >
+                    <Heart className="w-16 h-16 text-white fill-red-500 drop-shadow-lg" />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              
+              {/* Hover overlay with like button (desktop) */}
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                 <button
-                  onClick={(e) => handleLike(e, dream.id, dream.user_has_liked)}
+                  onClick={(e) => handleLikeClick(e, dream.id, dream.user_has_liked)}
                   className="flex items-center gap-1.5 text-white"
                 >
                   <Heart
@@ -267,7 +315,7 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
                   </div>
 
                   <button
-                    onClick={(e) => handleLike(e, selectedDream.id, selectedDream.user_has_liked)}
+                    onClick={(e) => handleLikeClick(e, selectedDream.id, selectedDream.user_has_liked)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all ${
                       selectedDream.user_has_liked
                         ? 'bg-primary/20 text-primary'
