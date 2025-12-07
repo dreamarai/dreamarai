@@ -19,7 +19,25 @@ const Index = () => {
   const showAds = shouldShowAds(subscriptionTier);
 
   useEffect(() => {
-    // Set up auth state listener FIRST
+    // Check for existing session FIRST to prevent loading flash
+    supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {
+      setSession(currentSession);
+      setLoading(false);
+      
+      // Fetch subscription tier
+      if (currentSession?.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("subscription_tier")
+          .eq("id", currentSession.user.id)
+          .maybeSingle();
+        if (profile?.subscription_tier) {
+          setSubscriptionTier(profile.subscription_tier);
+        }
+      }
+    });
+
+    // Set up auth state listener for future changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, currentSession) => {
         setSession(currentSession);
@@ -31,31 +49,13 @@ const Index = () => {
             .from("profiles")
             .select("subscription_tier")
             .eq("id", currentSession.user.id)
-            .single();
+            .maybeSingle();
           if (profile?.subscription_tier) {
             setSubscriptionTier(profile.subscription_tier);
           }
         }
       }
     );
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {
-      setSession(currentSession);
-      setLoading(false);
-      
-      // Fetch subscription tier
-      if (currentSession?.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("subscription_tier")
-          .eq("id", currentSession.user.id)
-          .single();
-        if (profile?.subscription_tier) {
-          setSubscriptionTier(profile.subscription_tier);
-        }
-      }
-    });
 
     return () => subscription.unsubscribe();
   }, []);
