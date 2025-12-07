@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { toast } from "sonner";
@@ -193,6 +193,19 @@ const Settings = () => {
                 />
               </div>
             </Card>
+
+            <Button 
+              variant="outline" 
+              className="w-full border-destructive/50 text-destructive hover:bg-destructive/10"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                navigate("/auth");
+                toast.success("Signed out successfully");
+              }}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sign Out
+            </Button>
           </div>
         </motion.div>
       </div>
