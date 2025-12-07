@@ -123,7 +123,7 @@ const Index = () => {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex justify-center">
             <Button
               size="lg"
               onClick={() => navigate("/auth")}
@@ -131,14 +131,6 @@ const Index = () => {
             >
               <Eye className="mr-2 h-5 w-5" />
               Start Dreaming
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => navigate("/auth")}
-              className="text-lg px-8"
-            >
-              Sign In
             </Button>
           </div>
 
