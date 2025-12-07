@@ -403,6 +403,8 @@ const DreamJournal = () => {
         variant: "destructive",
       });
       setShowVideoAd(false);
+      setGenerating(false);
+      setGenerationComplete(false);
     } finally {
       if (userTier !== "free") {
         setGenerating(false);

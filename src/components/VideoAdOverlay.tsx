@@ -67,9 +67,19 @@ export const VideoAdOverlay = ({
   }, [phase, videoReady]);
 
   // Phase 3: When complete AND generation is done, call onAdComplete
+  // Add safety timeout to prevent infinite waiting
   useEffect(() => {
     if (phase === "complete" && isGenerationComplete) {
       onAdComplete();
+    }
+    
+    // Safety timeout - if stuck in complete phase for >60s, force complete
+    if (phase === "complete") {
+      const safetyTimer = setTimeout(() => {
+        console.warn("VideoAdOverlay: Safety timeout triggered");
+        onAdComplete();
+      }, 60000);
+      return () => clearTimeout(safetyTimer);
     }
   }, [phase, isGenerationComplete, onAdComplete]);
 
