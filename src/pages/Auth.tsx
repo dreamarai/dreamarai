@@ -66,7 +66,7 @@ const Auth = () => {
         if (error) throw error;
 
         toast({
-          title: "Welcome to Dreamarai",
+          title: "Welcome to dreamarai",
           description: "Your account has been created successfully.",
         });
       } else {
@@ -107,7 +107,7 @@ const Auth = () => {
         <div className="bg-card border border-border rounded-2xl p-8 shadow-deep backdrop-blur-sm">
           <div className="text-center mb-8">
             <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
-              Dreamarai
+              dreamarai
             </h1>
             <p className="text-muted-foreground">
               {isSignUp ? "Begin your dream journey" : "Welcome back, dreamer"}
