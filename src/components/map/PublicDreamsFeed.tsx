@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, MessageCircle, Globe, MapPin, User } from 'lucide-react';
+import { Heart, Globe, MapPin, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 interface PublicDream {
   id: string;
@@ -21,7 +22,7 @@ interface PublicDream {
 }
 
 interface PublicDreamsFeedProps {
-  countryFilter: string | null; // null = worldwide
+  countryFilter: string | null;
   onCountryChange: (country: string | null) => void;
   onRefetchRef?: (refetch: () => Promise<void>) => void;
 }
@@ -29,15 +30,14 @@ interface PublicDreamsFeedProps {
 const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCountryChange, onRefetchRef }) => {
   const queryClient = useQueryClient();
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [selectedDream, setSelectedDream] = useState<PublicDream | null>(null);
 
-  // Get current user
   React.useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       setCurrentUserId(data.user?.id || null);
     });
   }, []);
 
-  // Fetch public dreams with like counts
   const { data: dreams, isLoading, refetch } = useQuery({
     queryKey: ['public-dreams', countryFilter],
     queryFn: async () => {
@@ -46,7 +46,7 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
         .select('*')
         .eq('is_public', true)
         .order('created_at', { ascending: false })
-        .limit(20);
+        .limit(50);
 
       if (countryFilter) {
         query = query.eq('country', countryFilter);
@@ -55,14 +55,12 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
       const { data: dreamsData, error } = await query;
       if (error) throw error;
 
-      // Get like counts for each dream
       const dreamIds = dreamsData?.map(d => d.id) || [];
       const { data: likesData } = await supabase
         .from('dream_likes')
         .select('dream_id, user_id')
         .in('dream_id', dreamIds);
 
-      // Map likes to dreams
       return dreamsData?.map(dream => {
         const dreamLikes = likesData?.filter(l => l.dream_id === dream.id) || [];
         return {
@@ -76,7 +74,6 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
     staleTime: 30000,
   });
 
-  // Expose refetch function to parent
   React.useEffect(() => {
     if (onRefetchRef) {
       onRefetchRef(async () => {
@@ -85,7 +82,6 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
     }
   }, [onRefetchRef, refetch]);
 
-  // Like mutation
   const likeMutation = useMutation({
     mutationFn: async ({ dreamId, isLiked }: { dreamId: string; isLiked: boolean }) => {
       if (!currentUserId) {
@@ -112,7 +108,8 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
     },
   });
 
-  const handleLike = (dreamId: string, isLiked: boolean) => {
+  const handleLike = (e: React.MouseEvent, dreamId: string, isLiked: boolean) => {
+    e.stopPropagation();
     if (!currentUserId) {
       toast.error('Please log in to like dreams');
       return;
@@ -123,13 +120,14 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
   if (isLoading) {
     return (
       <div className="space-y-4">
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="bg-card/60 backdrop-blur-sm border border-border rounded-xl p-4">
-            <Skeleton className="w-full h-40 rounded-lg mb-3" />
-            <Skeleton className="w-3/4 h-5 mb-2" />
-            <Skeleton className="w-full h-12" />
-          </div>
-        ))}
+        <div className="flex gap-2 mb-4">
+          <Skeleton className="h-10 w-28 rounded-full" />
+        </div>
+        <div className="grid grid-cols-3 gap-0">
+          {[...Array(9)].map((_, i) => (
+            <Skeleton key={i} className="aspect-square" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -159,52 +157,93 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
         )}
       </div>
 
-      {/* Dreams feed */}
-      <AnimatePresence mode="popLayout">
-        {dreams?.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center py-12 text-muted-foreground"
-          >
-            <Globe className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>No public dreams yet</p>
-            <p className="text-sm mt-2">Be the first to share your dream!</p>
-          </motion.div>
-        ) : (
-          dreams?.map((dream, index) => (
+      {/* Dreams grid - tight, no gaps */}
+      {dreams?.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="text-center py-12 text-muted-foreground"
+        >
+          <Globe className="w-12 h-12 mx-auto mb-4 opacity-50" />
+          <p>No public dreams yet</p>
+          <p className="text-sm mt-2">Be the first to share your dream!</p>
+        </motion.div>
+      ) : (
+        <div className="grid grid-cols-3 gap-0">
+          {dreams?.map((dream, index) => (
             <motion.div
               key={dream.id}
-              layout
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ delay: index * 0.05 }}
-              className="bg-card/60 backdrop-blur-sm border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: index * 0.02 }}
+              className="relative aspect-square cursor-pointer group"
+              onClick={() => setSelectedDream(dream)}
             >
+              {dream.ai_image_url ? (
+                <img
+                  src={dream.ai_image_url}
+                  alt={dream.title}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="w-full h-full bg-muted flex items-center justify-center text-2xl">
+                  💭
+                </div>
+              )}
+              
+              {/* Hover overlay with like button */}
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <button
+                  onClick={(e) => handleLike(e, dream.id, dream.user_has_liked)}
+                  className="flex items-center gap-1.5 text-white"
+                >
+                  <Heart
+                    className={`w-6 h-6 transition-transform ${
+                      dream.user_has_liked ? 'fill-red-500 text-red-500' : ''
+                    }`}
+                  />
+                  <span className="font-semibold">{dream.likes_count}</span>
+                </button>
+              </div>
+
+              {/* Always visible like count badge */}
+              {dream.likes_count > 0 && (
+                <div className="absolute bottom-1 right-1 bg-black/60 backdrop-blur-sm rounded px-1.5 py-0.5 flex items-center gap-1 pointer-events-none">
+                  <Heart className="w-3 h-3 text-red-500 fill-red-500" />
+                  <span className="text-white text-xs font-medium">{dream.likes_count}</span>
+                </div>
+              )}
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {/* Dream detail modal */}
+      <Dialog open={!!selectedDream} onOpenChange={(open) => !open && setSelectedDream(null)}>
+        <DialogContent className="max-w-lg p-0 overflow-hidden bg-card border-border">
+          {selectedDream && (
+            <div className="flex flex-col">
               {/* Image */}
-              {dream.ai_image_url && (
-                <div className="relative aspect-video overflow-hidden">
+              {selectedDream.ai_image_url && (
+                <div className="relative aspect-square">
                   <img
-                    src={dream.ai_image_url}
-                    alt={dream.title}
+                    src={selectedDream.ai_image_url}
+                    alt={selectedDream.title}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-card/80 to-transparent" />
                 </div>
               )}
 
               {/* Content */}
-              <div className="p-4">
-                <h3 className="font-semibold text-foreground mb-1">{dream.title}</h3>
-                <p className="text-sm text-muted-foreground line-clamp-2 mb-3">
-                  {dream.description}
-                </p>
+              <div className="p-4 space-y-3">
+                <h3 className="font-semibold text-lg text-foreground">{selectedDream.title}</h3>
+                <p className="text-sm text-muted-foreground">{selectedDream.description}</p>
 
                 {/* Tags */}
-                {dream.tags && dream.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-3">
-                    {dream.tags.slice(0, 4).map((tag) => (
+                {selectedDream.tags && selectedDream.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedDream.tags.map((tag) => (
                       <span
                         key={tag}
                         className="px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full"
@@ -216,38 +255,38 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
                 )}
 
                 {/* Footer */}
-                <div className="flex items-center justify-between pt-2 border-t border-border/50">
+                <div className="flex items-center justify-between pt-3 border-t border-border/50">
                   <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    {dream.country && (
+                    {selectedDream.country && (
                       <span className="flex items-center gap-1">
                         <MapPin className="w-3 h-3" />
-                        {dream.country}
+                        {selectedDream.country}
                       </span>
                     )}
-                    <span>{formatDistanceToNow(new Date(dream.created_at), { addSuffix: true })}</span>
+                    <span>{formatDistanceToNow(new Date(selectedDream.created_at), { addSuffix: true })}</span>
                   </div>
 
                   <button
-                    onClick={() => handleLike(dream.id, dream.user_has_liked)}
+                    onClick={(e) => handleLike(e, selectedDream.id, selectedDream.user_has_liked)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all ${
-                      dream.user_has_liked
+                      selectedDream.user_has_liked
                         ? 'bg-primary/20 text-primary'
                         : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'
                     }`}
                   >
                     <Heart
-                      className={`w-4 h-4 transition-transform ${
-                        dream.user_has_liked ? 'fill-primary scale-110' : ''
+                      className={`w-5 h-5 transition-transform ${
+                        selectedDream.user_has_liked ? 'fill-primary scale-110' : ''
                       }`}
                     />
-                    <span className="text-sm font-medium">{dream.likes_count}</span>
+                    <span className="text-sm font-medium">{selectedDream.likes_count}</span>
                   </button>
                 </div>
               </div>
-            </motion.div>
-          ))
-        )}
-      </AnimatePresence>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
