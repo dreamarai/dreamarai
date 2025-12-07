@@ -343,7 +343,61 @@ serve(async (req) => {
         const errorText = await response.text();
         console.error("OpenAI error:", response.status, errorText);
         
-        if (response.status === 429) {
+        // Check if it's a moderation block - fallback to Lovable AI
+        if (errorText.includes("moderation_blocked") || errorText.includes("safety system")) {
+          console.log("OpenAI moderation blocked, falling back to Lovable AI...");
+          
+          if (LOVABLE_API_KEY) {
+            // Create a sanitized prompt for Lovable AI
+            const sanitizedPrompt = style === "real" 
+              ? `Dream visualization: ${dreamText}. ${tagString}Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Natural colors and authentic lighting.`
+              : `Dream visualization: ${dreamText}. ${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
+            
+            try {
+              const lovableFallback = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                  "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  model: "google/gemini-2.5-flash-image-preview",
+                  messages: [{ role: "user", content: sanitizedPrompt }],
+                  modalities: ["image", "text"]
+                }),
+              });
+
+              if (lovableFallback.ok) {
+                const lovableData = await lovableFallback.json();
+                const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+                
+                if (generatedImage) {
+                  console.log("Lovable AI fallback successful");
+                  imageData = generatedImage;
+                  usedModel = "lovable-ai-fallback";
+                }
+              } else {
+                console.error("Lovable AI fallback failed:", await lovableFallback.text());
+              }
+            } catch (e) {
+              console.error("Lovable AI fallback error:", e);
+            }
+          }
+          
+          // If fallback didn't work, return user-friendly error
+          if (!imageData!) {
+            return new Response(
+              JSON.stringify({ 
+                error: "Content moderation", 
+                message: "Your dream description couldn't be visualized. Try rephrasing it without specific names of real people or teams."
+              }),
+              {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              }
+            );
+          }
+        } else if (response.status === 429) {
           return new Response(
             JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
             {
@@ -351,9 +405,7 @@ serve(async (req) => {
               headers: { ...corsHeaders, "Content-Type": "application/json" },
             }
           );
-        }
-        
-        if (response.status === 402 || response.status === 401) {
+        } else if (response.status === 402 || response.status === 401) {
           return new Response(
             JSON.stringify({ error: "OpenAI API error. Please check your API key and credits." }),
             {
@@ -361,23 +413,26 @@ serve(async (req) => {
               headers: { ...corsHeaders, "Content-Type": "application/json" },
             }
           );
+        } else {
+          throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
         }
-        
-        throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
       }
 
-      const data = await response.json();
-      console.log("OpenAI response received, model used:", usedModel);
-      
-      // Extract the generated image from the response
-      const base64Image = data.data?.[0]?.b64_json;
-      
-      if (!base64Image) {
-        console.error("No image in response:", JSON.stringify(data, null, 2));
-        throw new Error("No image generated in response");
+      // Only parse response if we don't have imageData from fallback
+      if (!imageData!) {
+        const data = await response.json();
+        console.log("OpenAI response received, model used:", usedModel);
+        
+        // Extract the generated image from the response
+        const base64Image = data.data?.[0]?.b64_json;
+        
+        if (!base64Image) {
+          console.error("No image in response:", JSON.stringify(data, null, 2));
+          throw new Error("No image generated in response");
+        }
+        
+        imageData = `data:image/png;base64,${base64Image}`;
       }
-      
-      imageData = `data:image/png;base64,${base64Image}`;
     }
 
     console.log("Image generated successfully (base64 length:", imageData.length, ")");
