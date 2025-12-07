@@ -18,6 +18,17 @@ const Index = () => {
   
   const showAds = shouldShowAds(subscriptionTier);
 
+  // Safety timeout to prevent infinite loading
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      if (loading) {
+        console.warn("Index: Loading timeout - forcing load complete");
+        setLoading(false);
+      }
+    }, 5000);
+    return () => clearTimeout(timeout);
+  }, [loading]);
+
   useEffect(() => {
     // Check for existing session FIRST to prevent loading flash
     supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {

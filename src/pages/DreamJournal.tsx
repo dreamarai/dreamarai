@@ -83,6 +83,12 @@ const DreamJournal = () => {
       });
     }
 
+    // Cleanup on unmount - reset any loading states
+    return () => {
+      setGenerating(false);
+      setShowVideoAd(false);
+      setGenerationComplete(false);
+    };
   }, [searchParams]);
 
   const checkUserTier = async () => {
