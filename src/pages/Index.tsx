@@ -30,8 +30,12 @@ const Index = () => {
   }, [loading]);
 
   useEffect(() => {
-    // Check for existing session FIRST to prevent loading flash
+    let mounted = true;
+
+    // Check for existing session FIRST
     supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {
+      if (!mounted) return;
+      
       setSession(currentSession);
       setLoading(false);
       
@@ -42,7 +46,7 @@ const Index = () => {
           .select("subscription_tier")
           .eq("id", currentSession.user.id)
           .maybeSingle();
-        if (profile?.subscription_tier) {
+        if (mounted && profile?.subscription_tier) {
           setSubscriptionTier(profile.subscription_tier);
         }
       }
@@ -50,25 +54,33 @@ const Index = () => {
 
     // Set up auth state listener for future changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, currentSession) => {
+      (event, currentSession) => {
+        if (!mounted) return;
+        
         setSession(currentSession);
         setLoading(false);
         
-        // Fetch subscription tier
+        // Defer profile fetch to avoid deadlock
         if (currentSession?.user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("subscription_tier")
-            .eq("id", currentSession.user.id)
-            .maybeSingle();
-          if (profile?.subscription_tier) {
-            setSubscriptionTier(profile.subscription_tier);
-          }
+          setTimeout(async () => {
+            if (!mounted) return;
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("subscription_tier")
+              .eq("id", currentSession.user.id)
+              .maybeSingle();
+            if (mounted && profile?.subscription_tier) {
+              setSubscriptionTier(profile.subscription_tier);
+            }
+          }, 0);
         }
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   if (loading) {
