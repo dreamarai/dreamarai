@@ -18,25 +18,35 @@ const Auth = () => {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, currentSession) => {
+    let mounted = true;
+
+    // Check for existing session first
+    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+      if (mounted) {
         setSession(currentSession);
         if (currentSession) {
-          navigate("/");
+          navigate("/", { replace: true });
+        }
+      }
+    });
+
+    // Set up auth state listener for changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, currentSession) => {
+        if (mounted) {
+          setSession(currentSession);
+          // Use setTimeout to avoid React Router deadlock
+          if (currentSession && event === 'SIGNED_IN') {
+            setTimeout(() => navigate("/", { replace: true }), 0);
+          }
         }
       }
     );
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
-      setSession(currentSession);
-      if (currentSession) {
-        navigate("/");
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, [navigate]);
 
   const handleAuth = async (e: React.FormEvent) => {
