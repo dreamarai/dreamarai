@@ -217,6 +217,7 @@ async function generateVideoInBackground(
   dreamId: string,
   videoLength: number,
   subscriptionTier: string,
+  useFreeDeAPI: boolean,
   deapiKey: string,
   replicateKey: string | undefined,
   supabase: any
@@ -224,18 +225,18 @@ async function generateVideoInBackground(
   try {
     let videoUrl: string;
     
-    // Choose provider based on tier
-    if (subscriptionTier === 'free') {
-      // Free tier: Use deAPI (LTX model) - camera pan, cheaper
-      console.log("Background: Using deAPI for FREE tier");
+    // Choose provider: deAPI for free videos, Replicate for all paid videos
+    if (useFreeDeAPI) {
+      // Free deAPI video (basic camera pan)
+      console.log("Background: Using deAPI for FREE video credit");
       videoUrl = await generateWithDeAPI(imageBlob, prompt, videoLength, deapiKey);
     } else {
-      // Premium/Ultra tier: Use Replicate Wan 2.2 - real motion
+      // All paid videos use Replicate Wan 2.2 - real motion
       if (!replicateKey) {
         console.error("Background: REPLICATE_API_KEY not configured, falling back to deAPI");
         videoUrl = await generateWithDeAPI(imageBlob, prompt, videoLength, deapiKey);
       } else {
-        console.log("Background: Using Replicate Wan 2.2 for", subscriptionTier.toUpperCase(), "tier");
+        console.log("Background: Using Replicate Wan 2.2 for PAID video");
         videoUrl = await generateWithReplicate(imageUrl, prompt, videoLength, replicateKey, subscriptionTier);
       }
     }
@@ -333,7 +334,9 @@ serve(async (req) => {
       );
     }
 
-    console.log("User tier:", subscriptionTier, "- Will use:", subscriptionTier === 'free' ? 'deAPI (LTX)' : 'Replicate (Wan 2.2)');
+    // Determine if this is a free deAPI video (free user using free_videos_remaining)
+    const useFreeDeAPI = subscriptionTier === 'free' && freeVideosRemaining > 0 && !profile.video_feature_unlocked;
+    console.log("User tier:", subscriptionTier, "- Using free deAPI:", useFreeDeAPI, "- Provider:", useFreeDeAPI ? 'deAPI (LTX)' : 'Replicate (Wan 2.2)');
 
     if (!imageUrl) {
       throw new Error("Image URL is required");
@@ -385,15 +388,16 @@ serve(async (req) => {
         dreamId, 
         videoLength, 
         subscriptionTier,
+        useFreeDeAPI,
         DEAPI_API_KEY, 
         REPLICATE_API_KEY,
         supabase
       )
     );
 
-    const providerInfo = subscriptionTier === 'free' 
+    const providerInfo = useFreeDeAPI 
       ? "Using basic video generation" 
-      : "Using premium AI video with real motion";
+      : "Using cinematic AI video with real motion";
 
     return new Response(
       JSON.stringify({ 
