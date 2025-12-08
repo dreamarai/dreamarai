@@ -7,24 +7,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const DEAPI_BASE_URL = "https://api.deapi.ai/api/v1/client";
-
-// Fetch image from URL and convert to Blob
-async function fetchImageAsBlob(imageUrl: string): Promise<Blob> {
-  console.log("Fetching image from URL:", imageUrl.substring(0, 100));
-  
-  const response = await fetch(imageUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);
-  }
-  
-  const arrayBuffer = await response.arrayBuffer();
-  const contentType = response.headers.get('content-type') || 'image/png';
-  
-  console.log("Image fetched successfully, size:", arrayBuffer.byteLength, "type:", contentType);
-  return new Blob([arrayBuffer], { type: contentType });
-}
-
 // Download video from temporary URL and upload to Supabase storage
 async function downloadAndStoreVideo(
   temporaryUrl: string,
@@ -67,104 +49,7 @@ async function downloadAndStoreVideo(
   return publicUrl;
 }
 
-// Poll for deAPI job completion
-async function pollDeAPIForResult(requestId: string, apiKey: string, maxWait = 600, interval = 5): Promise<any> {
-  const start = Date.now();
-  
-  while ((Date.now() - start) / 1000 < maxWait) {
-    const response = await fetch(`${DEAPI_BASE_URL}/request-status/${requestId}`, {
-      headers: { "Authorization": `Bearer ${apiKey}` }
-    });
-    
-    const responseData = await response.json();
-    console.log(`Poll status for ${requestId}:`, JSON.stringify(responseData));
-    
-    const data = responseData.data || responseData;
-    const status = (data.status || '').toLowerCase();
-    
-    if (status === "done" || status === "completed" || status === "complete" || status === "success") {
-      console.log("Video generation completed! Status:", status);
-      return {
-        video_url: data.result_url || data.video_url || data.output_url || data.output,
-        ...data
-      };
-    } else if (status === "failed" || status === "error" || status === "failure") {
-      throw new Error(`Video generation failed: ${data.error || data.message || 'Unknown error'}`);
-    }
-    
-    if (data.progress !== undefined) {
-      console.log(`Progress: ${data.progress}%`);
-    }
-    
-    await new Promise(resolve => setTimeout(resolve, interval * 1000));
-    interval = Math.min(interval * 1.3, 30);
-  }
-  
-  throw new Error(`Video generation timed out after ${maxWait} seconds`);
-}
-
-// Generate video using deAPI (LTX model) - for FREE tier
-async function generateWithDeAPI(
-  imageBlob: Blob,
-  prompt: string,
-  videoLength: number,
-  apiKey: string
-): Promise<string> {
-  const fps = 30;
-  const frames = Math.min(videoLength * fps, 120);
-  const videoPrompt = `Cinematic dream sequence: ${prompt}. Smooth, ethereal motion with dreamlike quality.`;
-
-  console.log("deAPI: Submitting with frames:", frames, "fps:", fps);
-
-  const formData = new FormData();
-  formData.append("prompt", videoPrompt);
-  formData.append("first_frame_image", imageBlob, "dream-image.png");
-  formData.append("model", "Ltxv_13B_0_9_8_Distilled_FP8");
-  formData.append("width", "512");
-  formData.append("height", "512");
-  formData.append("frames", frames.toString());
-  formData.append("fps", fps.toString());
-  formData.append("steps", "1");
-  formData.append("guidance", "7.5");
-  formData.append("seed", Math.floor(Math.random() * 1000000).toString());
-
-  const submitResponse = await fetch(`${DEAPI_BASE_URL}/img2video`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Accept": "application/json",
-    },
-    body: formData,
-  });
-
-  const responseText = await submitResponse.text();
-  console.log("deAPI raw response:", responseText);
-
-  if (!submitResponse.ok) {
-    throw new Error(`deAPI error: ${submitResponse.status} ${responseText}`);
-  }
-
-  const submitData = JSON.parse(responseText);
-  const responseData = submitData.data || submitData;
-  const requestId = responseData.request_id || responseData.requestId || responseData.id || responseData.task_id || responseData.job_id;
-  
-  // Check for direct video URL
-  const directVideoUrl = submitData.video_url || submitData.output_url || submitData.output || submitData.result?.video_url;
-  if (directVideoUrl) {
-    return directVideoUrl;
-  }
-  
-  if (!requestId) {
-    throw new Error("No request_id or video URL in deAPI response");
-  }
-
-  console.log("deAPI job submitted, request_id:", requestId);
-  const result = await pollDeAPIForResult(requestId, apiKey);
-  
-  return result.video_url || result.output_url || result.output || result.result?.video_url;
-}
-
-// Generate video using Replicate Wan 2.2 - for PREMIUM/ULTRA tier
+// Generate video using Replicate Wan 2.2 - ALL tiers use this now
 async function generateWithReplicate(
   imageUrl: string,
   prompt: string,
@@ -181,7 +66,6 @@ async function generateWithReplicate(
   console.log("Replicate: Running Wan 2.2 model with prompt:", videoPrompt.substring(0, 100));
   
   // Use Wan 2.2 image-to-video model
-  // wan-video/wan-2.2-i2v-fast for fast generation with actual motion
   const output = await replicate.run(
     "wan-video/wan-2.2-i2v-fast",
     {
@@ -210,36 +94,18 @@ async function generateWithReplicate(
 
 // Background task to generate video and update dream
 async function generateVideoInBackground(
-  imageBlob: Blob,
   imageUrl: string,
   prompt: string,
   userId: string,
   dreamId: string,
   videoLength: number,
   subscriptionTier: string,
-  useFreeDeAPI: boolean,
-  deapiKey: string,
-  replicateKey: string | undefined,
+  replicateKey: string,
   supabase: any
 ) {
   try {
-    let videoUrl: string;
-    
-    // Choose provider: deAPI for free videos, Replicate for all paid videos
-    if (useFreeDeAPI) {
-      // Free deAPI video (basic camera pan)
-      console.log("Background: Using deAPI for FREE video credit");
-      videoUrl = await generateWithDeAPI(imageBlob, prompt, videoLength, deapiKey);
-    } else {
-      // All paid videos use Replicate Wan 2.2 - real motion
-      if (!replicateKey) {
-        console.error("Background: REPLICATE_API_KEY not configured, falling back to deAPI");
-        videoUrl = await generateWithDeAPI(imageBlob, prompt, videoLength, deapiKey);
-      } else {
-        console.log("Background: Using Replicate Wan 2.2 for PAID video");
-        videoUrl = await generateWithReplicate(imageUrl, prompt, videoLength, replicateKey, subscriptionTier);
-      }
-    }
+    console.log("Background: Generating cinematic video with Replicate for tier:", subscriptionTier);
+    const videoUrl = await generateWithReplicate(imageUrl, prompt, videoLength, replicateKey, subscriptionTier);
 
     if (videoUrl && dreamId) {
       console.log("Background: Video ready, downloading and storing permanently...");
@@ -301,17 +167,16 @@ serve(async (req) => {
     
     console.log("Starting video generation for dream:", dreamId, "user:", userId, "videoLength:", videoLength);
 
-    const DEAPI_API_KEY = Deno.env.get("DEAPI_API_KEY");
     const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
     
-    if (!DEAPI_API_KEY) {
-      throw new Error("DEAPI_API_KEY is not configured");
+    if (!REPLICATE_API_KEY) {
+      throw new Error("REPLICATE_API_KEY is not configured");
     }
 
     // Verify user can generate video and get their tier
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('subscription_tier, video_feature_unlocked, free_videos_remaining')
+      .select('subscription_tier, video_feature_unlocked, monthly_videos_used')
       .eq('id', userId)
       .single();
 
@@ -320,91 +185,67 @@ serve(async (req) => {
     }
 
     const subscriptionTier = profile.subscription_tier || 'free';
-    const freeVideosRemaining = profile.free_videos_remaining ?? 0;
+    const monthlyVideosUsed = profile.monthly_videos_used ?? 0;
+    
+    // Ultra tier: 2 free videos per month
+    // Other tiers: Must have video_feature_unlocked (paid for it)
+    const ultraFreeVideosRemaining = subscriptionTier === 'ultra' ? Math.max(0, 2 - monthlyVideosUsed) : 0;
+    
     const canGenerateVideo = 
-      profile.video_feature_unlocked || 
-      freeVideosRemaining > 0 ||
-      subscriptionTier === 'premium' || 
-      subscriptionTier === 'ultra';
+      profile.video_feature_unlocked || // Paid for this video
+      ultraFreeVideosRemaining > 0; // Ultra with free videos remaining
 
     if (!canGenerateVideo) {
       return new Response(
-        JSON.stringify({ error: "No video credits remaining." }),
+        JSON.stringify({ error: "No video credits remaining. Please purchase a video." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Determine if this is a free deAPI video (free user using free_videos_remaining)
-    const useFreeDeAPI = subscriptionTier === 'free' && freeVideosRemaining > 0 && !profile.video_feature_unlocked;
-    console.log("User tier:", subscriptionTier, "- Using free deAPI:", useFreeDeAPI, "- Provider:", useFreeDeAPI ? 'deAPI (LTX)' : 'Replicate (Wan 2.2)');
+    console.log("User tier:", subscriptionTier, "- Ultra free remaining:", ultraFreeVideosRemaining, "- Paid unlock:", profile.video_feature_unlocked);
 
     if (!imageUrl) {
       throw new Error("Image URL is required");
     }
-    
-    // Fetch image for deAPI (needs blob)
-    let imageBlob: Blob;
-    if (imageUrl.startsWith('data:')) {
-      const parts = imageUrl.split(',');
-      const mimeMatch = parts[0].match(/:(.*?);/);
-      const mime = mimeMatch ? mimeMatch[1] : 'image/png';
-      const base64 = parts[1];
-      const byteCharacters = atob(base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      imageBlob = new Blob([byteArray], { type: mime });
-    } else {
-      imageBlob = await fetchImageAsBlob(imageUrl);
-    }
-    
-    console.log("Image blob size:", imageBlob.size);
 
-    // Decrement free videos for non-ultra users
-    if (subscriptionTier !== 'ultra') {
-      if (freeVideosRemaining > 0 && !profile.video_feature_unlocked) {
-        await supabase
-          .from("profiles")
-          .update({ free_videos_remaining: freeVideosRemaining - 1 })
-          .eq("id", userId);
-      } else if (profile.video_feature_unlocked) {
-        await supabase
-          .from("profiles")
-          .update({ video_feature_unlocked: false })
-          .eq("id", userId);
-      }
+    // Handle video credit consumption
+    if (subscriptionTier === 'ultra' && ultraFreeVideosRemaining > 0) {
+      // Ultra tier using free video - increment monthly usage
+      await supabase
+        .from("profiles")
+        .update({ monthly_videos_used: monthlyVideosUsed + 1 })
+        .eq("id", userId);
+      console.log("Ultra tier: Used 1 free video, remaining:", ultraFreeVideosRemaining - 1);
+    } else if (profile.video_feature_unlocked) {
+      // Paid video - reset the unlock flag
+      await supabase
+        .from("profiles")
+        .update({ video_feature_unlocked: false })
+        .eq("id", userId);
+      console.log("Paid video consumed for tier:", subscriptionTier);
     }
 
     // Start background task and return immediately
     // @ts-ignore - EdgeRuntime is available in Supabase Edge Functions
     EdgeRuntime.waitUntil(
       generateVideoInBackground(
-        imageBlob, 
         imageUrl,
         prompt, 
         userId, 
         dreamId, 
         videoLength, 
         subscriptionTier,
-        useFreeDeAPI,
-        DEAPI_API_KEY, 
         REPLICATE_API_KEY,
         supabase
       )
     );
 
-    const providerInfo = useFreeDeAPI 
-      ? "Using basic video generation" 
-      : "Using cinematic AI video with real motion";
-
     return new Response(
       JSON.stringify({ 
         success: true,
-        message: `Video generation started. ${providerInfo}. Check back in a few minutes.`,
+        message: "Cinematic video generation started. Check back in a few minutes.",
         status: "processing",
-        provider: subscriptionTier === 'free' ? 'basic' : 'premium'
+        provider: 'replicate'
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

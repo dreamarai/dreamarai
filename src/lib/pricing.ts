@@ -4,14 +4,16 @@ export const STRIPE_PRICES = {
   PREMIUM_MONTHLY: "price_1SZUJCApqtTDRZX8WskTRfX8", // £4.99/month
   ULTRA_MONTHLY: "price_1SZUKAApqtTDRZX80YAraO0n", // £8.99/month
 
-  // Bolt-ons (one-time purchases)
-  VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £1.99 (for free tier)
-  VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.49 (for premium tier)
-  VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £0.99 (for ultra tier) - update with correct price
+  // Video bolt-ons (all Replicate cinematic) - per tier pricing
+  VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free tier) - UPDATE with correct price
+  VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £2.49 (for premium tier) - UPDATE with correct price
+  VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for ultra tier) - UPDATE with correct price
+  
+  // Other bolt-ons
   FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99 (pay-per-face for free tier)
 };
 
-// Subscription tiers configuration - Updated model
+// Subscription tiers configuration - Simplified video model
 export const SUBSCRIPTION_TIERS = {
   free: {
     name: "Free",
@@ -27,14 +29,14 @@ export const SUBSCRIPTION_TIERS = {
     limits: {
       imagesPerMonth: 50,
       hasWatermark: true,
-      freeVideosPerMonth: 0,
+      freeVideosPerMonth: 0, // No free videos
       freeFaceInsertionsPerMonth: 5,
       hasAds: true,
       hasDashboard: false,
       priorityProcessing: false,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_FREE,
-    videoPrice: 1.99,
+    videoPrice: 2.99, // Cinematic video price for free tier
     facePriceId: STRIPE_PRICES.FACE_INSERTION,
     facePrice: 0.99,
   },
@@ -48,14 +50,13 @@ export const SUBSCRIPTION_TIERS = {
       "No watermarks",
       "No ads",
       "3 free face insertions/day",
-      "10 free videos/month",
       "Mood tracking dashboard",
       "Faster processing",
     ],
     limits: {
       imagesPerMonth: 100,
       hasWatermark: false,
-      freeVideosPerMonth: 10,
+      freeVideosPerMonth: 0, // No free videos
       freeFaceInsertionsPerDay: 3,
       hasAds: false,
       hasDashboard: true,
@@ -63,7 +64,7 @@ export const SUBSCRIPTION_TIERS = {
       hdImaging: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_PREMIUM,
-    videoPrice: 1.49,
+    videoPrice: 2.49, // Cinematic video price for premium tier
     facePriceId: null, // Free for premium
     facePrice: 0,
   },
@@ -75,7 +76,7 @@ export const SUBSCRIPTION_TIERS = {
       "Unlimited images",
       "High definition imaging",
       "Unlimited face insertions",
-      "30 free videos/month",
+      "2 free cinematic videos/month",
       "Premium video quality",
       "Priority queue",
       "Full dream analytics",
@@ -85,7 +86,7 @@ export const SUBSCRIPTION_TIERS = {
     limits: {
       imagesPerMonth: 999999, // Unlimited (fair use)
       hasWatermark: false,
-      freeVideosPerMonth: 30,
+      freeVideosPerMonth: 2, // 2 free Replicate videos
       freeFaceInsertionsPerDay: 999999, // Unlimited
       hasAds: false,
       hasDashboard: true,
@@ -94,32 +95,32 @@ export const SUBSCRIPTION_TIERS = {
       premiumVideoQuality: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_ULTRA,
-    videoPrice: 0.99,
+    videoPrice: 1.99, // Cinematic video price for ultra tier (after free videos used)
     facePriceId: null, // Free for ultra
     facePrice: 0,
   },
 };
 
-// Bolt-on configurations
+// Bolt-on configurations - All videos are now Replicate cinematic
 export const BOLT_ONS = {
   videoFree: {
-    name: "Generate Video",
-    description: "Create a video from your dream",
-    price: 1.99,
+    name: "Cinematic Video",
+    description: "Create a cinematic video from your dream",
+    price: 2.99,
     priceId: STRIPE_PRICES.VIDEO_FREE,
     tier: "free",
   },
   videoPremium: {
-    name: "Generate Video",
-    description: "Create a video from your dream",
-    price: 1.49,
+    name: "Cinematic Video",
+    description: "Create a cinematic video from your dream",
+    price: 2.49,
     priceId: STRIPE_PRICES.VIDEO_PREMIUM,
     tier: "premium",
   },
   videoUltra: {
-    name: "Generate Video",
-    description: "Create a video from your dream",
-    price: 0.99,
+    name: "Cinematic Video",
+    description: "Create a cinematic video from your dream",
+    price: 1.99,
     priceId: STRIPE_PRICES.VIDEO_ULTRA,
     tier: "ultra",
   },
@@ -135,7 +136,7 @@ export const BOLT_ONS = {
 // Helper to get video price for a tier
 export function getVideoPriceForTier(tier: string) {
   const tierConfig = SUBSCRIPTION_TIERS[tier as keyof typeof SUBSCRIPTION_TIERS];
-  return tierConfig ? { price: tierConfig.videoPrice, priceId: tierConfig.videoPriceId } : { price: 1.99, priceId: STRIPE_PRICES.VIDEO_FREE };
+  return tierConfig ? { price: tierConfig.videoPrice, priceId: tierConfig.videoPriceId } : { price: 2.99, priceId: STRIPE_PRICES.VIDEO_FREE };
 }
 
 // Helper to check if user should see ads
@@ -148,4 +149,9 @@ export function shouldShowAds(tier: string): boolean {
 export function hasDashboardAccess(tier: string): boolean {
   const tierConfig = SUBSCRIPTION_TIERS[tier as keyof typeof SUBSCRIPTION_TIERS];
   return tierConfig?.limits?.hasDashboard ?? false;
+}
+
+// Helper to check if user has free videos remaining
+export function hasFreeVideos(tier: string): boolean {
+  return tier === 'ultra'; // Only Ultra gets free videos
 }
