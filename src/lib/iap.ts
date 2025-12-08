@@ -11,18 +11,18 @@ export const IAP_PRODUCTS = {
     ios: 'com.dreamarai.ultra.monthly',
     android: 'com.dreamarai.ultra.monthly',
   },
-  // Consumable products
+  // Consumable products - All cinematic videos (Replicate)
   videoFree: {
-    ios: 'com.dreamarai.video.free', // £1.99
-    android: 'com.dreamarai.video.free',
+    ios: 'com.dreamarai.video.cinematic.free', // £2.99
+    android: 'com.dreamarai.video.cinematic.free',
   },
   videoPremium: {
-    ios: 'com.dreamarai.video.premium', // £1.49
-    android: 'com.dreamarai.video.premium',
+    ios: 'com.dreamarai.video.cinematic.premium', // £2.49
+    android: 'com.dreamarai.video.cinematic.premium',
   },
   videoUltra: {
-    ios: 'com.dreamarai.video.ultra', // £0.99
-    android: 'com.dreamarai.video.ultra',
+    ios: 'com.dreamarai.video.cinematic.ultra', // £1.99
+    android: 'com.dreamarai.video.cinematic.ultra',
   },
   faceInsertion: {
     ios: 'com.dreamarai.face.insertion', // £0.99 (free tier only)

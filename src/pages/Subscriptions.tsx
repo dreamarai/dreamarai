@@ -78,7 +78,7 @@ const Subscriptions = () => {
         "Ad-supported experience",
       ],
       boltOns: [
-        "Videos: £1.99 each",
+        "Cinematic videos: £2.99 each",
         "Extra face insertions: £0.99 each",
       ],
     },
@@ -94,13 +94,12 @@ const Subscriptions = () => {
         "100 images per month",
         "No watermarks",
         "No ads",
-        "5 free face insertions/day",
-        "10 free videos/month",
+        "3 free face insertions/day",
         "Mood tracking dashboard",
         "Faster processing",
       ],
       boltOns: [
-        "Extra videos: £1.49 each",
+        "Cinematic videos: £2.49 each",
       ],
       note: "Face insertion included with your subscription",
     },
@@ -114,15 +113,16 @@ const Subscriptions = () => {
       color: "text-primary",
       features: [
         "Unlimited images",
-        "30 free videos/month",
+        "2 free cinematic videos/month",
         "Premium video quality",
+        "Unlimited face insertions",
         "Priority queue",
         "Full dream analytics",
         "Early access to features",
         "Lucid dream continuation",
       ],
       boltOns: [
-        "Additional videos: £0.99 each",
+        "Additional videos: £1.99 each",
       ],
       highlight: true,
     },
@@ -337,7 +337,7 @@ const Subscriptions = () => {
 
                     {plan.boltOns.length > 0 && (
                       <div className="mb-4 pt-3 border-t border-border/50">
-                        <p className="text-xs text-muted-foreground mb-2 font-medium">Additional purchases:</p>
+                        <p className="text-xs text-muted-foreground mb-2 font-medium">Pay-per-use:</p>
                         {plan.boltOns.map((boltOn, i) => (
                           <p key={i} className="text-xs text-muted-foreground">• {boltOn}</p>
                         ))}
@@ -366,6 +366,7 @@ const Subscriptions = () => {
 
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">Pay-Per-Use Pricing</h3>
+            <p className="text-sm text-muted-foreground mb-4">All videos are cinematic quality with real motion (Replicate AI)</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -397,7 +398,7 @@ const Subscriptions = () => {
                   <p className="font-medium">Video (Ultra)</p>
                 </div>
                 <p className="text-2xl font-bold">£{BOLT_ONS.videoUltra.price.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">Ultra tier</p>
+                <p className="text-sm text-muted-foreground">After 2 free/month</p>
               </div>
             </div>
           </Card>
