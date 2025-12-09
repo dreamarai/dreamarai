@@ -126,12 +126,38 @@ serve(async (req) => {
       logStep("No active subscription found, setting to free tier");
     }
 
+    // Check if subscription is set to cancel at period end (pending cancellation)
+    let cancelAtPeriodEnd = false;
+    let scheduledTier: string | null = null;
+    
+    if (subscriptions.data.length > 0) {
+      const subscription = subscriptions.data[0];
+      cancelAtPeriodEnd = subscription.cancel_at_period_end;
+      
+      // Check if there's a scheduled downgrade
+      if (subscription.schedule) {
+        try {
+          const schedule = await stripe.subscriptionSchedules.retrieve(subscription.schedule as string);
+          if (schedule.phases && schedule.phases.length > 1) {
+            const nextPhase = schedule.phases[1];
+            const nextPriceId = nextPhase.items?.[0]?.price as string;
+            scheduledTier = nextPriceId && PRICE_TO_TIER[nextPriceId] ? PRICE_TO_TIER[nextPriceId] : null;
+            logStep("Found scheduled tier change", { scheduledTier });
+          }
+        } catch (scheduleError) {
+          logStep("No subscription schedule found or error retrieving", { error: scheduleError });
+        }
+      }
+    }
+
     // Update the database with the current subscription status
     const { error: updateError } = await supabaseClient
       .from("profiles")
       .update({ 
         subscription_tier: subscriptionTier,
         has_ads: subscriptionTier === "free",
+        subscription_end_date: subscriptionEnd,
+        scheduled_tier: cancelAtPeriodEnd ? "free" : scheduledTier,
       })
       .eq("id", user.id);
 
@@ -145,6 +171,8 @@ serve(async (req) => {
       subscribed: hasActiveSub,
       subscription_tier: subscriptionTier,
       subscription_end: subscriptionEnd,
+      cancel_at_period_end: cancelAtPeriodEnd,
+      scheduled_tier: cancelAtPeriodEnd ? "free" : scheduledTier,
       synced: true,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

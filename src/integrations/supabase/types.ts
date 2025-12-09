@@ -149,8 +149,10 @@ export type Database = {
           monthly_reset_date: string | null
           monthly_videos_used: number | null
           notification_time: string | null
+          scheduled_tier: string | null
           sex: string | null
           streak_face_insertions: number | null
+          subscription_end_date: string | null
           subscription_tier:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
@@ -176,8 +178,10 @@ export type Database = {
           monthly_reset_date?: string | null
           monthly_videos_used?: number | null
           notification_time?: string | null
+          scheduled_tier?: string | null
           sex?: string | null
           streak_face_insertions?: number | null
+          subscription_end_date?: string | null
           subscription_tier?:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
@@ -203,8 +207,10 @@ export type Database = {
           monthly_reset_date?: string | null
           monthly_videos_used?: number | null
           notification_time?: string | null
+          scheduled_tier?: string | null
           sex?: string | null
           streak_face_insertions?: number | null
+          subscription_end_date?: string | null
           subscription_tier?:
             | Database["public"]["Enums"]["subscription_tier"]
             | null
