@@ -14,8 +14,9 @@ const logStep = (step: string, details?: unknown) => {
 
 // Map Stripe price IDs to subscription tiers
 const PRICE_TO_TIER: Record<string, string> = {
-  // Current active price IDs
-  "price_1SZUJCApqtTDRZX8WskTRfX8": "premium",
+  // Current active price IDs (from pricing.ts)
+  "price_1SZUJCApqtTDRZX8WskTRfX8": "premium", // £4.99/month
+  "price_1SZUKAApqtTDRZX80YAraO0n": "ultra",   // £8.99/month
   // Legacy price IDs (keep for backwards compatibility)
   "price_1RGh7mP8vHJxjYzuorALHC6K": "premium",
   "price_1RGh8RP8vHJxjYzuXgZsqPDT": "ultra",
