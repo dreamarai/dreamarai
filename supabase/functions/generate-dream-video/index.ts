@@ -57,13 +57,24 @@ async function generateWithReplicate(
   apiKey: string,
   tier: string
 ): Promise<string> {
-  console.log("Replicate: Starting Wan 2.2 generation for tier:", tier);
+  console.log("Replicate: Starting Wan 2.2 generation for tier:", tier, "requested length:", videoLength, "seconds");
   
   const replicate = new Replicate({ auth: apiKey });
   
   const videoPrompt = `Cinematic dream visualization: ${prompt}. Flowing, dynamic movement with surreal, ethereal quality. Smooth camera motion and subject animation.`;
   
-  console.log("Replicate: Running Wan 2.2 model with prompt:", videoPrompt.substring(0, 100));
+  // Calculate num_frames based on video length
+  // Wan 2.2 i2v-fast supports 81-121 frames at 16fps
+  // 81 frames = ~5 seconds, 121 frames = ~7.5 seconds
+  // For longer videos we use the max available (121 frames)
+  let numFrames = 81; // Default ~5 seconds
+  if (videoLength >= 7) {
+    numFrames = 121; // ~7.5 seconds (max supported)
+  } else if (videoLength >= 6) {
+    numFrames = 96; // ~6 seconds
+  }
+  
+  console.log("Replicate: Running Wan 2.2 model with num_frames:", numFrames, "prompt:", videoPrompt.substring(0, 100));
   
   // Use Wan 2.2 image-to-video model
   const output = await replicate.run(
@@ -72,8 +83,9 @@ async function generateWithReplicate(
       input: {
         image: imageUrl,
         prompt: videoPrompt,
-        max_frames: Math.min(videoLength * 16, 81), // Wan 2.2 uses 16fps, max 81 frames
-        enable_safety_checker: false,
+        num_frames: numFrames, // Correct parameter name (81-121 supported)
+        frames_per_second: 16,
+        disable_safety_checker: true,
       }
     }
   );
