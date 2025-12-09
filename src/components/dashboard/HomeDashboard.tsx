@@ -275,14 +275,60 @@ export const HomeDashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/* Blur overlay for free users - covers entire dashboard */}
-      {!hasAccess && (
+      {/* Dream Trends Overview */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+      >
+        <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50">
+          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Your Dream Trends
+          </h3>
+          <div className="grid grid-cols-5 gap-2">
+            {Object.entries(emotionConfig).map(([emotion, config]) => {
+              const count = emotionCounts[emotion] || 0;
+              const streak = streaks[emotion];
+              const TrendIcon = streak?.trend === "up" ? TrendingUp : streak?.trend === "down" ? TrendingDown : Minus;
+              return (
+                <button
+                  key={emotion}
+                  onClick={() => navigate(`/dreams?mood=${config.filter}`)}
+                  className={`p-2 rounded-xl ${config.bg} border ${config.border} text-center transition-all hover:scale-105 hover:brightness-110 active:scale-95`}
+                >
+                  <span className="text-lg">{config.emoji}</span>
+                  <p className={`text-lg font-bold ${config.color} mt-0.5`}>{count}</p>
+                  <p className="text-[10px] text-muted-foreground leading-tight">{config.label}</p>
+                  <TrendIcon className={`h-3 w-3 mx-auto mt-0.5 ${config.color}`} />
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      </motion.div>
+
+      {/* Smart Warning */}
+      {warning && (
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="relative"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
         >
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl min-h-[300px]">
+          <Card className={`p-4 ${warning.type === "scary" ? "bg-purple-500/10 border-purple-500/30" : "bg-blue-500/10 border-blue-500/30"}`}>
+            <div className="flex items-start gap-3">
+              <AlertCircle className={`h-5 w-5 mt-0.5 ${warning.type === "scary" ? "text-purple-400" : "text-blue-400"}`} />
+              <p className="text-sm text-muted-foreground">{warning.message}</p>
+            </div>
+          </Card>
+        </motion.div>
+      )}
+
+      {/* Analytics Section - Blurred for Free Users */}
+      <div className="relative">
+        {/* Blur overlay for free users */}
+        {!hasAccess && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl">
             <div className="text-center p-6 max-w-sm">
               <div className="bg-primary/20 p-4 rounded-full w-fit mx-auto mb-4">
                 <Lock className="h-8 w-8 text-primary" />
@@ -300,61 +346,9 @@ export const HomeDashboard = () => {
               </Button>
             </div>
           </div>
-        </motion.div>
-      )}
+        )}
         
-      {/* Dashboard content - only render for premium/ultra users */}
-      {hasAccess && (
-        <div className="space-y-6">
-          {/* Dream Trends Overview */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-          >
-            <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50">
-              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-primary" />
-                Your Dream Trends
-              </h3>
-              <div className="grid grid-cols-5 gap-2">
-                {Object.entries(emotionConfig).map(([emotion, config]) => {
-                  const count = emotionCounts[emotion] || 0;
-                  const streak = streaks[emotion];
-                  const TrendIcon = streak?.trend === "up" ? TrendingUp : streak?.trend === "down" ? TrendingDown : Minus;
-                  return (
-                    <button
-                      key={emotion}
-                      onClick={() => hasAccess && navigate(`/dreams?mood=${config.filter}`)}
-                      className={`p-2 rounded-xl ${config.bg} border ${config.border} text-center transition-all hover:scale-105 hover:brightness-110 active:scale-95`}
-                    >
-                      <span className="text-lg">{config.emoji}</span>
-                      <p className={`text-lg font-bold ${config.color} mt-0.5`}>{count}</p>
-                      <p className="text-[10px] text-muted-foreground leading-tight">{config.label}</p>
-                      <TrendIcon className={`h-3 w-3 mx-auto mt-0.5 ${config.color}`} />
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          </motion.div>
-
-          {/* Smart Warning */}
-          {warning && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
-            >
-              <Card className={`p-4 ${warning.type === "scary" ? "bg-purple-500/10 border-purple-500/30" : "bg-blue-500/10 border-blue-500/30"}`}>
-                <div className="flex items-start gap-3">
-                  <AlertCircle className={`h-5 w-5 mt-0.5 ${warning.type === "scary" ? "text-purple-400" : "text-blue-400"}`} />
-                  <p className="text-sm text-muted-foreground">{warning.message}</p>
-                </div>
-              </Card>
-            </motion.div>
-          )}
-
+        <div className={!hasAccess ? "pointer-events-none" : ""}>
           {/* Emotion Analytics */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -382,6 +376,7 @@ export const HomeDashboard = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.25 }}
+            className="mt-6"
           >
             <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50">
               <h3 className="text-lg font-semibold mb-4">Last 7 Days</h3>
@@ -389,7 +384,7 @@ export const HomeDashboard = () => {
                 {last7Days.map((day, i) => (
                   <button
                     key={i}
-                    onClick={() => hasAccess && day.dream && navigate(`/dream/${day.dream.id}`)}
+                    onClick={() => day.dream && navigate(`/dream/${day.dream.id}`)}
                     className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all ${
                       day.dream ? "hover:bg-primary/10 cursor-pointer" : "opacity-50"
                     }`}
@@ -409,6 +404,7 @@ export const HomeDashboard = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
+            className="mt-6"
           >
             <Card className="p-5 bg-gradient-to-br from-primary/10 to-accent/10 border-primary/20">
               <h3 className="text-lg font-semibold mb-3">💡 Sleep Tip</h3>
@@ -418,67 +414,67 @@ export const HomeDashboard = () => {
               </div>
             </Card>
           </motion.div>
+        </div>
+      </div>
 
-          {/* Continue Dreaming - Premium Only */}
-          {lastDream && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.35 }}
-              className="relative"
-            >
-              {/* Premium-only blur overlay */}
-              {subscriptionTier === "free" && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl">
-                  <div className="text-center p-4">
-                    <Lock className="h-6 w-6 text-primary mx-auto mb-2" />
-                    <p className="text-sm font-medium">Premium Feature</p>
-                    <Button 
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate("/subscriptions")}
-                      className="mt-2"
-                    >
-                      <Crown className="h-3 w-3 mr-1" />
-                      Upgrade
-                    </Button>
-                  </div>
+      {/* Continue Dreaming - Premium Only */}
+      {lastDream && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+          className="relative"
+        >
+          {/* Premium-only blur overlay */}
+          {subscriptionTier === "free" && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl">
+              <div className="text-center p-4">
+                <Lock className="h-6 w-6 text-primary mx-auto mb-2" />
+                <p className="text-sm font-medium">Premium Feature</p>
+                <Button 
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("/subscriptions")}
+                  className="mt-2"
+                >
+                  <Crown className="h-3 w-3 mr-1" />
+                  Upgrade
+                </Button>
+              </div>
+            </div>
+          )}
+          <Card className={`p-5 bg-card/60 backdrop-blur-sm border-border/50 overflow-hidden ${subscriptionTier === "free" ? "pointer-events-none" : ""}`}>
+            <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-secondary" />
+              Continue Your Journey
+            </h3>
+            <div className="flex gap-4">
+              {lastDream.ai_image_url && (
+                <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0">
+                  <img
+                    src={lastDream.ai_image_url}
+                    alt={lastDream.title}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               )}
-              <Card className={`p-5 bg-card/60 backdrop-blur-sm border-border/50 overflow-hidden ${subscriptionTier === "free" ? "pointer-events-none" : ""}`}>
-                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-secondary" />
-                  Continue Your Journey
-                </h3>
-                <div className="flex gap-4">
-                  {lastDream.ai_image_url && (
-                    <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0">
-                      <img
-                        src={lastDream.ai_image_url}
-                        alt={lastDream.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-medium truncate">{lastDream.title}</h4>
-                    <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-                      {lastDream.description.slice(0, 80)}...
-                    </p>
-                    <Button
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => navigate(`/dream/${lastDream.id}`)}
-                    >
-                      <Sparkles className="h-4 w-4 mr-1" />
-                      View Dream
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-          )}
-        </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="font-medium truncate">{lastDream.title}</h4>
+                <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                  {lastDream.description.slice(0, 80)}...
+                </p>
+                <Button
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => navigate(`/dream/${lastDream.id}`)}
+                >
+                  <Sparkles className="h-4 w-4 mr-1" />
+                  View Dream
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
       )}
 
       {/* Banner ad for free users */}
