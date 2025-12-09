@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -20,6 +20,7 @@ const Subscriptions = () => {
   const [loading, setLoading] = useState(true);
   const [monthlyUsed, setMonthlyUsed] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(50);
+  const [managingPortal, setManagingPortal] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -249,6 +250,40 @@ const Subscriptions = () => {
     }
   };
 
+  const handleManageSubscription = async () => {
+    if (isNative) {
+      // For native apps, direct users to their device's subscription management
+      toast({
+        title: "Manage via Device Settings",
+        description: isIOS 
+          ? "Go to Settings → Apple ID → Subscriptions to manage your plan"
+          : "Go to Play Store → Payments & Subscriptions → Subscriptions",
+        duration: 8000,
+      });
+      return;
+    }
+
+    try {
+      setManagingPortal(true);
+      const { data, error } = await supabase.functions.invoke("customer-portal");
+
+      if (error) throw error;
+
+      if (data?.url) {
+        window.open(data.url, "_blank");
+      }
+    } catch (error) {
+      console.error("Error opening customer portal:", error);
+      toast({
+        title: "Error",
+        description: "Failed to open subscription management. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setManagingPortal(false);
+    }
+  };
+
   const isAtLimit = monthlyUsed >= monthlyLimit && currentTier !== "ultra";
   const generationsRemaining = Math.max(0, monthlyLimit - monthlyUsed);
 
@@ -312,6 +347,40 @@ const Subscriptions = () => {
             </div>
           </Card>
 
+          {/* Manage Subscription - Premium/Ultra only */}
+          {currentTier !== "free" && (
+            <Card className="mb-6 p-4 bg-gradient-to-r from-primary/10 to-accent/10 border-primary/30">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div className="flex items-center gap-3">
+                  <Settings2 className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="font-medium">Manage Your Subscription</p>
+                    <p className="text-sm text-muted-foreground">
+                      {isNative 
+                        ? `Manage via ${isIOS ? 'App Store' : 'Play Store'} settings`
+                        : "Update payment, change plan, or cancel"}
+                    </p>
+                  </div>
+                </div>
+                <Button 
+                  variant="outline" 
+                  onClick={handleManageSubscription}
+                  disabled={managingPortal}
+                  className="border-primary/50 hover:bg-primary/10"
+                >
+                  {managingPortal ? (
+                    "Opening..."
+                  ) : (
+                    <>
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      {isNative ? "How to Manage" : "Manage Subscription"}
+                    </>
+                  )}
+                </Button>
+              </div>
+            </Card>
+          )}
+
           <div className="grid md:grid-cols-3 gap-6">
             {plans.map((plan, idx) => {
               const Icon = plan.icon;
@@ -328,18 +397,15 @@ const Subscriptions = () => {
                     className={`p-6 h-full flex flex-col ${
                       plan.highlight
                         ? "bg-primary/10 border-primary shadow-glow"
-                        : "bg-card/80 backdrop-blur-sm border-border"
+                        : isCurrent
+                          ? "bg-green-500/5 border-green-500/30"
+                          : "bg-card/80 backdrop-blur-sm border-border"
                     }`}
                   >
-                    {plan.highlight && (
+                    {plan.highlight && !isCurrent && (
                       <Badge className="self-start mb-4 bg-primary">Most Popular</Badge>
                     )}
-                    {isCurrent && !plan.highlight && (
-                      <Badge variant="secondary" className="self-start mb-4 bg-green-500/20 text-green-400 border-green-500/30">
-                        Your Plan
-                      </Badge>
-                    )}
-                    {isCurrent && plan.highlight && (
+                    {isCurrent && (
                       <Badge className="self-start mb-4 bg-green-500/20 text-green-400 border-green-500/30">
                         Your Plan
                       </Badge>
