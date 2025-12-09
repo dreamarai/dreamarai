@@ -171,14 +171,27 @@ serve(async (req) => {
     // Check if subscription period started after our last reset (meaning it's a new billing cycle/anniversary)
     let shouldResetUsage = false;
     if (subscriptionStart && currentProfile?.monthly_reset_date) {
-      const periodStartDate = new Date(subscriptionStart);
-      const lastResetDate = new Date(currentProfile.monthly_reset_date);
-      shouldResetUsage = periodStartDate > lastResetDate;
-      logStep("Checking for anniversary reset", { 
-        periodStart: subscriptionStart, 
-        lastReset: currentProfile.monthly_reset_date,
-        shouldReset: shouldResetUsage 
-      });
+      try {
+        const periodStartDate = new Date(subscriptionStart);
+        const lastResetDate = new Date(currentProfile.monthly_reset_date);
+        
+        // Validate dates before comparing
+        if (!isNaN(periodStartDate.getTime()) && !isNaN(lastResetDate.getTime())) {
+          shouldResetUsage = periodStartDate > lastResetDate;
+          logStep("Checking for anniversary reset", { 
+            periodStart: subscriptionStart, 
+            lastReset: currentProfile.monthly_reset_date,
+            shouldReset: shouldResetUsage 
+          });
+        } else {
+          logStep("Invalid date format for reset check", { 
+            periodStart: subscriptionStart, 
+            lastReset: currentProfile.monthly_reset_date 
+          });
+        }
+      } catch (dateError) {
+        logStep("Error parsing dates for reset check", { error: String(dateError) });
+      }
     }
 
     // Build update object
