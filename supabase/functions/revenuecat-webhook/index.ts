@@ -77,7 +77,12 @@ serve(async (req) => {
         break;
 
       case 'CANCELLATION':
+        // Cancellation means user cancelled but still has access until period ends
+        await handleSubscriptionCancelled(supabase, appUserId, event);
+        break;
+
       case 'EXPIRATION':
+        // Expiration means access has actually ended
         await handleSubscriptionEnded(supabase, appUserId, event);
         break;
 
@@ -123,13 +128,20 @@ async function handleSubscriptionActive(supabase: any, userId: string, event: an
     tier = 'premium';
   }
 
-  logStep("Determined tier from product", { productId, tier });
+  // Get expiration date from event
+  const expirationDate = event.expiration_at_ms 
+    ? new Date(event.expiration_at_ms).toISOString() 
+    : null;
+
+  logStep("Determined tier from product", { productId, tier, expirationDate });
 
   const { error } = await supabase
     .from('profiles')
     .update({
       subscription_tier: tier,
       has_ads: tier === 'free',
+      subscription_end_date: expirationDate,
+      scheduled_tier: null, // Clear any pending downgrade
       updated_at: new Date().toISOString(),
     })
     .eq('id', userId);
@@ -140,6 +152,31 @@ async function handleSubscriptionActive(supabase: any, userId: string, event: an
   }
 
   logStep("Profile updated with subscription", { tier });
+}
+
+async function handleSubscriptionCancelled(supabase: any, userId: string, event: any) {
+  logStep("Handling subscription cancellation (grace period)", { userId });
+
+  // User cancelled but still has access until expiration
+  const expirationDate = event.expiration_at_ms 
+    ? new Date(event.expiration_at_ms).toISOString() 
+    : null;
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      scheduled_tier: 'free', // Will become free after expiration
+      subscription_end_date: expirationDate,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId);
+
+  if (error) {
+    logStep("ERROR updating profile for cancellation", { error: error.message });
+    throw error;
+  }
+
+  logStep("Profile updated with cancellation - access continues until", { expirationDate });
 }
 
 async function handleSubscriptionEnded(supabase: any, userId: string, event: any) {

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -22,6 +22,9 @@ const Subscriptions = () => {
   const [monthlyLimit, setMonthlyLimit] = useState(50);
   const [managingPortal, setManagingPortal] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [subscriptionEndDate, setSubscriptionEndDate] = useState<string | null>(null);
+  const [scheduledTier, setScheduledTier] = useState<string | null>(null);
+  const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -64,8 +67,20 @@ const Subscriptions = () => {
         return null;
       }
       
-      if (data?.synced && data?.subscription_tier) {
-        console.log("[Subscriptions] Synced tier:", data.subscription_tier);
+      if (data?.synced) {
+        console.log("[Subscriptions] Synced data:", data);
+        
+        // Update cancellation/downgrade state
+        if (data.subscription_end) {
+          setSubscriptionEndDate(data.subscription_end);
+        }
+        if (data.cancel_at_period_end !== undefined) {
+          setCancelAtPeriodEnd(data.cancel_at_period_end);
+        }
+        if (data.scheduled_tier) {
+          setScheduledTier(data.scheduled_tier);
+        }
+        
         return data.subscription_tier;
       }
       
@@ -417,6 +432,44 @@ const Subscriptions = () => {
                     </>
                   )}
                 </Button>
+              </div>
+            </Card>
+          )}
+
+          {/* Cancellation/Downgrade Notice */}
+          {(cancelAtPeriodEnd || scheduledTier) && subscriptionEndDate && (
+            <Card className="mb-6 p-4 bg-yellow-500/10 border-yellow-500/30">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-yellow-400">
+                    {cancelAtPeriodEnd 
+                      ? "Subscription Cancelled" 
+                      : scheduledTier 
+                        ? `Downgrading to ${scheduledTier.charAt(0).toUpperCase() + scheduledTier.slice(1)}` 
+                        : "Subscription Change Pending"}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    You'll continue to have full {currentTier} access until{" "}
+                    <span className="font-medium text-foreground">
+                      {new Date(subscriptionEndDate).toLocaleDateString("en-GB", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
+                    . No refunds for the remaining period.
+                  </p>
+                  {!isNative && (
+                    <Button 
+                      variant="link" 
+                      className="text-yellow-400 p-0 h-auto mt-2"
+                      onClick={handleManageSubscription}
+                    >
+                      Reactivate subscription →
+                    </Button>
+                  )}
+                </div>
               </div>
             </Card>
           )}
