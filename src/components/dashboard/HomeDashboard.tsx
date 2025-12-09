@@ -103,6 +103,7 @@ export const HomeDashboard = () => {
   });
   const [tipIndex, setTipIndex] = useState(0);
   
+  // Calculate hasAccess based on current subscriptionTier state
   const hasAccess = hasDashboardAccess(subscriptionTier);
 
   useEffect(() => {
@@ -274,15 +275,14 @@ export const HomeDashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/* Analytics Section - Blurred for Free Users */}
-      <div className="relative">
-        {/* Blur overlay for free users */}
-        {!hasAccess && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl"
-          >
+      {/* Blur overlay for free users - covers entire dashboard */}
+      {!hasAccess && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="relative"
+        >
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl min-h-[300px]">
             <div className="text-center p-6 max-w-sm">
               <div className="bg-primary/20 p-4 rounded-full w-fit mx-auto mb-4">
                 <Lock className="h-8 w-8 text-primary" />
@@ -299,10 +299,13 @@ export const HomeDashboard = () => {
                 Upgrade Now
               </Button>
             </div>
-          </motion.div>
-        )}
+          </div>
+        </motion.div>
+      )}
         
-        <div className={`space-y-6 ${!hasAccess ? "pointer-events-none" : ""}`}>
+      {/* Dashboard content - only render for premium/ultra users */}
+      {hasAccess && (
+        <div className="space-y-6">
           {/* Dream Trends Overview */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -476,7 +479,7 @@ export const HomeDashboard = () => {
             </motion.div>
           )}
         </div>
-      </div>
+      )}
 
       {/* Banner ad for free users */}
       {subscriptionTier === "free" && (
