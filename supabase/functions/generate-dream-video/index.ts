@@ -49,7 +49,7 @@ async function downloadAndStoreVideo(
   return publicUrl;
 }
 
-// Generate video using Replicate Wan 2.2 - ALL tiers use this now
+// Generate video using Kling v2.1 Standard - 720p, 5s or 10s duration
 async function generateWithReplicate(
   imageUrl: string,
   prompt: string,
@@ -57,48 +57,47 @@ async function generateWithReplicate(
   apiKey: string,
   tier: string
 ): Promise<string> {
-  console.log("Replicate: Starting Wan 2.2 generation for tier:", tier, "requested length:", videoLength, "seconds");
+  console.log("Replicate: Starting Kling v2.1 Standard generation for tier:", tier, "requested length:", videoLength, "seconds");
   
   const replicate = new Replicate({ auth: apiKey });
   
   const videoPrompt = `Cinematic dream visualization: ${prompt}. Flowing, dynamic movement with surreal, ethereal quality. Smooth camera motion and subject animation.`;
   
-  // Calculate num_frames based on video length
-  // Wan 2.2 i2v-fast supports 81-121 frames at 16fps
-  // 81 frames = ~5 seconds, 121 frames = ~7.5 seconds
-  // For longer videos we use the max available (121 frames)
-  let numFrames = 81; // Default ~5 seconds
-  if (videoLength >= 7) {
-    numFrames = 121; // ~7.5 seconds (max supported)
-  } else if (videoLength >= 6) {
-    numFrames = 96; // ~6 seconds
-  }
+  // Kling v2.1 supports 5s or 10s duration at 720p (standard) or 1080p (pro)
+  // Pricing: Standard (720p) = $0.05/sec, so 5s = $0.25, 10s = $0.50
+  const duration = videoLength >= 8 ? 10 : 5; // Use 10s for requests >= 8s, otherwise 5s
   
-  console.log("Replicate: Running Wan 2.2 model with num_frames:", numFrames, "prompt:", videoPrompt.substring(0, 100));
+  console.log("Replicate: Running Kling v2.1 Standard model with duration:", duration, "s, prompt:", videoPrompt.substring(0, 100));
   
-  // Use Wan 2.2 image-to-video model
+  // Use Kling v2.1 image-to-video model (standard mode = 720p, 24fps)
   const output = await replicate.run(
-    "wan-video/wan-2.2-i2v-fast",
+    "kwaivgi/kling-v2.1",
     {
       input: {
-        image: imageUrl,
+        start_image: imageUrl,
         prompt: videoPrompt,
-        num_frames: numFrames, // Correct parameter name (81-121 supported)
-        frames_per_second: 16,
-        disable_safety_checker: true,
+        duration: duration, // 5 or 10 seconds
+        mode: "standard", // 720p resolution
+        negative_prompt: "blurry, low quality, distorted, ugly, deformed",
       }
     }
   );
 
   console.log("Replicate output:", JSON.stringify(output));
   
-  // Output is typically a URL string or array of URLs
+  // Output is typically a URL string or FileOutput object
   if (typeof output === 'string') {
     return output;
   } else if (Array.isArray(output) && output.length > 0) {
-    return output[0];
-  } else if (output && typeof output === 'object' && 'output' in output) {
-    return (output as any).output;
+    return typeof output[0] === 'string' ? output[0] : output[0].url?.() || String(output[0]);
+  } else if (output && typeof output === 'object') {
+    // Kling returns a FileOutput object with url() method
+    if ('url' in output && typeof (output as any).url === 'function') {
+      return (output as any).url();
+    }
+    if ('output' in output) {
+      return (output as any).output;
+    }
   }
   
   throw new Error("No video URL in Replicate response");
