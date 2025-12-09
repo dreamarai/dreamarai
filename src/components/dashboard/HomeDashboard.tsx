@@ -117,26 +117,38 @@ export const HomeDashboard = () => {
 
   const fetchDreams = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
 
-    // Fetch user profile for subscription tier
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("subscription_tier")
-      .eq("id", user.id)
-      .single();
-    
-    setSubscriptionTier(profile?.subscription_tier || "free");
+    const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
 
-    // Fetch ALL dreams for emotion counts
-    const { data: allDreams } = await supabase
-      .from("dreams")
-      .select("emotion")
-      .eq("user_id", user.id);
+    // Run all queries in parallel for faster loading
+    const [profileResult, allDreamsResult, recentDreamsResult] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("subscription_tier")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("dreams")
+        .select("emotion")
+        .eq("user_id", user.id),
+      supabase
+        .from("dreams")
+        .select("id, title, description, emotion, ai_image_url, created_at")
+        .eq("user_id", user.id)
+        .gte("created_at", thirtyDaysAgo)
+        .order("created_at", { ascending: false })
+    ]);
 
-    if (allDreams) {
+    // Process results
+    setSubscriptionTier(profileResult.data?.subscription_tier || "free");
+
+    if (allDreamsResult.data) {
       const counts: Record<string, number> = { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
-      allDreams.forEach((dream) => {
+      allDreamsResult.data.forEach((dream) => {
         const category = getEmotionCategory(dream.emotion);
         if (category && category in counts) {
           counts[category]++;
@@ -145,19 +157,11 @@ export const HomeDashboard = () => {
       setEmotionCounts(counts);
     }
 
-    // Fetch recent dreams for display and streaks
-    const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-    const { data, error } = await supabase
-      .from("dreams")
-      .select("id, title, description, emotion, ai_image_url, created_at")
-      .eq("user_id", user.id)
-      .gte("created_at", thirtyDaysAgo)
-      .order("created_at", { ascending: false });
-
-    if (!error && data) {
-      setDreams(data);
-      calculateStreaks(data);
+    if (!recentDreamsResult.error && recentDreamsResult.data) {
+      setDreams(recentDreamsResult.data);
+      calculateStreaks(recentDreamsResult.data);
     }
+    
     setLoading(false);
   };
 
