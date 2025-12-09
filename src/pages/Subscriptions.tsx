@@ -139,7 +139,7 @@ const Subscriptions = () => {
         "Cinematic videos: £2.99 each",
         "Extra face insertions: £0.99 each",
       ],
-      note: "Log dreams daily for 5+ days to earn 1 free face insertion per day",
+      note: "Log dreams daily for 3+ days to earn 1 free face insertion per day",
     },
     {
       tier: "premium",
