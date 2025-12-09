@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -400,6 +400,23 @@ const Subscriptions = () => {
                 </Badge>
               )}
             </div>
+
+            {/* Billing & Reset Date - for paid subscribers */}
+            {currentTier !== "free" && subscriptionEndDate && !cancelAtPeriodEnd && (
+              <div className="mt-4 pt-4 border-t border-border/50 flex items-center gap-2 text-sm text-muted-foreground">
+                <Calendar className="h-4 w-4" />
+                <span>
+                  Next billing & usage reset:{" "}
+                  <span className="font-medium text-foreground">
+                    {new Date(subscriptionEndDate).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </span>
+                </span>
+              </div>
+            )}
           </Card>
 
           {/* Manage Subscription - Premium/Ultra only */}
