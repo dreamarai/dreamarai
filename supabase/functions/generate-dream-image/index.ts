@@ -238,7 +238,7 @@ serve(async (req) => {
       }
     }
 
-    let imageData: string;
+    let imageData: string | undefined;
     let usedModel = "lovable-ai";
 
     // Always try Lovable AI first (free usage included)
@@ -296,8 +296,8 @@ Style: ${stylePrompt}`;
       
       console.log("Using Lovable AI model:", imageModel);
       
-      // Try up to 2 times for face images (they can be temperamental)
-      const maxAttempts = canUseFace && faceUrls?.length > 0 ? 2 : 1;
+      // Try up to 4 times for face images (they can be temperamental)
+      const maxAttempts = canUseFace && faceUrls?.length > 0 ? 4 : 1;
       
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
@@ -337,7 +337,107 @@ Style: ${stylePrompt}`;
         
         // Small delay before retry
         if (attempt < maxAttempts) {
-          await new Promise(r => setTimeout(r, 1000));
+          await new Promise(r => setTimeout(r, 1500));
+        }
+      }
+      
+      // If Gemini failed for face images, try Replicate face-swap as backup
+      if (!imageData && canUseFace && faceUrls && faceUrls.length > 0) {
+        console.log("Gemini face generation failed, trying Replicate face-swap...");
+        
+        const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
+        if (REPLICATE_API_KEY) {
+          try {
+            // First generate a base image without face using Gemini
+            const basePrompt = `${dreamText}. ${tagString}${style === "real" 
+              ? `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph showing a person from the front, clear face visible.`
+              : `Beautiful artistic animated illustration, dreamy and vibrant colors, ${emotionDesc}. High quality digital art showing a person from the front, clear face visible.`}`;
+            
+            console.log("Generating base image for face-swap...");
+            const baseResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: "google/gemini-2.5-flash-image-preview",
+                messages: [{ role: "user", content: basePrompt }],
+                modalities: ["image", "text"]
+              }),
+            });
+            
+            if (baseResponse.ok) {
+              const baseData = await baseResponse.json();
+              const baseImage = baseData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+              
+              if (baseImage) {
+                console.log("Base image generated, running face-swap with Replicate...");
+                
+                // Use Replicate's face-swap model
+                const replicateResponse = await fetch("https://api.replicate.com/v1/predictions", {
+                  method: "POST",
+                  headers: {
+                    "Authorization": `Token ${REPLICATE_API_KEY}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    version: "cdingram/face-swap:d1d6ea8c8be89d664a07a457526f7128109dee7030fdac424788d762c71ed111",
+                    input: {
+                      swap_image: faceUrls[0], // Source face to use
+                      target_image: baseImage, // Target image to swap face into
+                    }
+                  }),
+                });
+                
+                if (replicateResponse.ok) {
+                  const prediction = await replicateResponse.json();
+                  console.log("Replicate prediction started:", prediction.id);
+                  
+                  // Poll for completion (max 60 seconds)
+                  let result = prediction;
+                  let pollCount = 0;
+                  const maxPolls = 30;
+                  
+                  while (result.status !== "succeeded" && result.status !== "failed" && pollCount < maxPolls) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    pollCount++;
+                    
+                    const pollResponse = await fetch(`https://api.replicate.com/v1/predictions/${prediction.id}`, {
+                      headers: { "Authorization": `Token ${REPLICATE_API_KEY}` },
+                    });
+                    
+                    if (pollResponse.ok) {
+                      result = await pollResponse.json();
+                      console.log("Replicate poll", pollCount, "- status:", result.status);
+                    }
+                  }
+                  
+                  if (result.status === "succeeded" && result.output) {
+                    console.log("Replicate face-swap successful!");
+                    // Replicate returns a URL, we need to fetch and convert to base64
+                    const swappedImageUrl = Array.isArray(result.output) ? result.output[0] : result.output;
+                    const imgResponse = await fetch(swappedImageUrl);
+                    if (imgResponse.ok) {
+                      const imgBuffer = await imgResponse.arrayBuffer();
+                      const base64 = btoa(String.fromCharCode(...new Uint8Array(imgBuffer)));
+                      imageData = `data:image/png;base64,${base64}`;
+                      usedModel = "replicate-face-swap";
+                    }
+                  } else {
+                    console.error("Replicate face-swap failed or timed out:", result.status, result.error);
+                  }
+                } else {
+                  const errText = await replicateResponse.text();
+                  console.error("Replicate API error:", replicateResponse.status, errText);
+                }
+              }
+            }
+          } catch (e) {
+            console.error("Replicate face-swap error:", e);
+          }
+        } else {
+          console.log("REPLICATE_API_KEY not configured, skipping face-swap fallback");
         }
       }
     }
