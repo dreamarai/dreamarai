@@ -81,16 +81,23 @@ serve(async (req) => {
 
     let subscriptionTier = "free";
     let subscriptionEnd: string | null = null;
+    let subscriptionStart: string | null = null;
     let hasActiveSub = false;
 
     if (subscriptions.data.length > 0) {
       hasActiveSub = true;
       const subscription = subscriptions.data[0];
       subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
+      subscriptionStart = new Date(subscription.current_period_start * 1000).toISOString();
       
       // Get the price ID from the subscription
       const priceId = subscription.items.data[0]?.price?.id;
-      logStep("Found subscription", { subscriptionId: subscription.id, priceId, endDate: subscriptionEnd });
+      logStep("Found subscription", { 
+        subscriptionId: subscription.id, 
+        priceId, 
+        periodStart: subscriptionStart,
+        periodEnd: subscriptionEnd 
+      });
       
       // Map price to tier
       if (priceId && PRICE_TO_TIER[priceId]) {
@@ -150,21 +157,59 @@ serve(async (req) => {
       }
     }
 
+    // Get current profile to check if we need to reset usage (subscription anniversary)
+    const { data: currentProfile } = await supabaseClient
+      .from("profiles")
+      .select("monthly_reset_date")
+      .eq("id", user.id)
+      .single();
+
+    // Check if subscription period started after our last reset (meaning it's a new billing cycle/anniversary)
+    let shouldResetUsage = false;
+    if (subscriptionStart && currentProfile?.monthly_reset_date) {
+      const periodStartDate = new Date(subscriptionStart);
+      const lastResetDate = new Date(currentProfile.monthly_reset_date);
+      shouldResetUsage = periodStartDate > lastResetDate;
+      logStep("Checking for anniversary reset", { 
+        periodStart: subscriptionStart, 
+        lastReset: currentProfile.monthly_reset_date,
+        shouldReset: shouldResetUsage 
+      });
+    }
+
+    // Build update object
+    const updateData: Record<string, unknown> = { 
+      subscription_tier: subscriptionTier,
+      has_ads: subscriptionTier === "free",
+      subscription_end_date: subscriptionEnd,
+      scheduled_tier: cancelAtPeriodEnd ? "free" : scheduledTier,
+    };
+
+    // Reset usage counters on subscription anniversary
+    if (shouldResetUsage && hasActiveSub) {
+      updateData.monthly_generations_used = 0;
+      updateData.monthly_videos_used = 0;
+      updateData.monthly_face_insertions_used = 0;
+      updateData.monthly_reset_date = subscriptionStart;
+      
+      // Reset free videos for Ultra tier
+      if (subscriptionTier === 'ultra') {
+        updateData.free_videos_remaining = 2;
+      }
+      
+      logStep("Resetting monthly usage for subscription anniversary");
+    }
+
     // Update the database with the current subscription status
     const { error: updateError } = await supabaseClient
       .from("profiles")
-      .update({ 
-        subscription_tier: subscriptionTier,
-        has_ads: subscriptionTier === "free",
-        subscription_end_date: subscriptionEnd,
-        scheduled_tier: cancelAtPeriodEnd ? "free" : scheduledTier,
-      })
+      .update(updateData)
       .eq("id", user.id);
 
     if (updateError) {
       logStep("Error updating profile", { error: updateError.message });
     } else {
-      logStep("Profile updated successfully", { subscriptionTier });
+      logStep("Profile updated successfully", { subscriptionTier, usageReset: shouldResetUsage });
     }
 
     return new Response(JSON.stringify({
