@@ -86,7 +86,7 @@ export const HomeDashboard = () => {
   const navigate = useNavigate();
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
-  const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
+  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [emotionCounts, setEmotionCounts] = useState<Record<string, number>>({
     scary: 0,
     sad: 0,
@@ -103,8 +103,8 @@ export const HomeDashboard = () => {
   });
   const [tipIndex, setTipIndex] = useState(0);
   
-  // Calculate hasAccess based on current subscriptionTier state
-  const hasAccess = hasDashboardAccess(subscriptionTier);
+  // Wait for subscription tier to load before determining access
+  const hasAccess = subscriptionTier ? hasDashboardAccess(subscriptionTier) : true;
 
   useEffect(() => {
     fetchDreams();
@@ -126,9 +126,7 @@ export const HomeDashboard = () => {
       .eq("id", user.id)
       .single();
     
-    if (profile?.subscription_tier) {
-      setSubscriptionTier(profile.subscription_tier);
-    }
+    setSubscriptionTier(profile?.subscription_tier || "free");
 
     // Fetch ALL dreams for emotion counts
     const { data: allDreams } = await supabase
