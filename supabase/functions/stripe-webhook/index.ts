@@ -1,0 +1,205 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import Stripe from "https://esm.sh/stripe@18.5.0";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, stripe-signature",
+};
+
+const logStep = (step: string, details?: any) => {
+  const detailsStr = details ? ` - ${JSON.stringify(details)}` : "";
+  console.log(`[STRIPE-WEBHOOK] ${step}${detailsStr}`);
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    logStep("Webhook received");
+
+    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
+    const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
+    
+    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
+    if (!webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
+
+    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
+    
+    // Get the signature from headers
+    const signature = req.headers.get("stripe-signature");
+    if (!signature) {
+      throw new Error("No stripe-signature header found");
+    }
+    logStep("Signature found");
+
+    // Get the raw body for signature verification
+    const body = await req.text();
+    
+    // Verify the webhook signature
+    let event: Stripe.Event;
+    try {
+      event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      logStep("Signature verification failed", { error: errorMessage });
+      return new Response(JSON.stringify({ error: "Invalid signature" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      });
+    }
+    
+    logStep("Event verified", { type: event.type, id: event.id });
+
+    // Initialize Supabase client with service role for admin operations
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false } }
+    );
+
+    // Handle the event
+    switch (event.type) {
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        logStep("Processing invoice.paid", { 
+          invoiceId: invoice.id,
+          customerId: invoice.customer,
+          subscriptionId: invoice.subscription 
+        });
+
+        // Only process subscription invoices
+        if (!invoice.subscription) {
+          logStep("Not a subscription invoice, skipping");
+          break;
+        }
+
+        const customerId = invoice.customer as string;
+        
+        // Get customer email to find user
+        const customer = await stripe.customers.retrieve(customerId);
+        if (customer.deleted) {
+          logStep("Customer deleted, skipping");
+          break;
+        }
+        
+        const customerEmail = (customer as Stripe.Customer).email;
+        if (!customerEmail) {
+          logStep("No customer email found");
+          break;
+        }
+        logStep("Found customer email", { email: customerEmail });
+
+        // Get the subscription to determine tier
+        const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+        const productId = subscription.items.data[0]?.price?.product as string;
+        const subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
+        
+        logStep("Subscription details", { productId, subscriptionEnd });
+
+        // Determine tier based on product
+        let tier: "free" | "premium" | "ultra" = "premium";
+        if (productId) {
+          // Check product metadata or name for tier
+          const product = await stripe.products.retrieve(productId);
+          const productName = product.name?.toLowerCase() || "";
+          if (productName.includes("ultra")) {
+            tier = "ultra";
+          } else if (productName.includes("premium")) {
+            tier = "premium";
+          }
+          logStep("Determined tier from product", { productName, tier });
+        }
+
+        // Find user by email in auth.users and update their profile
+        const { data: authUser, error: authError } = await supabase.auth.admin.listUsers();
+        if (authError) {
+          logStep("Error listing users", { error: authError.message });
+          break;
+        }
+
+        const user = authUser.users.find(u => u.email === customerEmail);
+        if (!user) {
+          logStep("No user found with email", { email: customerEmail });
+          break;
+        }
+
+        logStep("Found user", { userId: user.id });
+
+        // Update the user's profile with renewed subscription
+        const { error: updateError } = await supabase
+          .from("profiles")
+          .update({
+            subscription_tier: tier,
+            subscription_end_date: subscriptionEnd,
+            has_ads: false,
+            scheduled_tier: null,
+            // Reset monthly usage on renewal
+            monthly_generations_used: 0,
+            monthly_face_insertions_used: 0,
+            monthly_videos_used: 0,
+            monthly_reset_date: new Date().toISOString(),
+          })
+          .eq("id", user.id);
+
+        if (updateError) {
+          logStep("Error updating profile", { error: updateError.message });
+          throw updateError;
+        }
+
+        logStep("Profile updated successfully", { userId: user.id, tier });
+        break;
+      }
+
+      case "customer.subscription.deleted": {
+        const subscription = event.data.object as Stripe.Subscription;
+        logStep("Processing subscription.deleted", { subscriptionId: subscription.id });
+
+        const customerId = subscription.customer as string;
+        const customer = await stripe.customers.retrieve(customerId);
+        
+        if (customer.deleted) {
+          logStep("Customer deleted, skipping");
+          break;
+        }
+
+        const customerEmail = (customer as Stripe.Customer).email;
+        if (!customerEmail) break;
+
+        const { data: authUser } = await supabase.auth.admin.listUsers();
+        const user = authUser?.users.find(u => u.email === customerEmail);
+        
+        if (user) {
+          await supabase
+            .from("profiles")
+            .update({
+              subscription_tier: "free",
+              has_ads: true,
+              scheduled_tier: null,
+            })
+            .eq("id", user.id);
+
+          logStep("User downgraded to free tier", { userId: user.id });
+        }
+        break;
+      }
+
+      default:
+        logStep("Unhandled event type", { type: event.type });
+    }
+
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logStep("ERROR", { message: errorMessage });
+    return new Response(JSON.stringify({ error: errorMessage }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500,
+    });
+  }
+});
