@@ -153,6 +153,81 @@ serve(async (req) => {
         break;
       }
 
+      case "customer.subscription.updated": {
+        const subscription = event.data.object as Stripe.Subscription;
+        logStep("Processing subscription.updated", { 
+          subscriptionId: subscription.id,
+          status: subscription.status,
+          cancelAtPeriodEnd: subscription.cancel_at_period_end
+        });
+
+        // Skip if subscription is not active
+        if (subscription.status !== "active") {
+          logStep("Subscription not active, skipping tier update");
+          break;
+        }
+
+        const customerId = subscription.customer as string;
+        const customer = await stripe.customers.retrieve(customerId);
+        
+        if (customer.deleted) {
+          logStep("Customer deleted, skipping");
+          break;
+        }
+
+        const customerEmail = (customer as Stripe.Customer).email;
+        if (!customerEmail) {
+          logStep("No customer email found");
+          break;
+        }
+
+        // Get product to determine new tier
+        const productId = subscription.items.data[0]?.price?.product as string;
+        const subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
+        
+        let newTier: "free" | "premium" | "ultra" = "premium";
+        if (productId) {
+          const product = await stripe.products.retrieve(productId);
+          const productName = product.name?.toLowerCase() || "";
+          if (productName.includes("ultra")) {
+            newTier = "ultra";
+          } else if (productName.includes("premium")) {
+            newTier = "premium";
+          }
+          logStep("Determined new tier from product", { productName, newTier });
+        }
+
+        const { data: authUser } = await supabase.auth.admin.listUsers();
+        const user = authUser?.users.find(u => u.email === customerEmail);
+        
+        if (user) {
+          // Handle cancellation scheduled for end of period
+          if (subscription.cancel_at_period_end) {
+            await supabase
+              .from("profiles")
+              .update({
+                scheduled_tier: "free",
+                subscription_end_date: subscriptionEnd,
+              })
+              .eq("id", user.id);
+            logStep("Cancellation scheduled", { userId: user.id, endsAt: subscriptionEnd });
+          } else {
+            // Plan change or reactivation
+            await supabase
+              .from("profiles")
+              .update({
+                subscription_tier: newTier,
+                subscription_end_date: subscriptionEnd,
+                has_ads: false,
+                scheduled_tier: null,
+              })
+              .eq("id", user.id);
+            logStep("Plan updated", { userId: user.id, newTier });
+          }
+        }
+        break;
+      }
+
       case "customer.subscription.deleted": {
         const subscription = event.data.object as Stripe.Subscription;
         logStep("Processing subscription.deleted", { subscriptionId: subscription.id });
