@@ -12,6 +12,16 @@ const logStep = (step: string, details?: any) => {
   console.log(`[STRIPE-WEBHOOK] ${step}${detailsStr}`);
 };
 
+// Map Stripe price IDs to subscription tiers (same as check-subscription)
+const PRICE_TO_TIER: Record<string, "premium" | "ultra"> = {
+  // Current active price IDs
+  "price_1SZUJCApqtTDRZX8WskTRfX8": "premium", // £4.99/month
+  "price_1SZUKAApqtTDRZX80YAraO0n": "ultra",   // £8.99/month
+  // Legacy price IDs
+  "price_1RGh7mP8vHJxjYzuorALHC6K": "premium",
+  "price_1RGh8RP8vHJxjYzuXgZsqPDT": "ultra",
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -94,15 +104,19 @@ serve(async (req) => {
 
         // Get the subscription to determine tier
         const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+        const priceId = subscription.items.data[0]?.price?.id;
         const productId = subscription.items.data[0]?.price?.product as string;
         const subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
         
-        logStep("Subscription details", { productId, subscriptionEnd });
+        logStep("Subscription details", { priceId, productId, subscriptionEnd });
 
-        // Determine tier based on product
+        // Determine tier - first try price ID mapping, then fallback to product name
         let tier: "free" | "premium" | "ultra" = "premium";
-        if (productId) {
-          // Check product metadata or name for tier
+        if (priceId && PRICE_TO_TIER[priceId]) {
+          tier = PRICE_TO_TIER[priceId];
+          logStep("Determined tier from price ID", { priceId, tier });
+        } else if (productId) {
+          // Fallback: Check product name
           const product = await stripe.products.retrieve(productId);
           const productName = product.name?.toLowerCase() || "";
           if (productName.includes("ultra")) {
@@ -110,7 +124,7 @@ serve(async (req) => {
           } else if (productName.includes("premium")) {
             tier = "premium";
           }
-          logStep("Determined tier from product", { productName, tier });
+          logStep("Determined tier from product name (fallback)", { productName, tier });
         }
 
         // Find user by email in auth.users and update their profile
@@ -181,12 +195,17 @@ serve(async (req) => {
           break;
         }
 
-        // Get product to determine new tier
+        // Get price ID and product to determine new tier
+        const priceId = subscription.items.data[0]?.price?.id;
         const productId = subscription.items.data[0]?.price?.product as string;
         const subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
         
+        // Determine tier - first try price ID mapping, then fallback to product name
         let newTier: "free" | "premium" | "ultra" = "premium";
-        if (productId) {
+        if (priceId && PRICE_TO_TIER[priceId]) {
+          newTier = PRICE_TO_TIER[priceId];
+          logStep("Determined new tier from price ID", { priceId, newTier });
+        } else if (productId) {
           const product = await stripe.products.retrieve(productId);
           const productName = product.name?.toLowerCase() || "";
           if (productName.includes("ultra")) {
@@ -194,7 +213,7 @@ serve(async (req) => {
           } else if (productName.includes("premium")) {
             newTier = "premium";
           }
-          logStep("Determined new tier from product", { productName, newTier });
+          logStep("Determined new tier from product name (fallback)", { productName, newTier });
         }
 
         const { data: authUser } = await supabase.auth.admin.listUsers();
