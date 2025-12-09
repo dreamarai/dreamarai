@@ -256,20 +256,31 @@ serve(async (req) => {
       if (canUseFace && faceUrls && faceUrls.length > 0) {
         console.log("Using Lovable AI with face reference:", faceUrls.length, "faces");
         
+        // Strong face likeness instructions - be very explicit about maintaining exact facial features
         const faceInstruction = faceUrls.length === 1 
-          ? "The main person in this scene MUST look exactly like the person in the reference photo - same face, same features, same likeness."
-          : `Feature exactly ${faceUrls.length} distinct people who look EXACTLY like the people in the reference photos - maintain accurate likeness for each person.`;
+          ? `CRITICAL: Generate an image where the person has the EXACT same face as shown in the reference photo. 
+             You MUST preserve: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
+             The person in the generated image must be immediately recognizable as the same individual from the reference photo.
+             This is a face swap/insertion - maintain perfect facial likeness.`
+          : `CRITICAL: Generate an image with exactly ${faceUrls.length} distinct people. Each person MUST have the EXACT same face as their corresponding reference photo.
+             Preserve for each person: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
+             Each person must be immediately recognizable as the same individual from their reference photo.
+             This is a face swap/insertion - maintain perfect facial likeness for all ${faceUrls.length} people.`;
         
-        fullPrompt = `${dreamText}. ${tagString}${faceInstruction} ${stylePrompt}`;
+        fullPrompt = `${faceInstruction}
+
+Scene description: ${dreamText}. ${tagString}
+
+Style: ${stylePrompt}`;
         
-        messageContent.push({ type: "text", text: fullPrompt });
-        
+        // Put face images FIRST for better attention, then the text instruction
         for (const faceUrl of faceUrls) {
           messageContent.push({
             type: "image_url",
             image_url: { url: faceUrl }
           });
         }
+        messageContent.push({ type: "text", text: fullPrompt });
       } else {
         console.log("Using Lovable AI for image generation (no faces)");
         fullPrompt = `Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
@@ -278,36 +289,56 @@ serve(async (req) => {
       
       console.log("Lovable AI prompt:", fullPrompt.substring(0, 300) + "...");
       
-      try {
-        const lovableResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "google/gemini-2.5-flash-image-preview",
-            messages: [{ role: "user", content: messageContent }],
-            modalities: ["image", "text"]
-          }),
-        });
-
-        if (lovableResponse.ok) {
-          const lovableData = await lovableResponse.json();
-          const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+      // Use the newer model for better face likeness when faces are provided
+      const imageModel = canUseFace && faceUrls && faceUrls.length > 0
+        ? "google/gemini-3-pro-image-preview"  // Better for face reference/likeness
+        : "google/gemini-2.5-flash-image-preview";
+      
+      console.log("Using Lovable AI model:", imageModel);
+      
+      // Try up to 2 times for face images (they can be temperamental)
+      const maxAttempts = canUseFace && faceUrls?.length > 0 ? 2 : 1;
+      
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          console.log(`Lovable AI attempt ${attempt}/${maxAttempts}...`);
           
-          if (generatedImage) {
-            console.log("Lovable AI image generated successfully");
-            imageData = generatedImage;
+          const lovableResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: imageModel,
+              messages: [{ role: "user", content: messageContent }],
+              modalities: ["image", "text"]
+            }),
+          });
+
+          if (lovableResponse.ok) {
+            const lovableData = await lovableResponse.json();
+            const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+            
+            if (generatedImage) {
+              console.log("Lovable AI image generated successfully on attempt", attempt);
+              imageData = generatedImage;
+              break; // Success, exit retry loop
+            } else {
+              console.log("Lovable AI response had no image on attempt", attempt);
+            }
           } else {
-            console.log("Lovable AI response had no image");
+            const errText = await lovableResponse.text();
+            console.log("Lovable AI image generation failed on attempt", attempt, ":", lovableResponse.status, errText);
           }
-        } else {
-          const errText = await lovableResponse.text();
-          console.log("Lovable AI image generation failed:", lovableResponse.status, errText);
+        } catch (e) {
+          console.error("Lovable AI error on attempt", attempt, ":", e);
         }
-      } catch (e) {
-        console.error("Lovable AI error:", e);
+        
+        // Small delay before retry
+        if (attempt < maxAttempts) {
+          await new Promise(r => setTimeout(r, 1000));
+        }
       }
     }
 
