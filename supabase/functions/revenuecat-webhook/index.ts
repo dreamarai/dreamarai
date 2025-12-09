@@ -71,9 +71,13 @@ serve(async (req) => {
     switch (eventType) {
       // Subscription events
       case 'INITIAL_PURCHASE':
-      case 'RENEWAL':
       case 'PRODUCT_CHANGE':
-        await handleSubscriptionActive(supabase, appUserId, event);
+        await handleSubscriptionActive(supabase, appUserId, event, false);
+        break;
+
+      case 'RENEWAL':
+        // Renewal = subscription anniversary - reset monthly usage
+        await handleSubscriptionActive(supabase, appUserId, event, true);
         break;
 
       case 'CANCELLATION':
@@ -115,8 +119,8 @@ serve(async (req) => {
   }
 });
 
-async function handleSubscriptionActive(supabase: any, userId: string, event: any) {
-  logStep("Handling subscription active", { userId });
+async function handleSubscriptionActive(supabase: any, userId: string, event: any, isRenewal: boolean = false) {
+  logStep("Handling subscription active", { userId, isRenewal });
   
   // Determine tier from product ID
   const productId = event.product_id || '';
@@ -128,22 +132,40 @@ async function handleSubscriptionActive(supabase: any, userId: string, event: an
     tier = 'premium';
   }
 
-  // Get expiration date from event
+  // Get expiration date from event (this is the next billing date/anniversary)
   const expirationDate = event.expiration_at_ms 
     ? new Date(event.expiration_at_ms).toISOString() 
     : null;
 
-  logStep("Determined tier from product", { productId, tier, expirationDate });
+  logStep("Determined tier from product", { productId, tier, expirationDate, isRenewal });
+
+  // Build update object - reset usage counters on renewal (anniversary)
+  const updateData: Record<string, any> = {
+    subscription_tier: tier,
+    has_ads: tier === 'free',
+    subscription_end_date: expirationDate,
+    scheduled_tier: null, // Clear any pending downgrade
+    updated_at: new Date().toISOString(),
+  };
+
+  // On renewal (anniversary), reset monthly usage counters
+  if (isRenewal) {
+    updateData.monthly_generations_used = 0;
+    updateData.monthly_videos_used = 0;
+    updateData.monthly_face_insertions_used = 0;
+    updateData.monthly_reset_date = new Date().toISOString();
+    
+    // Reset free videos for Ultra tier
+    if (tier === 'ultra') {
+      updateData.free_videos_remaining = 2; // Ultra gets 2 free videos/month
+    }
+    
+    logStep("Resetting monthly usage for subscription anniversary");
+  }
 
   const { error } = await supabase
     .from('profiles')
-    .update({
-      subscription_tier: tier,
-      has_ads: tier === 'free',
-      subscription_end_date: expirationDate,
-      scheduled_tier: null, // Clear any pending downgrade
-      updated_at: new Date().toISOString(),
-    })
+    .update(updateData)
     .eq('id', userId);
 
   if (error) {
@@ -151,7 +173,7 @@ async function handleSubscriptionActive(supabase: any, userId: string, event: an
     throw error;
   }
 
-  logStep("Profile updated with subscription", { tier });
+  logStep("Profile updated with subscription", { tier, isRenewal });
 }
 
 async function handleSubscriptionCancelled(supabase: any, userId: string, event: any) {
