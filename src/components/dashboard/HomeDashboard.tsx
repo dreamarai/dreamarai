@@ -273,38 +273,61 @@ export const HomeDashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/* Dream Trends Overview */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50">
-          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-primary" />
-            Your Dream Trends
-          </h3>
-          <div className="grid grid-cols-5 gap-2">
-            {Object.entries(emotionConfig).map(([emotion, config]) => {
-              const count = emotionCounts[emotion] || 0;
-              const streak = streaks[emotion];
-              const TrendIcon = streak?.trend === "up" ? TrendingUp : streak?.trend === "down" ? TrendingDown : Minus;
-              return (
-                <button
-                  key={emotion}
-                  onClick={() => navigate(`/dreams?mood=${config.filter}`)}
-                  className={`p-2 rounded-xl ${config.bg} border ${config.border} text-center transition-all hover:scale-105 hover:brightness-110 active:scale-95`}
-                >
-                  <span className="text-lg">{config.emoji}</span>
-                  <p className={`text-lg font-bold ${config.color} mt-0.5`}>{count}</p>
-                  <p className="text-[10px] text-muted-foreground leading-tight">{config.label}</p>
-                  <TrendIcon className={`h-3 w-3 mx-auto mt-0.5 ${config.color}`} />
-                </button>
-              );
-            })}
+      {/* Dream Trends Overview - Blurred for Free Users */}
+      <div className="relative">
+        {!hasAccess && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl">
+            <div className="text-center p-6 max-w-sm">
+              <div className="bg-primary/20 p-4 rounded-full w-fit mx-auto mb-4">
+                <Lock className="h-8 w-8 text-primary" />
+              </div>
+              <h3 className="text-xl font-bold mb-2">Unlock Dream Trends</h3>
+              <p className="text-muted-foreground text-sm mb-4">
+                Track your dream emotions and patterns with Premium or Ultra
+              </p>
+              <Button 
+                onClick={() => navigate("/subscriptions")}
+                className="bg-gradient-to-r from-primary to-accent hover:opacity-90 shadow-glow"
+              >
+                <Crown className="h-4 w-4 mr-2" />
+                Upgrade Now
+              </Button>
+            </div>
           </div>
-        </Card>
-      </motion.div>
+        )}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className={!hasAccess ? "pointer-events-none" : ""}
+        >
+          <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              Your Dream Trends
+            </h3>
+            <div className="grid grid-cols-5 gap-2">
+              {Object.entries(emotionConfig).map(([emotion, config]) => {
+                const count = emotionCounts[emotion] || 0;
+                const streak = streaks[emotion];
+                const TrendIcon = streak?.trend === "up" ? TrendingUp : streak?.trend === "down" ? TrendingDown : Minus;
+                return (
+                  <button
+                    key={emotion}
+                    onClick={() => navigate(`/dreams?mood=${config.filter}`)}
+                    className={`p-2 rounded-xl ${config.bg} border ${config.border} text-center transition-all hover:scale-105 hover:brightness-110 active:scale-95`}
+                  >
+                    <span className="text-lg">{config.emoji}</span>
+                    <p className={`text-lg font-bold ${config.color} mt-0.5`}>{count}</p>
+                    <p className="text-[10px] text-muted-foreground leading-tight">{config.label}</p>
+                    <TrendIcon className={`h-3 w-3 mx-auto mt-0.5 ${config.color}`} />
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        </motion.div>
+      </div>
 
       {/* Smart Warning */}
       {warning && (
