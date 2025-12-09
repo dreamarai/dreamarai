@@ -18,7 +18,8 @@ import { Share } from "@capacitor/share";
 import { Media } from "@capacitor-community/media";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { purchaseProduct } from "@/lib/iap";
+import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
+import { getVideoPriceForTier } from "@/lib/pricing";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -121,50 +122,70 @@ const DreamResult = () => {
     setCurrentTags(dreamData.tags);
   }
 
+  const [purchasingVideo, setPurchasingVideo] = useState(false);
+
+  const handleVideoPurchase = async () => {
+    setPurchasingVideo(true);
+    try {
+      const { price, priceId } = getVideoPriceForTier(userTier);
+      
+      if (isNative) {
+        // Use IAP for native
+        const productId = userTier === "ultra" 
+          ? IAP_PRODUCTS.videoUltra.ios 
+          : userTier === "premium" 
+            ? IAP_PRODUCTS.videoPremium.ios 
+            : IAP_PRODUCTS.videoFree.ios;
+        
+        const result = await purchaseProduct(productId);
+        if (result) {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            await supabase
+              .from("profiles")
+              .update({ video_feature_unlocked: true })
+              .eq("id", user.id);
+            
+            setVideoFeatureUnlocked(true);
+            setGenerateVideo(true);
+            toast({
+              title: "Video unlocked!",
+              description: "You can now generate a cinematic video",
+            });
+          }
+        }
+      } else {
+        // Use Stripe for web
+        const { data, error } = await supabase.functions.invoke('purchase-bolt-on', {
+          body: {
+            priceId,
+            boltOnType: 'video',
+          }
+        });
+        
+        if (error) throw error;
+        if (data?.url) {
+          window.open(data.url, '_blank');
+        }
+      }
+    } catch (error: any) {
+      console.error("Video purchase error:", error);
+      toast({
+        title: "Purchase failed",
+        description: error.message || "Could not complete purchase",
+        variant: "destructive",
+      });
+    } finally {
+      setPurchasingVideo(false);
+    }
+  };
+
   const handleVideoToggle = async (checked: boolean) => {
-    // Ultra users have unlimited, or user has free videos remaining, or paid feature unlocked
-    const canAccessVideo = userTier === "ultra" || freeVideosRemaining > 0 || videoFeatureUnlocked;
+    // Ultra users with free videos remaining, or user has paid for a video credit
+    const canAccessVideo = (userTier === "ultra" && freeVideosRemaining > 0) || videoFeatureUnlocked;
     
     if (!canAccessVideo && checked) {
-      toast({
-        title: "Unlock Video Generation",
-        description: "Create 5-10 second dream videos for £1.99",
-      });
-
-      try {
-        if (isNative) {
-          const result = await purchaseProduct("com.dreamarai.video.generation");
-          if (result) {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-              await supabase
-                .from("profiles")
-                .update({ video_feature_unlocked: true })
-                .eq("id", user.id);
-              
-              setVideoFeatureUnlocked(true);
-              setGenerateVideo(true);
-              toast({
-                title: "Video unlocked!",
-                description: "You can now generate a video from this dream",
-              });
-            }
-          }
-        } else {
-          toast({
-            title: "Feature unavailable",
-            description: "Video generation is only available via in-app purchase on mobile or Ultra subscription",
-            variant: "destructive",
-          });
-        }
-      } catch (error: any) {
-        console.error("IAP error:", error);
-        toast({
-          title: "Purchase failed",
-          description: "Could not complete purchase",
-          variant: "destructive",
-        });
-      }
+      // Don't toggle on - they need to purchase first
       return;
     }
 
@@ -756,23 +777,32 @@ const DreamResult = () => {
                       <div>
                         <p className="font-medium">Turn into Video</p>
                         <p className="text-xs text-muted-foreground">
-                          {userTier === "ultra" 
-                            ? "Create 5-10 second animated video (unlimited)"
-                            : freeVideosRemaining > 0
+                          {userTier === "ultra" && freeVideosRemaining > 0
                             ? `${freeVideosRemaining} free video${freeVideosRemaining !== 1 ? 's' : ''} remaining`
                             : videoFeatureUnlocked
                             ? "One video credit available"
-                            : "£1.99 per video (Ultra unlimited)"}
+                            : `£${getVideoPriceForTier(userTier).price.toFixed(2)} per cinematic video`}
                         </p>
                       </div>
                     </div>
-                    <Switch 
-                      checked={generateVideo}
-                      onCheckedChange={handleVideoToggle}
-                    />
+                    {((userTier === "ultra" && freeVideosRemaining > 0) || videoFeatureUnlocked) ? (
+                      <Switch 
+                        checked={generateVideo}
+                        onCheckedChange={handleVideoToggle}
+                      />
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={handleVideoPurchase}
+                        disabled={purchasingVideo}
+                        className="bg-primary hover:bg-primary/90"
+                      >
+                        {purchasingVideo ? "..." : `Buy £${getVideoPriceForTier(userTier).price.toFixed(2)}`}
+                      </Button>
+                    )}
                   </div>
                   
-                  {generateVideo && (userTier === "ultra" || freeVideosRemaining > 0 || videoFeatureUnlocked) && (
+                  {generateVideo && ((userTier === "ultra" && freeVideosRemaining > 0) || videoFeatureUnlocked) && (
                     <div className="space-y-3">
                       <div>
                         <Label htmlFor="video-length" className="text-sm flex items-center justify-between">
