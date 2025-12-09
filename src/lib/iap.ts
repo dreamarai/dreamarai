@@ -84,3 +84,24 @@ export async function getCustomerInfo() {
     throw error;
   }
 }
+
+export async function loginRevenueCat(userId: string) {
+  try {
+    const result = await CapacitorPurchases.logIn({ appUserID: userId });
+    console.log('RevenueCat user logged in:', userId);
+    return result;
+  } catch (error) {
+    console.error('Failed to log in RevenueCat user:', error);
+    throw error;
+  }
+}
+
+export async function logoutRevenueCat() {
+  try {
+    await CapacitorPurchases.logOut();
+    console.log('RevenueCat user logged out');
+  } catch (error) {
+    console.error('Failed to log out RevenueCat user:', error);
+    throw error;
+  }
+}
