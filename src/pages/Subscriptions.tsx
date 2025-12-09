@@ -132,13 +132,14 @@ const Subscriptions = () => {
         "50 images per month",
         "Watermarked images",
         "Access dream map",
-        "5 free face insertions/month",
+        "Earn face insertions via streaks",
         "Ad-supported experience",
       ],
       boltOns: [
         "Cinematic videos: £2.99 each",
         "Extra face insertions: £0.99 each",
       ],
+      note: "Log dreams daily for 5+ days to earn 1 free face insertion per day",
     },
     {
       tier: "premium",
