@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { Session } from "@supabase/supabase-js";
+import { usePlatform } from "@/hooks/usePlatform";
+import { loginRevenueCat } from "@/lib/iap";
 
 const Auth = () => {
   const [email, setEmail] = useState("");
@@ -16,6 +18,7 @@ const Auth = () => {
   const [session, setSession] = useState<Session | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isNative } = usePlatform();
 
   useEffect(() => {
     let mounted = true;
@@ -37,6 +40,12 @@ const Auth = () => {
           setSession(currentSession);
           // Use setTimeout to avoid React Router deadlock
           if (currentSession && event === 'SIGNED_IN') {
+            // Link RevenueCat user on native platforms
+            if (isNative) {
+              setTimeout(() => {
+                loginRevenueCat(currentSession.user.id).catch(console.error);
+              }, 0);
+            }
             setTimeout(() => navigate("/", { replace: true }), 0);
           }
         }
