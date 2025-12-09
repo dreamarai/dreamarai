@@ -176,7 +176,7 @@ serve(async (req) => {
     // Verify user can generate video and get their tier
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('subscription_tier, video_feature_unlocked, monthly_videos_used')
+      .select('subscription_tier, video_feature_unlocked, monthly_videos_used, free_videos_remaining')
       .eq('id', userId)
       .single();
 
@@ -186,14 +186,13 @@ serve(async (req) => {
 
     const subscriptionTier = profile.subscription_tier || 'free';
     const monthlyVideosUsed = profile.monthly_videos_used ?? 0;
+    const freeVideosRemaining = profile.free_videos_remaining ?? 0;
     
-    // Ultra tier: 2 free videos per month
+    // Ultra tier: Check free_videos_remaining directly
     // Other tiers: Must have video_feature_unlocked (paid for it)
-    const ultraFreeVideosRemaining = subscriptionTier === 'ultra' ? Math.max(0, 2 - monthlyVideosUsed) : 0;
-    
     const canGenerateVideo = 
       profile.video_feature_unlocked || // Paid for this video
-      ultraFreeVideosRemaining > 0; // Ultra with free videos remaining
+      (subscriptionTier === 'ultra' && freeVideosRemaining > 0); // Ultra with free videos remaining
 
     if (!canGenerateVideo) {
       return new Response(
@@ -202,20 +201,23 @@ serve(async (req) => {
       );
     }
 
-    console.log("User tier:", subscriptionTier, "- Ultra free remaining:", ultraFreeVideosRemaining, "- Paid unlock:", profile.video_feature_unlocked);
+    console.log("User tier:", subscriptionTier, "- Free videos remaining:", freeVideosRemaining, "- Paid unlock:", profile.video_feature_unlocked);
 
     if (!imageUrl) {
       throw new Error("Image URL is required");
     }
 
     // Handle video credit consumption
-    if (subscriptionTier === 'ultra' && ultraFreeVideosRemaining > 0) {
-      // Ultra tier using free video - increment monthly usage
+    if (subscriptionTier === 'ultra' && freeVideosRemaining > 0 && !profile.video_feature_unlocked) {
+      // Ultra tier using free video - decrement free_videos_remaining and increment monthly usage
       await supabase
         .from("profiles")
-        .update({ monthly_videos_used: monthlyVideosUsed + 1 })
+        .update({ 
+          monthly_videos_used: monthlyVideosUsed + 1,
+          free_videos_remaining: freeVideosRemaining - 1
+        })
         .eq("id", userId);
-      console.log("Ultra tier: Used 1 free video, remaining:", ultraFreeVideosRemaining - 1);
+      console.log("Ultra tier: Used 1 free video, remaining:", freeVideosRemaining - 1);
     } else if (profile.video_feature_unlocked) {
       // Paid video - reset the unlock flag
       await supabase
