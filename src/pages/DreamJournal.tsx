@@ -66,6 +66,7 @@ const DreamJournal = () => {
     streakFaceInsertions: 0,
     lastDreamDate: null as string | null,
   });
+  const [monthlyFaceInsertionsUsed, setMonthlyFaceInsertionsUsed] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -98,13 +99,14 @@ const DreamJournal = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier, face_feature_unlocked, dream_streak_count, streak_face_insertions, last_dream_date")
+        .select("subscription_tier, face_feature_unlocked, dream_streak_count, streak_face_insertions, last_dream_date, monthly_face_insertions_used")
         .eq("id", user.id)
         .single();
 
       if (profile) {
         setUserTier(profile.subscription_tier || "free");
         setFaceFeatureUnlocked(profile.face_feature_unlocked || false);
+        setMonthlyFaceInsertionsUsed(profile.monthly_face_insertions_used || 0);
         setStreakData({
           streakCount: profile.dream_streak_count || 0,
           streakFaceInsertions: profile.streak_face_insertions || 0,
@@ -122,9 +124,18 @@ const DreamJournal = () => {
     navigate("/subscriptions");
   };
 
+  // Calculate Premium face insertions remaining (3 per day)
+  const premiumFaceInsertionsRemaining = userTier === "premium" ? Math.max(0, 3 - monthlyFaceInsertionsUsed) : 0;
+  
   const handleFaceToggle = async (checked: boolean) => {
-    // Ultra tier gets free face insertion
+    // Ultra tier gets unlimited free face insertions
     if (userTier === "ultra") {
+      setInsertFace(checked);
+      return;
+    }
+    
+    // Premium tier gets 3 free face insertions per day
+    if (userTier === "premium" && premiumFaceInsertionsRemaining > 0) {
       setInsertFace(checked);
       return;
     }
@@ -669,7 +680,14 @@ const DreamJournal = () => {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {userTier === "ultra" 
-                          ? "Free with Ultra"
+                          ? "Unlimited with Ultra"
+                          : userTier === "premium"
+                          ? (
+                            <span className="flex items-center gap-1 text-primary">
+                              <Users className="h-3 w-3" />
+                              {premiumFaceInsertionsRemaining}/3 free today
+                            </span>
+                          )
                           : userTier === "free" && streakData.streakFaceInsertions > 0
                           ? (
                             <span className="flex items-center gap-1 text-emerald-400">
@@ -689,12 +707,20 @@ const DreamJournal = () => {
                   />
                 </div>
                 
-                {insertFace && (userTier === "ultra" || hasPaidFace || faceFeatureUnlocked || (userTier === "free" && streakData.streakFaceInsertions > 0)) && (
+                {insertFace && (userTier === "ultra" || userTier === "premium" || hasPaidFace || faceFeatureUnlocked || (userTier === "free" && streakData.streakFaceInsertions > 0)) && (
                   <div className="mt-4">
                     <FaceSelector 
                       selectedFaces={selectedFaces}
                       onFacesChange={setSelectedFaces}
                     />
+                    {userTier === "premium" && premiumFaceInsertionsRemaining > 0 && (
+                      <div className="mt-3 p-2 rounded-lg bg-primary/20 border border-primary/30">
+                        <p className="text-xs text-primary flex items-center gap-2">
+                          <Users className="h-3 w-3" />
+                          Using Premium face insertion ({premiumFaceInsertionsRemaining} remaining today)
+                        </p>
+                      </div>
+                    )}
                     {userTier === "free" && streakData.streakFaceInsertions > 0 && (
                       <div className="mt-3 p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/30">
                         <p className="text-xs text-emerald-400 flex items-center gap-2">
