@@ -274,55 +274,6 @@ export const HomeDashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/* Dream Trends Overview */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50">
-          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-primary" />
-            Your Dream Trends
-          </h3>
-          <div className="grid grid-cols-5 gap-2">
-            {Object.entries(emotionConfig).map(([emotion, config]) => {
-              const count = emotionCounts[emotion] || 0;
-              const streak = streaks[emotion];
-              const TrendIcon = streak?.trend === "up" ? TrendingUp : streak?.trend === "down" ? TrendingDown : Minus;
-              return (
-                <button
-                  key={emotion}
-                  onClick={() => navigate(`/dreams?mood=${config.filter}`)}
-                  className={`p-2 rounded-xl ${config.bg} border ${config.border} text-center transition-all hover:scale-105 hover:brightness-110 active:scale-95`}
-                >
-                  <span className="text-lg">{config.emoji}</span>
-                  <p className={`text-lg font-bold ${config.color} mt-0.5`}>{count}</p>
-                  <p className="text-[10px] text-muted-foreground leading-tight">{config.label}</p>
-                  <TrendIcon className={`h-3 w-3 mx-auto mt-0.5 ${config.color}`} />
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* Smart Warning */}
-      {warning && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-        >
-          <Card className={`p-4 ${warning.type === "scary" ? "bg-purple-500/10 border-purple-500/30" : "bg-blue-500/10 border-blue-500/30"}`}>
-            <div className="flex items-start gap-3">
-              <AlertCircle className={`h-5 w-5 mt-0.5 ${warning.type === "scary" ? "text-purple-400" : "text-blue-400"}`} />
-              <p className="text-sm text-muted-foreground">{warning.message}</p>
-            </div>
-          </Card>
-        </motion.div>
-      )}
-
       {/* Analytics Section - Blurred for Free Users */}
       <div className="relative">
         {/* Blur overlay for free users */}
