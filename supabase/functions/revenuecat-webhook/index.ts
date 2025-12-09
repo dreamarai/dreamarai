@@ -1,0 +1,239 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+const logStep = (step: string, details?: any) => {
+  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
+  console.log(`[REVENUECAT-WEBHOOK] ${step}${detailsStr}`);
+};
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    logStep("Webhook received");
+
+    // Verify authorization header
+    const authHeader = req.headers.get('Authorization');
+    const webhookSecret = Deno.env.get('REVENUECAT_WEBHOOK_SECRET');
+    
+    if (!webhookSecret) {
+      logStep("ERROR: REVENUECAT_WEBHOOK_SECRET not configured");
+      return new Response(JSON.stringify({ error: 'Webhook secret not configured' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (!authHeader || authHeader !== `Bearer ${webhookSecret}`) {
+      logStep("ERROR: Invalid authorization header");
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    logStep("Authorization verified");
+
+    const payload = await req.json();
+    logStep("Payload received", { event_type: payload.event?.type });
+
+    const event = payload.event;
+    if (!event) {
+      logStep("ERROR: No event in payload");
+      return new Response(JSON.stringify({ error: 'No event in payload' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      { auth: { persistSession: false } }
+    );
+
+    // RevenueCat sends app_user_id which should be the Supabase user ID
+    const appUserId = event.app_user_id;
+    const eventType = event.type;
+    
+    logStep("Processing event", { appUserId, eventType });
+
+    // Handle different event types
+    switch (eventType) {
+      // Subscription events
+      case 'INITIAL_PURCHASE':
+      case 'RENEWAL':
+      case 'PRODUCT_CHANGE':
+        await handleSubscriptionActive(supabase, appUserId, event);
+        break;
+
+      case 'CANCELLATION':
+      case 'EXPIRATION':
+        await handleSubscriptionEnded(supabase, appUserId, event);
+        break;
+
+      case 'BILLING_ISSUE':
+        await handleBillingIssue(supabase, appUserId, event);
+        break;
+
+      // Non-renewing (consumable) purchases - bolt-ons
+      case 'NON_RENEWING_PURCHASE':
+        await handleBoltOnPurchase(supabase, appUserId, event);
+        break;
+
+      default:
+        logStep("Unhandled event type", { eventType });
+    }
+
+    logStep("Webhook processed successfully");
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logStep("ERROR processing webhook", { message: errorMessage });
+    return new Response(JSON.stringify({ error: errorMessage }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
+
+async function handleSubscriptionActive(supabase: any, userId: string, event: any) {
+  logStep("Handling subscription active", { userId });
+  
+  // Determine tier from product ID
+  const productId = event.product_id || '';
+  let tier: 'free' | 'premium' | 'ultra' = 'free';
+  
+  if (productId.includes('ultra')) {
+    tier = 'ultra';
+  } else if (productId.includes('premium')) {
+    tier = 'premium';
+  }
+
+  logStep("Determined tier from product", { productId, tier });
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      subscription_tier: tier,
+      has_ads: tier === 'free',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId);
+
+  if (error) {
+    logStep("ERROR updating profile for subscription", { error: error.message });
+    throw error;
+  }
+
+  logStep("Profile updated with subscription", { tier });
+}
+
+async function handleSubscriptionEnded(supabase: any, userId: string, event: any) {
+  logStep("Handling subscription ended", { userId });
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      subscription_tier: 'free',
+      has_ads: true,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId);
+
+  if (error) {
+    logStep("ERROR updating profile for cancellation", { error: error.message });
+    throw error;
+  }
+
+  logStep("Profile reverted to free tier");
+}
+
+async function handleBillingIssue(supabase: any, userId: string, event: any) {
+  logStep("Handling billing issue", { userId });
+  // For billing issues, we don't immediately revoke access
+  // RevenueCat will send EXPIRATION if payment ultimately fails
+  // You could send a notification to the user here
+}
+
+async function handleBoltOnPurchase(supabase: any, userId: string, event: any) {
+  logStep("Handling bolt-on purchase", { userId });
+  
+  const productId = event.product_id || '';
+  logStep("Bolt-on product purchased", { productId });
+
+  // Handle video purchases
+  if (productId.includes('video') || productId.includes('cinematic')) {
+    // Get current profile to check tier
+    const { data: profile, error: fetchError } = await supabase
+      .from('profiles')
+      .select('subscription_tier, free_videos_remaining')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (fetchError) {
+      logStep("ERROR fetching profile", { error: fetchError.message });
+      throw fetchError;
+    }
+
+    // Add video credit
+    const currentVideos = profile?.free_videos_remaining || 0;
+    const { error: updateError } = await supabase
+      .from('profiles')
+      .update({
+        free_videos_remaining: currentVideos + 1,
+        video_feature_unlocked: true,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+
+    if (updateError) {
+      logStep("ERROR updating video credits", { error: updateError.message });
+      throw updateError;
+    }
+
+    logStep("Video credit added", { newTotal: currentVideos + 1 });
+  }
+
+  // Handle face insertion purchases
+  if (productId.includes('face')) {
+    const { data: profile, error: fetchError } = await supabase
+      .from('profiles')
+      .select('streak_face_insertions')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (fetchError) {
+      logStep("ERROR fetching profile for face", { error: fetchError.message });
+      throw fetchError;
+    }
+
+    const currentFaces = profile?.streak_face_insertions || 0;
+    const { error: updateError } = await supabase
+      .from('profiles')
+      .update({
+        streak_face_insertions: currentFaces + 1,
+        face_feature_unlocked: true,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+
+    if (updateError) {
+      logStep("ERROR updating face credits", { error: updateError.message });
+      throw updateError;
+    }
+
+    logStep("Face insertion credit added", { newTotal: currentFaces + 1 });
+  }
+}
