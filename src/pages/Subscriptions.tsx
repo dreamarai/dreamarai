@@ -334,9 +334,14 @@ const Subscriptions = () => {
                     {plan.highlight && (
                       <Badge className="self-start mb-4 bg-primary">Most Popular</Badge>
                     )}
-                    {isCurrent && (
-                      <Badge variant="secondary" className="self-start mb-4">
-                        Current Plan
+                    {isCurrent && !plan.highlight && (
+                      <Badge variant="secondary" className="self-start mb-4 bg-green-500/20 text-green-400 border-green-500/30">
+                        Your Plan
+                      </Badge>
+                    )}
+                    {isCurrent && plan.highlight && (
+                      <Badge className="self-start mb-4 bg-green-500/20 text-green-400 border-green-500/30">
+                        Your Plan
                       </Badge>
                     )}
 
@@ -377,11 +382,16 @@ const Subscriptions = () => {
 
                     <Button
                       onClick={() => handleUpgrade(plan.tier, plan.priceId)}
-                      disabled={isCurrent || plan.tier === "free"}
+                      disabled={isCurrent || (plan.tier === "free" && currentTier !== "free")}
                       variant={plan.highlight ? "default" : "outline"}
                       className={plan.highlight ? "shadow-glow" : ""}
                     >
-                      {isCurrent ? "Current Plan" : plan.tier === "free" ? "Current Plan" : `Upgrade to ${plan.name}`}
+                      {isCurrent 
+                        ? "Current Plan" 
+                        : plan.tier === "free" 
+                          ? (currentTier === "free" ? "Current Plan" : "Free Tier")
+                          : `Upgrade to ${plan.name}`
+                      }
                     </Button>
                   </Card>
                 </motion.div>
