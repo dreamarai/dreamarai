@@ -112,7 +112,7 @@ const DreamDetail = () => {
   }, [id, searchParams]);
 
   const handleBoltOnSuccess = async (boltOnType: string) => {
-    if (boltOnType === "video") {
+    if (boltOnType === "video" || boltOnType === "video_generation") {
       // Video purchase successful - show success indicator and unlock video
       setVideoPurchaseSuccess(true);
       setShowVideoOptions(true);
