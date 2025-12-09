@@ -33,16 +33,16 @@ export const DreamStreak = ({
       setStreakActive(diffDays <= 1);
     }
 
-    // Calculate days until free face insertion
-    if (streakCount < 5) {
-      setDaysUntilFree(5 - streakCount);
+    // Calculate days until free face insertion (3 days for free tier)
+    if (streakCount < 3) {
+      setDaysUntilFree(3 - streakCount);
     } else {
       setDaysUntilFree(0);
     }
   }, [streakCount, lastDreamDate]);
 
-  const progressValue = Math.min((streakCount / 5) * 100, 100);
-  const isEarning = streakCount >= 5;
+  const progressValue = Math.min((streakCount / 3) * 100, 100);
+  const isEarning = streakCount >= 3;
 
   if (variant === "compact") {
     return (
@@ -80,7 +80,7 @@ export const DreamStreak = ({
             </div>
             <Progress value={progressValue} className="h-2 bg-muted/50" />
             <p className="text-xs text-muted-foreground">
-              Log a dream daily for 5 days to unlock 1 free face insertion per day!
+              Log a dream daily for 3 days to unlock 1 free face insertion per day!
             </p>
           </div>
         ) : streakFaceInsertions === 0 ? (
@@ -158,10 +158,10 @@ export const DreamStreak = ({
           <Progress value={progressValue} className="h-3 bg-muted/50" />
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>Day {streakCount}</span>
-            <span>Day 5</span>
+            <span>Day 3</span>
           </div>
           <p className="text-sm text-muted-foreground bg-muted/30 p-3 rounded-lg">
-            🎯 <strong>Goal:</strong> Log a dream every day for 5 consecutive days. 
+            🎯 <strong>Goal:</strong> Log a dream every day for 3 consecutive days. 
             After that, you get 1 free face insertion per day while maintaining your streak!
           </p>
         </div>
