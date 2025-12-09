@@ -203,7 +203,7 @@ serve(async (req) => {
     };
 
     // Reset usage counters on subscription anniversary
-    if (shouldResetUsage && hasActiveSub) {
+    if (shouldResetUsage && hasActiveSub && subscriptionStart) {
       updateData.monthly_generations_used = 0;
       updateData.monthly_videos_used = 0;
       updateData.monthly_face_insertions_used = 0;
