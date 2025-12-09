@@ -23,7 +23,32 @@ const Subscriptions = () => {
 
   useEffect(() => {
     fetchProfile();
+    
+    // Check for bolt-on success
+    const boltOnSuccess = searchParams.get("bolt_on_success");
+    if (boltOnSuccess === "video") {
+      handleVideoPurchaseSuccess();
+    }
   }, [searchParams]);
+
+  const handleVideoPurchaseSuccess = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase
+        .from("profiles")
+        .update({ video_feature_unlocked: true })
+        .eq("id", user.id);
+      
+      toast({
+        title: "Video credit unlocked! 🎬",
+        description: "Go to your dreams to generate a cinematic video.",
+        duration: 8000,
+      });
+      
+      // Clear the URL param
+      window.history.replaceState({}, '', '/subscriptions');
+    }
+  };
 
   const fetchProfile = async () => {
     try {

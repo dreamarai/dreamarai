@@ -155,7 +155,17 @@ const DreamResult = () => {
           }
         }
       } else {
-        // Use Stripe for web
+        // Use Stripe for web - save dream first to get ID for redirect
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          toast({
+            title: "Please log in",
+            description: "You need to be logged in to purchase videos",
+            variant: "destructive",
+          });
+          return;
+        }
+        
         const { data, error } = await supabase.functions.invoke('purchase-bolt-on', {
           body: {
             priceId,
