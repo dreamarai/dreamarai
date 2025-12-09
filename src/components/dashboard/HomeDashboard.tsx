@@ -416,14 +416,33 @@ export const HomeDashboard = () => {
             </Card>
           </motion.div>
 
-          {/* Continue Dreaming */}
+          {/* Continue Dreaming - Premium Only */}
           {lastDream && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35 }}
+              className="relative"
             >
-              <Card className="p-5 bg-card/60 backdrop-blur-sm border-border/50 overflow-hidden">
+              {/* Premium-only blur overlay */}
+              {subscriptionTier === "free" && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/30 backdrop-blur-md rounded-xl">
+                  <div className="text-center p-4">
+                    <Lock className="h-6 w-6 text-primary mx-auto mb-2" />
+                    <p className="text-sm font-medium">Premium Feature</p>
+                    <Button 
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate("/subscriptions")}
+                      className="mt-2"
+                    >
+                      <Crown className="h-3 w-3 mr-1" />
+                      Upgrade
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <Card className={`p-5 bg-card/60 backdrop-blur-sm border-border/50 overflow-hidden ${subscriptionTier === "free" ? "pointer-events-none" : ""}`}>
                 <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-secondary" />
                   Continue Your Journey
@@ -446,7 +465,7 @@ export const HomeDashboard = () => {
                     <Button
                       size="sm"
                       className="mt-3"
-                      onClick={() => hasAccess && navigate(`/dream/${lastDream.id}`)}
+                      onClick={() => navigate(`/dream/${lastDream.id}`)}
                     >
                       <Sparkles className="h-4 w-4 mr-1" />
                       View Dream
