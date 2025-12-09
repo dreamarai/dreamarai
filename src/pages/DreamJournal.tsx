@@ -66,7 +66,8 @@ const DreamJournal = () => {
     streakFaceInsertions: 0,
     lastDreamDate: null as string | null,
   });
-  const [monthlyFaceInsertionsUsed, setMonthlyFaceInsertionsUsed] = useState(0);
+  const [dailyFaceInsertionsUsed, setDailyFaceInsertionsUsed] = useState(0);
+  const [lastFaceInsertionDate, setLastFaceInsertionDate] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -99,14 +100,26 @@ const DreamJournal = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier, face_feature_unlocked, dream_streak_count, streak_face_insertions, last_dream_date, monthly_face_insertions_used")
+        .select("subscription_tier, face_feature_unlocked, dream_streak_count, streak_face_insertions, last_dream_date, daily_face_insertions_used, last_face_insertion_date")
         .eq("id", user.id)
         .single();
 
       if (profile) {
         setUserTier(profile.subscription_tier || "free");
         setFaceFeatureUnlocked(profile.face_feature_unlocked || false);
-        setMonthlyFaceInsertionsUsed(profile.monthly_face_insertions_used || 0);
+        
+        // Check if daily face insertions should reset (new day)
+        const today = new Date().toISOString().split('T')[0];
+        const lastInsertDate = profile.last_face_insertion_date;
+        
+        if (lastInsertDate !== today) {
+          // It's a new day, reset the count
+          setDailyFaceInsertionsUsed(0);
+        } else {
+          setDailyFaceInsertionsUsed(profile.daily_face_insertions_used || 0);
+        }
+        setLastFaceInsertionDate(lastInsertDate);
+        
         setStreakData({
           streakCount: profile.dream_streak_count || 0,
           streakFaceInsertions: profile.streak_face_insertions || 0,
@@ -125,7 +138,7 @@ const DreamJournal = () => {
   };
 
   // Calculate Premium face insertions remaining (3 per day)
-  const premiumFaceInsertionsRemaining = userTier === "premium" ? Math.max(0, 3 - monthlyFaceInsertionsUsed) : 0;
+  const premiumFaceInsertionsRemaining = userTier === "premium" ? Math.max(0, 3 - dailyFaceInsertionsUsed) : 0;
   
   const handleFaceToggle = async (checked: boolean) => {
     // Ultra tier gets unlimited free face insertions

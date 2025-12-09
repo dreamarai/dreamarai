@@ -139,7 +139,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used, streak_face_insertions")
+      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date")
       .eq("id", userId)
       .single();
 
@@ -185,20 +185,40 @@ serve(async (req) => {
     // Check if user has free streak face insertions (free tier only)
     const hasStreakFaces = tier === "free" && (profile.streak_face_insertions || 0) > 0;
     
+    // Check if Premium user has daily free face insertions remaining (3 per day)
+    const today = new Date().toISOString().split('T')[0];
+    const lastFaceDate = profile.last_face_insertion_date;
+    const dailyFaceCount = lastFaceDate === today ? (profile.daily_face_insertions_used || 0) : 0;
+    const hasPremiumDailyFaces = tier === "premium" && dailyFaceCount < 3;
+    
     // Determine if face insertion is allowed
     const canUseFace = faceUrls && faceUrls.length > 0 && (
-      tier === "ultra" || // Ultra gets free face insertion
+      tier === "ultra" || // Ultra gets unlimited free face insertion
       hasPaidFace || // User paid for face bolt-on
       profile.face_feature_unlocked || // Legacy unlock
-      hasStreakFaces // Free user with streak-earned faces
+      hasStreakFaces || // Free user with streak-earned faces
+      hasPremiumDailyFaces // Premium user with daily free faces remaining
     );
 
-    // If using streak face insertion, decrement the counter
-    if (canUseFace && hasStreakFaces && !hasPaidFace && !profile.face_feature_unlocked) {
+    // If using streak face insertion (free tier), decrement the counter
+    if (canUseFace && hasStreakFaces && !hasPaidFace && !profile.face_feature_unlocked && tier === "free") {
       console.log("Using streak face insertion, decrementing counter");
       await supabase
         .from("profiles")
         .update({ streak_face_insertions: (profile.streak_face_insertions || 1) - 1 })
+        .eq("id", userId);
+    }
+    
+    // If using Premium daily face insertion, increment the daily counter
+    if (canUseFace && tier === "premium" && hasPremiumDailyFaces && !hasPaidFace && !profile.face_feature_unlocked) {
+      console.log("Using Premium daily face insertion, incrementing counter");
+      const newDailyCount = lastFaceDate === today ? dailyFaceCount + 1 : 1;
+      await supabase
+        .from("profiles")
+        .update({ 
+          daily_face_insertions_used: newDailyCount,
+          last_face_insertion_date: today
+        })
         .eq("id", userId);
     }
 

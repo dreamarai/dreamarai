@@ -134,6 +134,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          daily_face_insertions_used: number | null
           date_of_birth: string | null
           dream_streak_count: number | null
           ethnicity: string | null
@@ -143,6 +144,7 @@ export type Database = {
           has_ads: boolean | null
           id: string
           last_dream_date: string | null
+          last_face_insertion_date: string | null
           last_name: string | null
           monthly_face_insertions_used: number | null
           monthly_generations_used: number | null
@@ -163,6 +165,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          daily_face_insertions_used?: number | null
           date_of_birth?: string | null
           dream_streak_count?: number | null
           ethnicity?: string | null
@@ -172,6 +175,7 @@ export type Database = {
           has_ads?: boolean | null
           id: string
           last_dream_date?: string | null
+          last_face_insertion_date?: string | null
           last_name?: string | null
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
@@ -192,6 +196,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          daily_face_insertions_used?: number | null
           date_of_birth?: string | null
           dream_streak_count?: number | null
           ethnicity?: string | null
@@ -201,6 +206,7 @@ export type Database = {
           has_ads?: boolean | null
           id?: string
           last_dream_date?: string | null
+          last_face_insertion_date?: string | null
           last_name?: string | null
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
