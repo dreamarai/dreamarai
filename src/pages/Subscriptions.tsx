@@ -21,6 +21,7 @@ const Subscriptions = () => {
   const [monthlyUsed, setMonthlyUsed] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(50);
   const [managingPortal, setManagingPortal] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -51,6 +52,32 @@ const Subscriptions = () => {
     }
   };
 
+  const syncSubscriptionStatus = async () => {
+    try {
+      setSyncing(true);
+      console.log("[Subscriptions] Syncing subscription status with Stripe...");
+      
+      const { data, error } = await supabase.functions.invoke("check-subscription");
+      
+      if (error) {
+        console.error("[Subscriptions] Sync error:", error);
+        return null;
+      }
+      
+      if (data?.synced && data?.subscription_tier) {
+        console.log("[Subscriptions] Synced tier:", data.subscription_tier);
+        return data.subscription_tier;
+      }
+      
+      return null;
+    } catch (error) {
+      console.error("[Subscriptions] Sync failed:", error);
+      return null;
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const fetchProfile = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -60,6 +87,10 @@ const Subscriptions = () => {
         return;
       }
 
+      // First sync with Stripe to ensure database is up-to-date
+      const syncedTier = await syncSubscriptionStatus();
+
+      // Then fetch the updated profile
       const { data } = await supabase
         .from("profiles")
         .select("subscription_tier, monthly_generations_used")
@@ -67,7 +98,8 @@ const Subscriptions = () => {
         .single();
 
       if (data) {
-        const tier = data.subscription_tier || "free";
+        // Use synced tier if available, otherwise use database value
+        const tier = syncedTier || data.subscription_tier || "free";
         setCurrentTier(tier);
         setMonthlyUsed(data.monthly_generations_used || 0);
         
@@ -324,7 +356,14 @@ const Subscriptions = () => {
           <Card className="mb-6 p-4 bg-card/80 backdrop-blur-sm border-border">
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Monthly Usage</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm text-muted-foreground">Monthly Usage</p>
+                  {syncing && (
+                    <Badge variant="outline" className="text-xs py-0 animate-pulse">
+                      Syncing with Stripe...
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-2xl font-bold">
                   {currentTier === "ultra" ? "∞" : `${monthlyUsed} / ${monthlyLimit}`}
                   <span className="text-base font-normal text-muted-foreground ml-2">
