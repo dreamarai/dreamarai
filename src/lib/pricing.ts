@@ -23,14 +23,14 @@ export const SUBSCRIPTION_TIERS = {
       "50 images per month",
       "Watermarked images",
       "Access dream map",
-      "5 free face insertions/month",
+      "Earn face insertions via streaks",
       "Ad-supported experience",
     ],
     limits: {
       imagesPerMonth: 50,
       hasWatermark: true,
       freeVideosPerMonth: 0, // No free videos
-      freeFaceInsertionsPerMonth: 5,
+      freeFaceInsertionsPerMonth: 0, // No monthly allocation - earned via streaks only
       hasAds: true,
       hasDashboard: false,
       priorityProcessing: false,
