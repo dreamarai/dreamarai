@@ -614,25 +614,82 @@ const DreamDetail = () => {
 
               {/* Bolt-on Options */}
               <div className="space-y-3 pt-4">
-                {/* Watermark notice for free tier */}
+                {/* Watermark notice - different for free vs premium/ultra */}
                 {dream.has_watermark && (
-                  <Card className="p-4 bg-muted/5 border-muted/20">
+                  <Card className={`p-4 ${tier === "free" ? "bg-muted/5 border-muted/20" : "bg-primary/5 border-primary/20"}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-start gap-3">
-                        <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+                        <Sparkles className={`h-5 w-5 flex-shrink-0 mt-0.5 ${tier === "free" ? "text-primary" : "text-green-500"}`} />
                         <div>
-                          <p className="text-sm font-medium">Watermarked Image</p>
+                          <p className="text-sm font-medium">
+                            {tier === "free" ? "Watermarked Image" : "Remove Watermark"}
+                          </p>
                           <p className="text-xs text-muted-foreground">
-                            Upgrade to Premium or Ultra for watermark-free images
+                            {tier === "free" 
+                              ? "Upgrade to Premium or Ultra for watermark-free images"
+                              : "As a premium member, you can remove the watermark from this image"}
                           </p>
                         </div>
                       </div>
-                      <Button 
-                        size="sm" 
-                        onClick={() => navigate("/subscriptions")}
-                      >
-                        Upgrade
-                      </Button>
+                      {tier === "free" ? (
+                        <Button 
+                          size="sm" 
+                          onClick={() => navigate("/subscriptions")}
+                        >
+                          Upgrade
+                        </Button>
+                      ) : (
+                        <Button 
+                          size="sm"
+                          variant="default"
+                          className="bg-green-600 hover:bg-green-700"
+                          onClick={async () => {
+                            try {
+                              const originalUrl = dream.ai_image_url_original;
+                              if (!originalUrl) {
+                                toast({
+                                  title: "Cannot remove watermark",
+                                  description: "Original image not available",
+                                  variant: "destructive",
+                                });
+                                return;
+                              }
+                              
+                              // Update dream to use original image and remove watermark flag
+                              const { error } = await supabase
+                                .from("dreams")
+                                .update({ 
+                                  has_watermark: false,
+                                  ai_image_url: originalUrl
+                                })
+                                .eq("id", id);
+                              
+                              if (error) throw error;
+                              
+                              setDream((prev: any) => ({ 
+                                ...prev, 
+                                has_watermark: false, 
+                                ai_image_url: originalUrl 
+                              }));
+                              
+                              toast({
+                                title: "Watermark removed! ✨",
+                                description: "Your image is now watermark-free",
+                              });
+                            } catch (error) {
+                              console.error("Error removing watermark:", error);
+                              toast({
+                                title: "Error",
+                                description: "Could not remove watermark",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <Sparkles className="h-4 w-4 mr-1" />
+                          Remove Free
+                        </Button>
+                      )}
                     </div>
                   </Card>
                 )}
