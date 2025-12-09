@@ -31,8 +31,10 @@ serve(async (req) => {
       });
     }
 
-    if (!authHeader || authHeader !== `Bearer ${webhookSecret}`) {
-      logStep("ERROR: Invalid authorization header");
+    // RevenueCat can send auth header as plain value or with Bearer prefix
+    const expectedValues = [webhookSecret, `Bearer ${webhookSecret}`];
+    if (!authHeader || !expectedValues.includes(authHeader)) {
+      logStep("ERROR: Invalid authorization header", { received: authHeader?.substring(0, 20) + '...' });
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
