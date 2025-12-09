@@ -49,6 +49,7 @@ const DreamDetail = () => {
   const [showVideo, setShowVideo] = useState(true); // Toggle between video/image view
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [videoPurchaseSuccess, setVideoPurchaseSuccess] = useState(false);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -111,6 +112,34 @@ const DreamDetail = () => {
   }, [id, searchParams]);
 
   const handleBoltOnSuccess = async (boltOnType: string) => {
+    if (boltOnType === "video") {
+      // Video purchase successful - show success indicator and unlock video
+      setVideoPurchaseSuccess(true);
+      setShowVideoOptions(true);
+      
+      // Update profile to reflect video credit
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase
+          .from("profiles")
+          .update({ video_feature_unlocked: true })
+          .eq("id", user.id);
+        
+        // Refresh profile to show updated state
+        fetchProfile();
+      }
+      
+      toast({
+        title: "Video credit unlocked! 🎬",
+        description: "You can now generate a cinematic video from this dream.",
+        duration: 8000,
+      });
+      
+      // Clear the URL param
+      window.history.replaceState({}, '', `/dream/${id}`);
+      return;
+    }
+    
     toast({
       title: "Purchase successful!",
       description: `Your ${boltOnType.replace("_", " ")} has been applied.`,
@@ -608,30 +637,60 @@ const DreamDetail = () => {
                   </Card>
                 )}
 
+                {/* Video Purchase Success Banner */}
+                {videoPurchaseSuccess && !dream.ai_video_url && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mb-3"
+                  >
+                    <Card className="p-4 bg-green-500/10 border-green-500/30">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                          <Sparkles className="h-5 w-5 text-green-500" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-green-400">Video Credit Ready!</p>
+                          <p className="text-xs text-muted-foreground">
+                            Your purchase was successful. Generate your cinematic video below.
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  </motion.div>
+                )}
+
                 {/* Video Generation */}
                 {!dream.ai_video_url && dream.ai_image_url && (
-                  <Card className="p-4 bg-secondary/5 border-secondary/20">
+                  <Card className={`p-4 border ${videoPurchaseSuccess || profile?.video_feature_unlocked ? 'bg-green-500/5 border-green-500/30' : 'bg-secondary/5 border-secondary/20'}`}>
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-start gap-3">
-                        <Video className="h-5 w-5 text-secondary flex-shrink-0 mt-0.5" />
+                        <Video className={`h-5 w-5 flex-shrink-0 mt-0.5 ${videoPurchaseSuccess || profile?.video_feature_unlocked ? 'text-green-500' : 'text-secondary'}`} />
                         <div>
-                          <p className="text-sm font-medium">Generate Video</p>
+                          <p className="text-sm font-medium">
+                            {videoPurchaseSuccess || profile?.video_feature_unlocked 
+                              ? "Video Credit Available ✓" 
+                              : "Generate Video"}
+                          </p>
                           <p className="text-xs text-muted-foreground">
-                            {tier === "ultra" 
-                              ? "Unlimited video generation" 
-                              : (profile?.free_videos_remaining ?? 0) > 0
+                            {videoPurchaseSuccess || profile?.video_feature_unlocked
+                              ? "Ready to create your cinematic dream video"
+                              : tier === "ultra" && (profile?.free_videos_remaining ?? 0) > 0
                               ? `${profile?.free_videos_remaining} free video${(profile?.free_videos_remaining ?? 0) !== 1 ? 's' : ''} remaining`
-                              : "Create a video from this dream"}
+                              : `£${videoInfo.price.toFixed(2)} per cinematic video`}
                           </p>
                         </div>
                       </div>
                       {!showVideoOptions && (
                         <Button 
                           size="sm"
-                          variant="secondary"
+                          variant={videoPurchaseSuccess || profile?.video_feature_unlocked ? "default" : "secondary"}
                           onClick={() => setShowVideoOptions(true)}
+                          className={videoPurchaseSuccess || profile?.video_feature_unlocked ? "bg-green-600 hover:bg-green-700" : ""}
                         >
-                          {tier === "ultra" || (profile?.free_videos_remaining ?? 0) > 0 
+                          {videoPurchaseSuccess || profile?.video_feature_unlocked
+                            ? "Generate Now"
+                            : tier === "ultra" && (profile?.free_videos_remaining ?? 0) > 0 
                             ? "Free" 
                             : `£${videoInfo.price.toFixed(2)}`}
                         </Button>
@@ -666,19 +725,22 @@ const DreamDetail = () => {
                           <Button 
                             size="sm"
                             variant="outline"
-                            onClick={() => setShowVideoOptions(false)}
+                            onClick={() => {
+                              setShowVideoOptions(false);
+                              setVideoPurchaseSuccess(false);
+                            }}
                             className="flex-1"
                           >
                             Cancel
                           </Button>
                           <Button 
                             size="sm"
-                            variant="secondary"
+                            variant={videoPurchaseSuccess || profile?.video_feature_unlocked ? "default" : "secondary"}
                             disabled={generatingVideo || isPollingVideo}
                             onClick={() => handleBoltOnPurchase("video_generation", videoInfo.priceId)}
-                            className="flex-1"
+                            className={`flex-1 ${videoPurchaseSuccess || profile?.video_feature_unlocked ? "bg-green-600 hover:bg-green-700" : ""}`}
                           >
-                            {generatingVideo || isPollingVideo ? "Generating..." : "Generate"}
+                            {generatingVideo || isPollingVideo ? "Generating..." : "Generate Video"}
                           </Button>
                         </div>
                       </div>
