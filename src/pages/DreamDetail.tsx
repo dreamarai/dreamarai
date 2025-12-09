@@ -627,7 +627,7 @@ const DreamDetail = () => {
                           <p className="text-xs text-muted-foreground">
                             {tier === "free" 
                               ? "Upgrade to Premium or Ultra for watermark-free images"
-                              : "As a premium member, you can remove the watermark from this image"}
+                              : "As an upgraded member, you can remove the watermark from this image"}
                           </p>
                         </div>
                       </div>
