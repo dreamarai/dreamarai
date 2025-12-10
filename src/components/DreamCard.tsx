@@ -1,13 +1,19 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { useState, memo } from "react";
-import { Play, Heart } from "lucide-react";
+import { Play, Heart, Smartphone } from "lucide-react";
+import { createStoriesImage, getStoriesBase64 } from "@/lib/storiesFormat";
+import { usePlatform } from "@/hooks/usePlatform";
+import { useToast } from "@/hooks/use-toast";
+import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 
 interface DreamCardProps {
   dream: {
     id: string;
     title: string;
     ai_image_url?: string;
+    ai_image_url_original?: string;
     ai_video_url?: string;
     has_watermark?: boolean;
     likes_count?: number;
@@ -18,10 +24,80 @@ interface DreamCardProps {
 export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const { isNative } = usePlatform();
+  const { toast } = useToast();
   
   // Check if it's a base64 image (which loads instantly)
   const isBase64 = dream.ai_image_url?.startsWith('data:');
   const imageSrc = dream.ai_image_url;
+
+  const handleShareToStories = async (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent card click
+    
+    if (sharing || !dream.ai_image_url) return;
+    setSharing(true);
+    
+    toast({
+      title: "Creating Stories format...",
+      description: "Optimizing for Instagram & TikTok",
+    });
+    
+    try {
+      const sourceUrl = dream.ai_image_url_original || dream.ai_image_url;
+      
+      if (isNative) {
+        const storiesBase64 = await getStoriesBase64(sourceUrl, dream.title);
+        const fileName = `dream-story-${dream.id}.png`;
+        const base64Data = storiesBase64.split(',')[1];
+        
+        const fileUri = await Filesystem.writeFile({
+          path: fileName,
+          data: base64Data,
+          directory: Directory.Cache,
+        });
+        
+        await Share.share({
+          files: [fileUri.uri],
+          title: "Share to Stories",
+          dialogTitle: "Share to Instagram/TikTok Stories",
+        });
+      } else {
+        const storiesBlob = await createStoriesImage(sourceUrl, dream.title);
+        
+        if (navigator.share) {
+          const file = new File([storiesBlob], "dream-story.png", { type: "image/png" });
+          await navigator.share({
+            title: "My Dream",
+            files: [file],
+          });
+        } else {
+          // Fallback: download the stories image
+          const blobUrl = URL.createObjectURL(storiesBlob);
+          const link = document.createElement("a");
+          link.href = blobUrl;
+          link.download = `dream-story-${dream.id}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(blobUrl);
+          toast({
+            title: "Stories image downloaded!",
+            description: "Upload to Instagram or TikTok Stories",
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Stories share error:", error);
+      toast({
+        title: "Share failed",
+        description: "Could not create stories format",
+        variant: "destructive",
+      });
+    } finally {
+      setSharing(false);
+    }
+  };
 
   return (
     <motion.div
@@ -29,7 +105,7 @@ export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
       animate={{ opacity: 1, scale: 1 }}
       whileTap={{ scale: 0.98 }}
       transition={{ duration: 0.15 }}
-      className="cursor-pointer"
+      className="cursor-pointer group"
       onClick={onClick}
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
@@ -56,6 +132,17 @@ export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
           </div>
         )}
         
+        {/* Quick share to stories button - shows on hover/tap */}
+        {(imageLoaded || isBase64) && imageSrc && (
+          <button
+            onClick={handleShareToStories}
+            disabled={sharing}
+            className="absolute top-2 left-2 bg-black/70 backdrop-blur-sm rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 hover:bg-black/90 active:scale-95"
+            title="Share to Stories"
+          >
+            <Smartphone className={`h-3.5 w-3.5 text-white ${sharing ? 'animate-pulse' : ''}`} />
+          </button>
+        )}
         
         {/* Watermark overlay at bottom center */}
         {dream.has_watermark && (imageLoaded || isBase64) && (
