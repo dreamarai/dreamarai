@@ -1,8 +1,8 @@
 /**
- * Apply watermark to image using Canvas API
- * Watermark: "dreamarai" - bottom center, semi-transparent, thin sans-serif
+ * Apply branded watermark to image using Canvas API
+ * Watermark: "dreamarai" with tagline - bottom center, styled for brand recognition
  */
-export async function applyWatermark(imageUrl: string): Promise<Blob> {
+export async function applyWatermark(imageUrl: string, includeTagline = true): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -22,27 +22,47 @@ export async function applyWatermark(imageUrl: string): Promise<Blob> {
       // Draw the original image
       ctx.drawImage(img, 0, 0);
       
-      // Configure watermark text
-      const text = "dreamarai";
-      const fontSize = Math.max(img.width * 0.025, 14); // ~2.5% of width, min 14px
+      // Configure branded watermark
+      const brandName = "dreamarai";
+      const tagline = "visualize your dreams";
+      const fontSize = Math.max(img.width * 0.035, 18); // 3.5% of width, min 18px
+      const taglineFontSize = fontSize * 0.5;
       
-      ctx.font = `300 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+      // Calculate position - bottom center with padding
+      const x = canvas.width / 2;
+      const bottomPadding = fontSize * 1.5;
+      
+      // Add subtle gradient overlay at bottom for better readability
+      const gradientHeight = fontSize * 4;
+      const gradient = ctx.createLinearGradient(0, canvas.height - gradientHeight, 0, canvas.height);
+      gradient.addColorStop(0, "rgba(0, 0, 0, 0)");
+      gradient.addColorStop(1, "rgba(0, 0, 0, 0.4)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, canvas.height - gradientHeight, canvas.width, gradientHeight);
+      
+      // Brand name styling
+      ctx.font = `600 ${fontSize}px "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       
-      // Calculate position - bottom center with small padding
-      const x = canvas.width / 2;
-      const y = canvas.height - (fontSize * 0.8); // Small padding from bottom
-      
-      // Semi-transparent white with subtle shadow for visibility on any background
-      ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
-      ctx.shadowBlur = 2;
+      // Subtle shadow for depth
+      ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+      ctx.shadowBlur = 4;
       ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 1;
+      ctx.shadowOffsetY = 2;
       
-      // 60-70% transparency (30-40% opacity)
-      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-      ctx.fillText(text, x, y);
+      // White text with good opacity
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      const brandY = includeTagline ? canvas.height - bottomPadding - taglineFontSize - 4 : canvas.height - bottomPadding;
+      ctx.fillText(brandName, x, brandY);
+      
+      // Tagline below brand name
+      if (includeTagline) {
+        ctx.font = `300 ${taglineFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+        ctx.shadowBlur = 2;
+        ctx.fillText(tagline, x, canvas.height - bottomPadding + 2);
+      }
       
       // Convert to blob
       canvas.toBlob(
