@@ -1,13 +1,17 @@
 // Stripe Price IDs - All prices in GBP (for web payments)
 export const STRIPE_PRICES = {
-  // Subscriptions
+  // Annual Subscriptions (2 months free)
+  PREMIUM_ANNUAL: "price_1ScbJFApqtTDRZX8kAONLihp", // £49.90/year (save £9.98)
+  ULTRA_ANNUAL: "price_1ScbJYApqtTDRZX8IpBnpnM2", // £89.90/year (save £17.98)
+
+  // Monthly Subscriptions
   PREMIUM_MONTHLY: "price_1SZUJCApqtTDRZX8WskTRfX8", // £4.99/month
   ULTRA_MONTHLY: "price_1SZUKAApqtTDRZX80YAraO0n", // £8.99/month
 
   // Video bolt-ons (all Replicate cinematic) - per tier pricing
-  VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free tier) - UPDATE with correct price
-  VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £2.49 (for premium tier) - UPDATE with correct price
-  VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for ultra tier) - UPDATE with correct price
+  VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free tier)
+  VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £2.49 (for premium tier)
+  VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for ultra tier)
   
   // Other bolt-ons
   FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99 (pay-per-face for free tier)
@@ -17,8 +21,11 @@ export const STRIPE_PRICES = {
 export const SUBSCRIPTION_TIERS = {
   free: {
     name: "Free",
-    price: 0,
-    priceId: null,
+    monthlyPrice: 0,
+    annualPrice: 0,
+    annualSavings: 0,
+    monthlyPriceId: null,
+    annualPriceId: null,
     features: [
       "50 images per month",
       "Watermarked images",
@@ -29,21 +36,24 @@ export const SUBSCRIPTION_TIERS = {
     limits: {
       imagesPerMonth: 50,
       hasWatermark: true,
-      freeVideosPerMonth: 0, // No free videos
-      freeFaceInsertionsPerMonth: 0, // No monthly allocation - earned via streaks only
+      freeVideosPerMonth: 0,
+      freeFaceInsertionsPerMonth: 0,
       hasAds: true,
       hasDashboard: false,
       priorityProcessing: false,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_FREE,
-    videoPrice: 2.99, // Cinematic video price for free tier
+    videoPrice: 2.99,
     facePriceId: STRIPE_PRICES.FACE_INSERTION,
     facePrice: 0.99,
   },
   premium: {
     name: "Premium",
-    price: 4.99,
-    priceId: STRIPE_PRICES.PREMIUM_MONTHLY,
+    monthlyPrice: 4.99,
+    annualPrice: 49.90,
+    monthlyPriceId: STRIPE_PRICES.PREMIUM_MONTHLY,
+    annualPriceId: STRIPE_PRICES.PREMIUM_ANNUAL,
+    annualSavings: 9.98,
     features: [
       "100 images per month",
       "High definition imaging",
@@ -56,7 +66,7 @@ export const SUBSCRIPTION_TIERS = {
     limits: {
       imagesPerMonth: 100,
       hasWatermark: false,
-      freeVideosPerMonth: 0, // No free videos
+      freeVideosPerMonth: 0,
       freeFaceInsertionsPerDay: 3,
       hasAds: false,
       hasDashboard: true,
@@ -64,14 +74,17 @@ export const SUBSCRIPTION_TIERS = {
       hdImaging: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_PREMIUM,
-    videoPrice: 2.49, // Cinematic video price for premium tier
-    facePriceId: null, // Free for premium
+    videoPrice: 2.49,
+    facePriceId: null,
     facePrice: 0,
   },
   ultra: {
     name: "Ultra",
-    price: 8.99,
-    priceId: STRIPE_PRICES.ULTRA_MONTHLY,
+    monthlyPrice: 8.99,
+    annualPrice: 89.90,
+    monthlyPriceId: STRIPE_PRICES.ULTRA_MONTHLY,
+    annualPriceId: STRIPE_PRICES.ULTRA_ANNUAL,
+    annualSavings: 17.98,
     features: [
       "Unlimited images",
       "High definition imaging",
@@ -84,10 +97,10 @@ export const SUBSCRIPTION_TIERS = {
       "Lucid dream continuation",
     ],
     limits: {
-      imagesPerMonth: 999999, // Unlimited (fair use)
+      imagesPerMonth: 999999,
       hasWatermark: false,
-      freeVideosPerMonth: 2, // 2 free Replicate videos
-      freeFaceInsertionsPerDay: 999999, // Unlimited
+      freeVideosPerMonth: 2,
+      freeFaceInsertionsPerDay: 999999,
       hasAds: false,
       hasDashboard: true,
       priorityProcessing: true,
@@ -95,8 +108,8 @@ export const SUBSCRIPTION_TIERS = {
       premiumVideoQuality: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_ULTRA,
-    videoPrice: 1.99, // Cinematic video price for ultra tier (after free videos used)
-    facePriceId: null, // Free for ultra
+    videoPrice: 1.99,
+    facePriceId: null,
     facePrice: 0,
   },
 };
@@ -129,7 +142,7 @@ export const BOLT_ONS = {
     description: "Insert your face into this dream image",
     price: 0.99,
     priceId: STRIPE_PRICES.FACE_INSERTION,
-    tier: "free", // Only free tier pays for this
+    tier: "free",
   },
 };
 
@@ -153,5 +166,5 @@ export function hasDashboardAccess(tier: string): boolean {
 
 // Helper to check if user has free videos remaining
 export function hasFreeVideos(tier: string): boolean {
-  return tier === 'ultra'; // Only Ultra gets free videos
+  return tier === 'ultra';
 }

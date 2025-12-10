@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { SUBSCRIPTION_TIERS, BOLT_ONS } from "@/lib/pricing";
+
+type BillingPeriod = "annual" | "monthly";
 
 const Subscriptions = () => {
   const navigate = useNavigate();
@@ -25,11 +27,11 @@ const Subscriptions = () => {
   const [subscriptionEndDate, setSubscriptionEndDate] = useState<string | null>(null);
   const [scheduledTier, setScheduledTier] = useState<string | null>(null);
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("annual");
 
   useEffect(() => {
     fetchProfile();
     
-    // Check for bolt-on success
     const boltOnSuccess = searchParams.get("bolt_on_success");
     if (boltOnSuccess === "video") {
       handleVideoPurchaseSuccess();
@@ -50,7 +52,6 @@ const Subscriptions = () => {
         duration: 8000,
       });
       
-      // Clear the URL param
       window.history.replaceState({}, '', '/subscriptions');
     }
   };
@@ -70,7 +71,6 @@ const Subscriptions = () => {
       if (data?.synced) {
         console.log("[Subscriptions] Synced data:", data);
         
-        // Update cancellation/downgrade state
         if (data.subscription_end) {
           setSubscriptionEndDate(data.subscription_end);
         }
@@ -102,10 +102,8 @@ const Subscriptions = () => {
         return;
       }
 
-      // First sync with Stripe to ensure database is up-to-date
       const syncedTier = await syncSubscriptionStatus();
 
-      // Then fetch the updated profile
       const { data } = await supabase
         .from("profiles")
         .select("subscription_tier, monthly_generations_used")
@@ -113,18 +111,16 @@ const Subscriptions = () => {
         .single();
 
       if (data) {
-        // Use synced tier if available, otherwise use database value
         const tier = syncedTier || data.subscription_tier || "free";
         setCurrentTier(tier);
         setMonthlyUsed(data.monthly_generations_used || 0);
         
-        // Set limit based on tier
         if (tier === "free") {
           setMonthlyLimit(50);
         } else if (tier === "premium") {
           setMonthlyLimit(100);
         } else {
-          setMonthlyLimit(999999); // Unlimited
+          setMonthlyLimit(999999);
         }
       }
     } catch (error) {
@@ -138,18 +134,9 @@ const Subscriptions = () => {
     {
       tier: "free",
       name: "Free",
-      price: "£0",
-      period: "forever",
-      priceId: null,
       icon: Sparkles,
       color: "text-muted-foreground",
-      features: [
-        "50 images per month",
-        "Watermarked images",
-        "Access dream map",
-        "Earn face insertions via streaks",
-        "Ad-supported experience",
-      ],
+      features: SUBSCRIPTION_TIERS.free.features,
       boltOns: [
         "Cinematic videos: £2.99 each",
         "Extra face insertions: £0.99 each",
@@ -159,48 +146,46 @@ const Subscriptions = () => {
     {
       tier: "premium",
       name: "Premium",
-      price: "£4.99",
-      period: "month",
-      priceId: SUBSCRIPTION_TIERS.premium.priceId,
       icon: Zap,
       color: "text-secondary",
-      features: [
-        "100 images per month",
-        "No watermarks",
-        "No ads",
-        "3 free face insertions/day",
-        "Mood tracking dashboard",
-        "Faster processing",
-      ],
+      features: SUBSCRIPTION_TIERS.premium.features,
       boltOns: [
         "Cinematic videos: £2.49 each",
       ],
       note: "Face insertion included with your subscription",
+      popular: true,
     },
     {
       tier: "ultra",
       name: "Ultra",
-      price: "£8.99",
-      period: "month",
-      priceId: SUBSCRIPTION_TIERS.ultra.priceId,
       icon: Crown,
       color: "text-primary",
-      features: [
-        "Unlimited images",
-        "2 free cinematic videos/month",
-        "Premium video quality",
-        "Unlimited face insertions",
-        "Priority queue",
-        "Full dream analytics",
-        "Early access to features",
-        "Lucid dream continuation",
-      ],
+      features: SUBSCRIPTION_TIERS.ultra.features,
       boltOns: [
         "Additional videos: £1.99 each",
       ],
-      highlight: true,
     },
   ];
+
+  const getPriceForPlan = (tier: string) => {
+    const tierConfig = SUBSCRIPTION_TIERS[tier as keyof typeof SUBSCRIPTION_TIERS];
+    if (tier === "free") return { price: "£0", period: "forever", priceId: null };
+    
+    if (billingPeriod === "annual") {
+      return {
+        price: `£${tierConfig.annualPrice?.toFixed(2)}`,
+        period: "year",
+        priceId: tierConfig.annualPriceId,
+        monthlyEquivalent: (tierConfig.annualPrice! / 12).toFixed(2),
+        savings: tierConfig.annualSavings,
+      };
+    }
+    return {
+      price: `£${tierConfig.monthlyPrice?.toFixed(2)}`,
+      period: "month",
+      priceId: tierConfig.monthlyPriceId,
+    };
+  };
 
   const handleUpgrade = async (tier: string, priceId: string | null) => {
     if (tier === currentTier) {
@@ -300,7 +285,6 @@ const Subscriptions = () => {
 
   const handleManageSubscription = async () => {
     if (isNative) {
-      // For native apps, direct users to their device's subscription management
       toast({
         title: "Manage via Device Settings",
         description: isIOS 
@@ -368,6 +352,35 @@ const Subscriptions = () => {
             )}
           </div>
 
+          {/* Billing Period Toggle */}
+          <div className="flex justify-center mb-8">
+            <div className="inline-flex items-center bg-card/80 backdrop-blur-sm rounded-full p-1 border border-border">
+              <button
+                onClick={() => setBillingPeriod("annual")}
+                className={`px-6 py-2.5 rounded-full text-sm font-medium transition-all ${
+                  billingPeriod === "annual"
+                    ? "bg-primary text-primary-foreground shadow-md"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Annual
+                <Badge className="ml-2 bg-green-500/20 text-green-400 border-green-500/30 text-xs">
+                  2 months free
+                </Badge>
+              </button>
+              <button
+                onClick={() => setBillingPeriod("monthly")}
+                className={`px-6 py-2.5 rounded-full text-sm font-medium transition-all ${
+                  billingPeriod === "monthly"
+                    ? "bg-primary text-primary-foreground shadow-md"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Monthly
+              </button>
+            </div>
+          </div>
+
           {/* Usage Status */}
           <Card className="mb-6 p-4 bg-card/80 backdrop-blur-sm border-border">
             <div className="flex items-center justify-between flex-wrap gap-4">
@@ -401,7 +414,6 @@ const Subscriptions = () => {
               )}
             </div>
 
-            {/* Billing & Reset Date - for paid subscribers */}
             {currentTier !== "free" && subscriptionEndDate && !cancelAtPeriodEnd && (
               <div className="mt-4 pt-4 border-t border-border/50 flex items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="h-4 w-4" />
@@ -495,6 +507,7 @@ const Subscriptions = () => {
             {plans.map((plan, idx) => {
               const Icon = plan.icon;
               const isCurrent = currentTier === plan.tier;
+              const pricing = getPriceForPlan(plan.tier);
 
               return (
                 <motion.div
@@ -504,16 +517,19 @@ const Subscriptions = () => {
                   transition={{ duration: 0.5, delay: idx * 0.1 }}
                 >
                   <Card
-                    className={`p-6 h-full flex flex-col ${
-                      plan.highlight
-                        ? "bg-primary/10 border-primary shadow-glow"
+                    className={`p-6 h-full flex flex-col relative ${
+                      plan.popular && !isCurrent
+                        ? "bg-secondary/10 border-secondary shadow-lg ring-2 ring-secondary/50"
                         : isCurrent
                           ? "bg-green-500/5 border-green-500/30"
                           : "bg-card/80 backdrop-blur-sm border-border"
                     }`}
                   >
-                    {plan.highlight && !isCurrent && (
-                      <Badge className="self-start mb-4 bg-primary">Most Popular</Badge>
+                    {plan.popular && !isCurrent && (
+                      <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-secondary text-secondary-foreground px-4 py-1">
+                        <Star className="h-3 w-3 mr-1 fill-current" />
+                        Most Popular
+                      </Badge>
                     )}
                     {isCurrent && (
                       <Badge className="self-start mb-4 bg-green-500/20 text-green-400 border-green-500/30">
@@ -521,15 +537,30 @@ const Subscriptions = () => {
                       </Badge>
                     )}
 
-                    <div className="flex items-center gap-3 mb-4">
+                    <div className="flex items-center gap-3 mb-4 mt-2">
                       <Icon className={`h-8 w-8 ${plan.color}`} />
                       <div>
                         <h3 className="text-2xl font-bold">{plan.name}</h3>
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-3xl font-bold">{plan.price}</span>
-                          <span className="text-muted-foreground">/{plan.period}</span>
-                        </div>
                       </div>
+                    </div>
+
+                    {/* Pricing Display */}
+                    <div className="mb-4">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-bold">{pricing.price}</span>
+                        <span className="text-muted-foreground">/{pricing.period}</span>
+                      </div>
+                      
+                      {plan.tier !== "free" && billingPeriod === "annual" && pricing.monthlyEquivalent && (
+                        <div className="mt-2 space-y-1">
+                          <p className="text-sm text-muted-foreground">
+                            Just £{pricing.monthlyEquivalent}/month
+                          </p>
+                          <Badge variant="outline" className="text-green-400 border-green-500/30 bg-green-500/10">
+                            Save £{pricing.savings?.toFixed(2)} per year
+                          </Badge>
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-3 mb-4 flex-1">
@@ -557,10 +588,10 @@ const Subscriptions = () => {
                     )}
 
                     <Button
-                      onClick={() => handleUpgrade(plan.tier, plan.priceId)}
+                      onClick={() => handleUpgrade(plan.tier, pricing.priceId)}
                       disabled={isCurrent || (plan.tier === "free" && currentTier !== "free")}
-                      variant={plan.highlight ? "default" : "outline"}
-                      className={plan.highlight ? "shadow-glow" : ""}
+                      variant={plan.popular ? "secondary" : "outline"}
+                      className={plan.popular ? "shadow-md" : ""}
                     >
                       {isCurrent 
                         ? "Current Plan" 
