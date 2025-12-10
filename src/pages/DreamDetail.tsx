@@ -459,9 +459,12 @@ const DreamDetail = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Button variant="ghost" onClick={() => navigate("/dreams")} className="mb-4">
+          <Button variant="ghost" onClick={() => {
+            const from = searchParams.get("from");
+            navigate(from === "dreamflix" ? "/dreamflix" : "/dreams");
+          }} className="mb-4">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Dreams
+            {searchParams.get("from") === "dreamflix" ? "Back to DreamFlix" : "Back to Dreams"}
           </Button>
 
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">

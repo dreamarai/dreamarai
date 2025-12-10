@@ -160,7 +160,7 @@ export const ContinueWatching = ({
                   size="lg" 
                   variant="outline" 
                   className="border-white/30 text-white hover:bg-white/10"
-                  onClick={() => window.location.href = `/dream/${latestDream.id}`}
+                  onClick={() => window.location.href = `/dream/${latestDream.id}?from=dreamflix`}
                 >
                   View Details
                 </Button>
