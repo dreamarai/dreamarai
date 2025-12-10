@@ -16,6 +16,7 @@ import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import Subscriptions from "./pages/Subscriptions";
 import Map from "./pages/Map";
+import Dreamflix from "./pages/Dreamflix";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -53,6 +54,7 @@ const App = () => {
           <Route path="/settings" element={<Settings />} />
           <Route path="/subscriptions" element={<Subscriptions />} />
           <Route path="/map" element={<Map />} />
+          <Route path="/dreamflix" element={<Dreamflix />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

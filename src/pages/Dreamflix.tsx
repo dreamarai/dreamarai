@@ -1,0 +1,456 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+import { ContinueWatching } from "@/components/dreamflix/ContinueWatching";
+import { StoryArcTimeline } from "@/components/dreamflix/StoryArcTimeline";
+import { RecurringCharacters } from "@/components/dreamflix/RecurringCharacters";
+import { RecurringWorlds } from "@/components/dreamflix/RecurringWorlds";
+import { WatchRecap } from "@/components/dreamflix/WatchRecap";
+import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
+import logo from "@/assets/logo.png";
+
+interface Dream {
+  id: string;
+  title: string;
+  description: string;
+  ai_image_url: string | null;
+  ai_video_url: string | null;
+  tags: string[] | null;
+  emotion: string | null;
+  created_at: string;
+}
+
+interface StoryArc {
+  id: string;
+  name: string;
+  theme: string;
+  dreams: Dream[];
+  color: string;
+}
+
+interface RecurringElement {
+  name: string;
+  count: number;
+  dreams: Dream[];
+  thumbnail: string | null;
+}
+
+const Dreamflix = () => {
+  const [dreams, setDreams] = useState<Dream[]>([]);
+  const [storyArcs, setStoryArcs] = useState<StoryArc[]>([]);
+  const [characters, setCharacters] = useState<RecurringElement[]>([]);
+  const [worlds, setWorlds] = useState<RecurringElement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
+  const [selectedRecap, setSelectedRecap] = useState<Dream | null>(null);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [activeTab, setActiveTab] = useState("hub");
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate("/auth");
+        return;
+      }
+
+      // Fetch profile for subscription tier
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("subscription_tier")
+        .eq("id", user.id)
+        .single();
+
+      if (profile?.subscription_tier) {
+        setSubscriptionTier(profile.subscription_tier);
+      }
+
+      // Check if user has ultra access
+      if (profile?.subscription_tier !== "ultra") {
+        navigate("/subscriptions");
+        toast({
+          title: "Ultra Required",
+          description: "DreamFlix is exclusively available for Ultra members.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Fetch all dreams with tags
+      const { data: dreamsData, error } = await supabase
+        .from("dreams")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      setDreams(dreamsData || []);
+      
+      // Analyze dreams and extract story arcs, characters, worlds
+      analyzeContent(dreamsData || []);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const analyzeContent = (dreamsList: Dream[]) => {
+    // Extract and group by tags for story arcs
+    const tagGroups: Record<string, Dream[]> = {};
+    const characterMap: Record<string, { count: number; dreams: Dream[]; thumbnail: string | null }> = {};
+    const worldMap: Record<string, { count: number; dreams: Dream[]; thumbnail: string | null }> = {};
+
+    // Character keywords
+    const characterKeywords = ["person", "man", "woman", "child", "friend", "stranger", "figure", "shadow", "creature", "animal", "being", "spirit", "ghost", "guardian", "monster", "angel", "demon"];
+    // World keywords
+    const worldKeywords = ["forest", "ocean", "city", "house", "room", "mountain", "beach", "sky", "space", "underwater", "cave", "garden", "desert", "island", "castle", "temple", "school", "office", "street"];
+
+    dreamsList.forEach((dream) => {
+      const tags = dream.tags || [];
+      const descLower = dream.description.toLowerCase();
+      
+      // Group by tags for story arcs
+      tags.forEach((tag) => {
+        if (!tagGroups[tag]) tagGroups[tag] = [];
+        tagGroups[tag].push(dream);
+      });
+
+      // Extract characters from description
+      characterKeywords.forEach((keyword) => {
+        if (descLower.includes(keyword)) {
+          const key = keyword.charAt(0).toUpperCase() + keyword.slice(1);
+          if (!characterMap[key]) {
+            characterMap[key] = { count: 0, dreams: [], thumbnail: null };
+          }
+          characterMap[key].count++;
+          characterMap[key].dreams.push(dream);
+          if (!characterMap[key].thumbnail && dream.ai_image_url) {
+            characterMap[key].thumbnail = dream.ai_image_url;
+          }
+        }
+      });
+
+      // Extract worlds from description
+      worldKeywords.forEach((keyword) => {
+        if (descLower.includes(keyword)) {
+          const key = keyword.charAt(0).toUpperCase() + keyword.slice(1);
+          if (!worldMap[key]) {
+            worldMap[key] = { count: 0, dreams: [], thumbnail: null };
+          }
+          worldMap[key].count++;
+          worldMap[key].dreams.push(dream);
+          if (!worldMap[key].thumbnail && dream.ai_image_url) {
+            worldMap[key].thumbnail = dream.ai_image_url;
+          }
+        }
+      });
+    });
+
+    // Create story arcs from recurring tags (3+ dreams)
+    const arcColors = ["from-violet-600 to-purple-800", "from-blue-600 to-cyan-800", "from-rose-600 to-pink-800", "from-amber-600 to-orange-800", "from-emerald-600 to-teal-800"];
+    const arcs: StoryArc[] = Object.entries(tagGroups)
+      .filter(([_, dreams]) => dreams.length >= 2)
+      .slice(0, 5)
+      .map(([tag, tagDreams], index) => ({
+        id: tag,
+        name: `The ${tag.charAt(0).toUpperCase() + tag.slice(1)} Saga`,
+        theme: tag,
+        dreams: tagDreams,
+        color: arcColors[index % arcColors.length],
+      }));
+
+    // Convert character map to array
+    const charactersArray: RecurringElement[] = Object.entries(characterMap)
+      .filter(([_, data]) => data.count >= 2)
+      .map(([name, data]) => ({
+        name,
+        count: data.count,
+        dreams: data.dreams,
+        thumbnail: data.thumbnail,
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+
+    // Convert world map to array
+    const worldsArray: RecurringElement[] = Object.entries(worldMap)
+      .filter(([_, data]) => data.count >= 2)
+      .map(([name, data]) => ({
+        name,
+        count: data.count,
+        dreams: data.dreams,
+        thumbnail: data.thumbnail,
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+
+    setStoryArcs(arcs);
+    setCharacters(charactersArray);
+    setWorlds(worldsArray);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <Film className="h-16 w-16 text-primary animate-pulse" />
+          <p className="text-white/60 font-light tracking-wider">Loading DreamFlix...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-black text-white">
+      {/* Cinematic gradient overlay */}
+      <div className="fixed inset-0 bg-gradient-to-b from-black via-black/95 to-black pointer-events-none" />
+      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(120,50,255,0.15),transparent_50%)] pointer-events-none" />
+      
+      <div className="relative z-10">
+        {/* Header */}
+        <header className="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/5">
+          <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigate("/")}
+                className="text-white/60 hover:text-white hover:bg-white/10"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div className="flex items-center gap-3">
+                <Film className="h-8 w-8 text-primary" />
+                <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">
+                  DreamFlix
+                </h1>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-primary/80 bg-primary/10 px-2 py-1 rounded-full flex items-center gap-1">
+                <Crown className="h-3 w-3" />
+                Ultra
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* Navigation Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto px-4">
+          <TabsList className="bg-white/5 border border-white/10 mt-4 w-full justify-start overflow-x-auto">
+            <TabsTrigger value="hub" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+              Hub
+            </TabsTrigger>
+            <TabsTrigger value="timeline" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+              Timeline
+            </TabsTrigger>
+            <TabsTrigger value="characters" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+              Characters
+            </TabsTrigger>
+            <TabsTrigger value="worlds" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+              Worlds
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Hub Content */}
+          <TabsContent value="hub" className="mt-6 space-y-10 pb-20">
+            {/* Continue Watching */}
+            <ContinueWatching 
+              dreams={dreams} 
+              onWatch={(dream) => setSelectedRecap(dream)}
+              onGenerate={() => setShowGenerateModal(true)}
+            />
+
+            {/* Story Arcs Preview */}
+            {storyArcs.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold">Your Story Arcs</h2>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="text-white/60 hover:text-white"
+                    onClick={() => setActiveTab("timeline")}
+                  >
+                    View All <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {storyArcs.slice(0, 3).map((arc) => (
+                    <motion.div
+                      key={arc.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileHover={{ scale: 1.02 }}
+                      className="cursor-pointer"
+                      onClick={() => setActiveTab("timeline")}
+                    >
+                      <Card className={`bg-gradient-to-br ${arc.color} border-0 p-5 h-32 flex flex-col justify-between`}>
+                        <h3 className="font-semibold text-white">{arc.name}</h3>
+                        <p className="text-sm text-white/70">{arc.dreams.length} episodes</p>
+                      </Card>
+                    </motion.div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Recurring Elements Preview */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {characters.length > 0 && (
+                <section>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-primary" />
+                      <h2 className="text-lg font-semibold">Recurring Characters</h2>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-white/60 hover:text-white text-xs"
+                      onClick={() => setActiveTab("characters")}
+                    >
+                      View All
+                    </Button>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto pb-2">
+                    {characters.slice(0, 4).map((char) => (
+                      <div 
+                        key={char.name}
+                        className="flex-shrink-0 text-center cursor-pointer"
+                        onClick={() => setActiveTab("characters")}
+                      >
+                        <div className="w-16 h-16 rounded-full bg-white/10 border border-white/20 overflow-hidden mb-2">
+                          {char.thumbnail ? (
+                            <img src={char.thumbnail} alt={char.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-2xl">👤</div>
+                          )}
+                        </div>
+                        <p className="text-xs text-white/80">{char.name}</p>
+                        <p className="text-xs text-white/40">{char.count}x</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {worlds.length > 0 && (
+                <section>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-5 w-5 text-accent" />
+                      <h2 className="text-lg font-semibold">Recurring Worlds</h2>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-white/60 hover:text-white text-xs"
+                      onClick={() => setActiveTab("worlds")}
+                    >
+                      View All
+                    </Button>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto pb-2">
+                    {worlds.slice(0, 4).map((world) => (
+                      <div 
+                        key={world.name}
+                        className="flex-shrink-0 text-center cursor-pointer"
+                        onClick={() => setActiveTab("worlds")}
+                      >
+                        <div className="w-16 h-16 rounded-lg bg-white/10 border border-white/20 overflow-hidden mb-2">
+                          {world.thumbnail ? (
+                            <img src={world.thumbnail} alt={world.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-2xl">🌍</div>
+                          )}
+                        </div>
+                        <p className="text-xs text-white/80">{world.name}</p>
+                        <p className="text-xs text-white/40">{world.count}x</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {/* Lucid Dream Tips */}
+            <section>
+              <Card className="bg-gradient-to-r from-primary/20 to-accent/20 border-primary/30 p-6">
+                <div className="flex items-start gap-4">
+                  <div className="p-3 rounded-full bg-primary/30">
+                    <Sparkles className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Lucid Dream Assessment</h3>
+                    <p className="text-sm text-white/70 mb-3">
+                      Based on your recurring patterns, here's your tip for tonight:
+                    </p>
+                    <p className="text-sm text-white/90 italic">
+                      {characters.length > 0 
+                        ? `Watch for "${characters[0].name}" in your dreams - they appear frequently. Use them as a reality check trigger.`
+                        : worlds.length > 0 
+                          ? `Your dreams often feature "${worlds[0].name}" settings. Look for inconsistencies in these environments to become lucid.`
+                          : "Keep a dream journal and look for patterns. Recurring elements are your gateway to lucidity."}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            </section>
+          </TabsContent>
+
+          {/* Timeline Content */}
+          <TabsContent value="timeline" className="mt-6 pb-20">
+            <StoryArcTimeline storyArcs={storyArcs} dreams={dreams} />
+          </TabsContent>
+
+          {/* Characters Content */}
+          <TabsContent value="characters" className="mt-6 pb-20">
+            <RecurringCharacters characters={characters} />
+          </TabsContent>
+
+          {/* Worlds Content */}
+          <TabsContent value="worlds" className="mt-6 pb-20">
+            <RecurringWorlds worlds={worlds} />
+          </TabsContent>
+        </Tabs>
+
+        {/* Watch Recap Modal */}
+        <AnimatePresence>
+          {selectedRecap && (
+            <WatchRecap 
+              dream={selectedRecap} 
+              onClose={() => setSelectedRecap(null)} 
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Generate Episode Modal */}
+        <AnimatePresence>
+          {showGenerateModal && (
+            <GenerateEpisode 
+              dreams={dreams}
+              subscriptionTier={subscriptionTier}
+              onClose={() => setShowGenerateModal(false)}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};
+
+export default Dreamflix;
