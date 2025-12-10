@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2 } from "lucide-react";
+import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -59,6 +59,7 @@ const Dreamflix = () => {
   const [worlds, setWorlds] = useState<RecurringElement[]>([]);
   const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
   const [loading, setLoading] = useState(true);
+  const [generatingRecap, setGeneratingRecap] = useState(false);
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const [selectedRecap, setSelectedRecap] = useState<Dream | null>(null);
   const [selectedWeeklyRecap, setSelectedWeeklyRecap] = useState<WeeklyRecap | null>(null);
@@ -225,6 +226,93 @@ const Dreamflix = () => {
     setWorlds(worldsArray);
   };
 
+  const handleGenerateRecap = async () => {
+    setGeneratingRecap(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Not authenticated",
+          description: "Please log in to generate a recap.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Check if user has enough dreams with images
+      const dreamsWithImages = dreams.filter(d => d.ai_image_url);
+      if (dreamsWithImages.length < 3) {
+        toast({
+          title: "Not enough dreams",
+          description: `You need at least 3 dreams with images. You have ${dreamsWithImages.length}.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      toast({
+        title: "Generating your DreamFlix movie...",
+        description: "This takes 1-2 minutes. We'll notify you when it's ready!",
+      });
+
+      const { data, error } = await supabase.functions.invoke("generate-weekly-recap", {
+        body: { userId: user.id },
+      });
+
+      if (error) throw error;
+
+      // Start polling for completion
+      const pollInterval = setInterval(async () => {
+        const { data: recaps } = await supabase
+          .from("weekly_recaps" as any)
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1) as { data: WeeklyRecap[] | null };
+
+        const latestRecap = recaps?.[0];
+        if (latestRecap?.status === "completed") {
+          clearInterval(pollInterval);
+          setGeneratingRecap(false);
+          setWeeklyRecaps(prev => [latestRecap, ...prev.filter(r => r.id !== latestRecap.id)]);
+          toast({
+            title: "Your DreamFlix movie is ready! 🎬",
+            description: "Tap to watch your cinematic dream recap.",
+          });
+          setSelectedWeeklyRecap(latestRecap);
+        } else if (latestRecap?.status === "failed" || latestRecap?.status === "insufficient_dreams" || latestRecap?.status === "no_images") {
+          clearInterval(pollInterval);
+          setGeneratingRecap(false);
+          toast({
+            title: "Couldn't generate recap",
+            description: latestRecap.narrative || "Please try again later.",
+            variant: "destructive",
+          });
+        }
+      }, 5000);
+
+      // Stop polling after 3 minutes
+      setTimeout(() => {
+        clearInterval(pollInterval);
+        if (generatingRecap) {
+          setGeneratingRecap(false);
+          toast({
+            title: "Still processing",
+            description: "Your recap is taking longer than expected. Check back soon!",
+          });
+        }
+      }, 180000);
+    } catch (error) {
+      console.error("Error generating recap:", error);
+      toast({
+        title: "Error",
+        description: "Failed to start recap generation.",
+        variant: "destructive",
+      });
+      setGeneratingRecap(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
@@ -262,7 +350,26 @@ const Dreamflix = () => {
                 </h1>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleGenerateRecap}
+                disabled={generatingRecap}
+                className="border-primary/30 text-primary hover:bg-primary/10 gap-2"
+              >
+                {generatingRecap ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Wand2 className="h-4 w-4" />
+                    Generate Recap
+                  </>
+                )}
+              </Button>
               <span className="text-xs text-primary/80 bg-primary/10 px-2 py-1 rounded-full flex items-center gap-1">
                 <Crown className="h-3 w-3" />
                 Ultra
