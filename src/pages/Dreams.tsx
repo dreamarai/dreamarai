@@ -289,12 +289,12 @@ const Dreams = () => {
             </div>
           </div>
 
-          {/* Banner ad for free users */}
+          <h1 className="text-4xl font-bold mb-4">My Dream Journal</h1>
+
+          {/* Banner ad for free users - under header before dreams */}
           {subscriptionTier === "free" && (
             <BannerAd adSlot="dreams-page-banner" className="mb-6" />
           )}
-
-          <h1 className="text-4xl font-bold mb-8">My Dream Journal</h1>
 
           {loading ? (
             <SkeletonGrid />

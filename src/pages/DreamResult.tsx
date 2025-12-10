@@ -26,6 +26,7 @@ import { Slider } from "@/components/ui/slider";
 import { Clock } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
+import { InterstitialAd } from "@/components/InterstitialAd";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -50,6 +51,8 @@ const DreamResult = () => {
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
   const [userCountry, setUserCountry] = useState<string | null>(null);
   const [isPublic, setIsPublic] = useState(false);
+  const [showInterstitial, setShowInterstitial] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -294,6 +297,14 @@ const DreamResult = () => {
     }
   };
 
+  const handleInterstitialClose = () => {
+    setShowInterstitial(false);
+    if (pendingNavigation) {
+      navigate(pendingNavigation);
+      setPendingNavigation(null);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -350,7 +361,13 @@ const DreamResult = () => {
         description: "Your dream has been added to your journal",
       });
       
-      navigate("/dreams");
+      // Show interstitial for free users, then navigate
+      if (userTier === "free") {
+        setPendingNavigation("/dreams");
+        setShowInterstitial(true);
+      } else {
+        navigate("/dreams");
+      }
     } catch (error) {
       console.error("Error saving dream:", error);
       toast({
@@ -938,6 +955,13 @@ const DreamResult = () => {
           </Card>
         </motion.div>
       </div>
+
+      {/* Interstitial ad for free users after save */}
+      <InterstitialAd 
+        isOpen={showInterstitial} 
+        onClose={handleInterstitialClose}
+        adSlot="dream-result-interstitial"
+      />
     </div>
   );
 };
