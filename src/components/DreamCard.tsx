@@ -65,13 +65,27 @@ export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
       } else {
         const storiesBlob = await createStoriesImage(sourceUrl, dream.title);
         
-        if (navigator.share) {
-          const file = new File([storiesBlob], "dream-story.png", { type: "image/png" });
-          await navigator.share({
-            title: "My Dream",
-            files: [file],
-          });
-        } else {
+        // Try native share, fall back to download
+        let shared = false;
+        if (navigator.share && navigator.canShare) {
+          try {
+            const file = new File([storiesBlob], "dream-story.png", { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: "My Dream",
+                files: [file],
+              });
+              shared = true;
+            }
+          } catch (shareError: any) {
+            // Share was cancelled or not allowed - fall through to download
+            if (shareError.name !== 'AbortError') {
+              console.log("Share not available, falling back to download");
+            }
+          }
+        }
+        
+        if (!shared) {
           // Fallback: download the stories image
           const blobUrl = URL.createObjectURL(storiesBlob);
           const link = document.createElement("a");
