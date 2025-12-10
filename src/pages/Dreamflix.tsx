@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2, Wand2 } from "lucide-react";
+import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -351,6 +351,15 @@ const Dreamflix = () => {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate("/journal")}
+                className="text-white/60 hover:text-white hover:bg-white/10 gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Add Dream
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
