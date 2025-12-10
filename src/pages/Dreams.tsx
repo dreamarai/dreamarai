@@ -82,7 +82,7 @@ const Dreams = () => {
 
       const { data, error } = await supabase
         .from("dreams")
-        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url")
+        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url, ai_image_url_original")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(DREAMS_PER_PAGE);
@@ -128,7 +128,7 @@ const Dreams = () => {
       const lastDream = dreams[dreams.length - 1];
       const { data, error } = await supabase
         .from("dreams")
-        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url")
+        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url, ai_image_url_original")
         .eq("user_id", user.id)
         .lt("created_at", lastDream.created_at)
         .order("created_at", { ascending: false })
