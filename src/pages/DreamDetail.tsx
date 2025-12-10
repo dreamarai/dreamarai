@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock, Smartphone } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +13,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
+import { createStoriesImage, getStoriesBase64 } from "@/lib/storiesFormat";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { Media } from "@capacitor-community/media";
@@ -1322,6 +1323,70 @@ const DreamDetail = () => {
                         >
                           <span className="h-4 w-4 mr-2 text-center">📷</span>
                           Instagram
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={async () => {
+                            toast({
+                              title: "Creating Stories format...",
+                              description: "Optimizing for Instagram & TikTok",
+                            });
+                            
+                            try {
+                              const sourceUrl = dream.ai_image_url_original || dream.ai_image_url;
+                              
+                              if (isNative) {
+                                const storiesBase64 = await getStoriesBase64(sourceUrl!, dream.title);
+                                const fileName = `dream-story-${dream.id}.png`;
+                                const base64Data = storiesBase64.split(',')[1];
+                                
+                                const fileUri = await Filesystem.writeFile({
+                                  path: fileName,
+                                  data: base64Data,
+                                  directory: Directory.Cache,
+                                });
+                                
+                                await Share.share({
+                                  files: [fileUri.uri],
+                                  title: "Share to Stories",
+                                  dialogTitle: "Share to Instagram/TikTok Stories",
+                                });
+                              } else {
+                                const storiesBlob = await createStoriesImage(sourceUrl!, dream.title);
+                                
+                                if (navigator.share) {
+                                  const file = new File([storiesBlob], "dream-story.png", { type: "image/png" });
+                                  await navigator.share({
+                                    title: "My Dream",
+                                    files: [file],
+                                  });
+                                } else {
+                                  // Fallback: download the stories image
+                                  const blobUrl = URL.createObjectURL(storiesBlob);
+                                  const link = document.createElement("a");
+                                  link.href = blobUrl;
+                                  link.download = `dream-story-${dream.id}.png`;
+                                  document.body.appendChild(link);
+                                  link.click();
+                                  document.body.removeChild(link);
+                                  URL.revokeObjectURL(blobUrl);
+                                  toast({
+                                    title: "Stories image downloaded!",
+                                    description: "Upload to Instagram or TikTok Stories",
+                                  });
+                                }
+                              }
+                            } catch (error) {
+                              console.error("Stories share error:", error);
+                              toast({
+                                title: "Share failed",
+                                description: "Could not create stories format",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <Smartphone className="h-4 w-4 mr-2" />
+                          Share to Stories
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
