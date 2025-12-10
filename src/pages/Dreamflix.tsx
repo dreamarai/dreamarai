@@ -13,6 +13,7 @@ import { RecurringCharacters } from "@/components/dreamflix/RecurringCharacters"
 import { RecurringWorlds } from "@/components/dreamflix/RecurringWorlds";
 import { WatchRecap } from "@/components/dreamflix/WatchRecap";
 import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
+import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
 import logo from "@/assets/logo.png";
 
 interface Dream {
@@ -41,14 +42,26 @@ interface RecurringElement {
   thumbnail: string | null;
 }
 
+interface WeeklyRecap {
+  id: string;
+  video_url: string | null;
+  audio_url: string | null;
+  narrative: string | null;
+  status: string;
+  week_start: string;
+  created_at: string;
+}
+
 const Dreamflix = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [storyArcs, setStoryArcs] = useState<StoryArc[]>([]);
   const [characters, setCharacters] = useState<RecurringElement[]>([]);
   const [worlds, setWorlds] = useState<RecurringElement[]>([]);
+  const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
   const [loading, setLoading] = useState(true);
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const [selectedRecap, setSelectedRecap] = useState<Dream | null>(null);
+  const [selectedWeeklyRecap, setSelectedWeeklyRecap] = useState<WeeklyRecap | null>(null);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [activeTab, setActiveTab] = useState("hub");
   const navigate = useNavigate();
@@ -98,6 +111,16 @@ const Dreamflix = () => {
       if (error) throw error;
 
       setDreams(dreamsData || []);
+      
+      // Fetch weekly recaps
+      const { data: recapsData } = await supabase
+        .from("weekly_recaps" as any)
+        .select("*")
+        .eq("user_id", user.id)
+        .order("week_start", { ascending: false })
+        .limit(10) as { data: WeeklyRecap[] | null };
+
+      setWeeklyRecaps(recapsData || []);
       
       // Analyze dreams and extract story arcs, characters, worlds
       analyzeContent(dreamsData || []);
@@ -269,8 +292,10 @@ const Dreamflix = () => {
           <TabsContent value="hub" className="mt-6 space-y-10 pb-20">
             {/* Continue Watching */}
             <ContinueWatching 
-              dreams={dreams} 
+              dreams={dreams}
+              weeklyRecaps={weeklyRecaps}
               onWatch={(dream) => setSelectedRecap(dream)}
+              onWatchWeeklyRecap={(recap) => setSelectedWeeklyRecap(recap)}
               onGenerate={() => setShowGenerateModal(true)}
             />
 
@@ -434,6 +459,16 @@ const Dreamflix = () => {
             <WatchRecap 
               dream={selectedRecap} 
               onClose={() => setSelectedRecap(null)} 
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Weekly Recap Modal */}
+        <AnimatePresence>
+          {selectedWeeklyRecap && (
+            <WeeklyRecapPlayer
+              recap={selectedWeeklyRecap}
+              onClose={() => setSelectedWeeklyRecap(null)}
             />
           )}
         </AnimatePresence>

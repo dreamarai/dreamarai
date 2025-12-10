@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Play, Plus, Clock } from "lucide-react";
+import { Play, Plus, Clock, Film, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
@@ -15,15 +15,34 @@ interface Dream {
   created_at: string;
 }
 
+interface WeeklyRecap {
+  id: string;
+  video_url: string | null;
+  audio_url: string | null;
+  narrative: string | null;
+  status: string;
+  week_start: string;
+  created_at: string;
+}
+
 interface ContinueWatchingProps {
   dreams: Dream[];
+  weeklyRecaps?: WeeklyRecap[];
   onWatch: (dream: Dream) => void;
+  onWatchWeeklyRecap?: (recap: WeeklyRecap) => void;
   onGenerate: () => void;
 }
 
-export const ContinueWatching = ({ dreams, onWatch, onGenerate }: ContinueWatchingProps) => {
+export const ContinueWatching = ({ 
+  dreams, 
+  weeklyRecaps = [], 
+  onWatch, 
+  onWatchWeeklyRecap,
+  onGenerate 
+}: ContinueWatchingProps) => {
   const recentDreams = dreams.slice(0, 5);
   const latestDream = dreams[0];
+  const latestRecap = weeklyRecaps.find(r => r.status === "completed");
 
   if (dreams.length === 0) {
     return (
@@ -42,6 +61,39 @@ export const ContinueWatching = ({ dreams, onWatch, onGenerate }: ContinueWatchi
 
   return (
     <section className="space-y-8">
+      {/* Weekly Recap Banner */}
+      {latestRecap && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-primary/30 via-accent/20 to-primary/30 border border-primary/30"
+        >
+          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjAzKSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2dyaWQpIi8+PC9zdmc+')] opacity-50" />
+          <div className="relative p-6 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="p-3 rounded-full bg-primary/30 border border-primary/50">
+                <Film className="h-6 w-6 text-primary" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <span className="text-xs uppercase tracking-wider text-primary font-medium">Weekly Recap Ready</span>
+                </div>
+                <h3 className="text-lg font-semibold">Your DreamFlix Movie</h3>
+                <p className="text-sm text-white/60">Week of {format(new Date(latestRecap.week_start), "MMM d, yyyy")}</p>
+              </div>
+            </div>
+            <Button 
+              onClick={() => onWatchWeeklyRecap?.(latestRecap)}
+              className="bg-white text-black hover:bg-white/90 gap-2"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Watch Now
+            </Button>
+          </div>
+        </motion.div>
+      )}
+
       {/* Hero - Continue Your Dream */}
       {latestDream && (
         <motion.div
@@ -116,6 +168,46 @@ export const ContinueWatching = ({ dreams, onWatch, onGenerate }: ContinueWatchi
             </div>
           </div>
         </motion.div>
+      )}
+
+      {/* Previous Weekly Recaps */}
+      {weeklyRecaps.filter(r => r.status === "completed").length > 1 && (
+        <div>
+          <h3 className="text-lg font-semibold mb-4 text-white/90 flex items-center gap-2">
+            <Film className="h-5 w-5 text-primary" />
+            Previous Weekly Recaps
+          </h3>
+          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+            {weeklyRecaps
+              .filter(r => r.status === "completed")
+              .slice(1, 5)
+              .map((recap, index) => (
+                <motion.div
+                  key={recap.id}
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="flex-shrink-0 w-48 cursor-pointer group"
+                  onClick={() => onWatchWeeklyRecap?.(recap)}
+                >
+                  <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
+                    <div className="relative aspect-video flex items-center justify-center">
+                      <Film className="h-10 w-10 text-primary/50" />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                          <Play className="h-5 w-5 text-white fill-white" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                      <p className="text-xs text-white/50">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
+                    </div>
+                  </Card>
+                </motion.div>
+              ))}
+          </div>
+        </div>
       )}
 
       {/* Previously On */}
