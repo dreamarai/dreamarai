@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp, X } from "lucide-react";
+import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp, Brain, Film, Lock } from "lucide-react";
 import { HomeDashboard } from "@/components/dashboard/HomeDashboard";
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
@@ -234,6 +234,61 @@ const Index = () => {
                     <div className="relative">
                       <div className={`bg-gradient-to-br ${feature.gradient} p-3 rounded-lg w-fit mb-4 group-hover:scale-110 transition-transform`}>
                         <Icon className="h-6 w-6 text-foreground" />
+                      </div>
+                      <h3 className="text-xl font-semibold mb-1">{feature.title}</h3>
+                      <p className="text-sm text-muted-foreground">{feature.description}</p>
+                    </div>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Ultra-Exclusive Features */}
+          <div className="grid grid-cols-2 gap-4 md:gap-6 mb-8">
+            {[
+              {
+                icon: Brain,
+                title: "Dream Coach",
+                description: "AI-powered dream analysis",
+                path: "/dream-coach",
+                gradient: "from-violet-500 to-purple-600",
+              },
+              {
+                icon: Film,
+                title: "Dreamflix",
+                description: "Stream your dream videos",
+                path: "/dreamflix",
+                gradient: "from-rose-500 to-pink-600",
+              },
+            ].map((feature, index) => {
+              const Icon = feature.icon;
+              const isUltra = subscriptionTier === "ultra";
+              return (
+                <motion.div
+                  key={feature.path}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.4 + index * 0.1 }}
+                  className="h-full"
+                >
+                  <Card
+                    className={`p-4 md:p-6 backdrop-blur-sm cursor-pointer transition-all group relative overflow-hidden h-full bg-card/80 border-border ${
+                      isUltra ? "hover:border-primary/50 hover:shadow-glow" : ""
+                    }`}
+                    onClick={() => isUltra ? navigate(feature.path) : navigate("/subscriptions")}
+                  >
+                    {/* Blur overlay for non-Ultra users */}
+                    {!isUltra && (
+                      <div className="absolute inset-0 bg-background/60 backdrop-blur-sm z-10 flex flex-col items-center justify-center">
+                        <Lock className="h-6 w-6 text-muted-foreground mb-2" />
+                        <span className="text-xs text-muted-foreground font-medium">Ultra Only</span>
+                      </div>
+                    )}
+                    <div className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-0 group-hover:opacity-10 transition-opacity`} />
+                    <div className="relative">
+                      <div className={`bg-gradient-to-br ${feature.gradient} p-3 rounded-lg w-fit mb-4 group-hover:scale-110 transition-transform`}>
+                        <Icon className="h-6 w-6 text-white" />
                       </div>
                       <h3 className="text-xl font-semibold mb-1">{feature.title}</h3>
                       <p className="text-sm text-muted-foreground">{feature.description}</p>
