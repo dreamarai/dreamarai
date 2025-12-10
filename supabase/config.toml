@@ -64,6 +64,15 @@ verify_jwt = false
 [functions.stripe-webhook]
 verify_jwt = false
 
+[functions.generate-weekly-recap]
+verify_jwt = false
+
+[functions.customer-portal]
+verify_jwt = true
+
+[functions.check-subscription]
+verify_jwt = true
+
 [realtime]
 enabled = true
 ip_version = "ipv4"
