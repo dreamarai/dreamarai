@@ -380,31 +380,16 @@ const DreamResult = () => {
     }
   };
 
-  // Helper to get image as a temporary file path for sharing
+  // Helper to get image as a temporary file path for sharing (always applies branded watermark)
   const getImageFileForShare = async (): Promise<string | null> => {
     const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
     
     try {
-      let base64Data: string;
+      // Always apply branded watermark for social sharing to drive organic growth
+      const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
+      const base64Data = watermarkedBase64.split(',')[1];
       
-      if (dreamData.hasWatermark) {
-        // Apply watermark client-side before sharing
-        const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
-        base64Data = watermarkedBase64.split(',')[1];
-      } else if (sourceUrl.startsWith('data:')) {
-        base64Data = sourceUrl.split(',')[1];
-      } else {
-        // Fetch remote URL
-        const response = await fetch(sourceUrl);
-        const blob = await response.blob();
-        base64Data = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-          reader.readAsDataURL(blob);
-        });
-      }
-      
-      const fileName = `dream-share-${Date.now()}.png`;
+      const fileName = `dreamarai-${Date.now()}.png`;
       const result = await Filesystem.writeFile({
         path: fileName,
         data: base64Data,
@@ -418,6 +403,11 @@ const DreamResult = () => {
     }
   };
 
+  const getShareText = () => {
+    const title = editedTitle || dreamData.title;
+    return `✨ I just visualized my dream "${title}" with DreamArAI!\n\nTurn your dreams into art → dreamarai.app`;
+  };
+
   const handleShare = async () => {
     if (isNative) {
       try {
@@ -425,7 +415,7 @@ const DreamResult = () => {
         if (fileUri) {
           await Share.share({
             title: editedTitle || dreamData.title,
-            text: `Check out my dream: "${editedTitle || dreamData.title}"`,
+            text: getShareText(),
             files: [fileUri],
             dialogTitle: 'Share your dream',
           });
@@ -443,19 +433,13 @@ const DreamResult = () => {
     } else if (navigator.share) {
       try {
         const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
-        let blob: Blob;
-        
-        if (dreamData.hasWatermark) {
-          blob = await applyWatermark(sourceUrl);
-        } else {
-          blob = await fetch(sourceUrl).then(r => r.blob());
-        }
-        
-        const file = new File([blob], "dream.png", { type: "image/png" });
+        // Always apply branded watermark for social sharing
+        const blob = await applyWatermark(sourceUrl, true);
+        const file = new File([blob], "dreamarai-dream.png", { type: "image/png" });
         
         await navigator.share({
           title: editedTitle || dreamData.title,
-          text: dreamData.dreamText,
+          text: getShareText(),
           files: [file],
         });
       } catch (error) {
@@ -513,7 +497,7 @@ const DreamResult = () => {
         const fileUri = await getImageFileForShare();
         if (fileUri) {
           await Share.share({
-            title: `Just visualized my dream: "${editedTitle || dreamData.title}"`,
+            title: getShareText(),
             files: [fileUri],
             dialogTitle: 'Share to Twitter/X',
           });
@@ -524,8 +508,8 @@ const DreamResult = () => {
         }
       }
     } else {
-      const text = encodeURIComponent(`Just visualized my dream: "${editedTitle || dreamData.title}"`);
-      const url = encodeURIComponent(window.location.href);
+      const text = encodeURIComponent(`✨ Just visualized my dream "${editedTitle || dreamData.title}" with @DreamArAI!\n\nTurn your dreams into art 👇`);
+      const url = encodeURIComponent("https://dreamarai.app");
       window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank");
     }
   };
