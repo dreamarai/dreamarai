@@ -245,9 +245,15 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (LOVABLE_API_KEY) {
-      const stylePrompt = style === "real" 
-        ? `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`
-        : `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
+      let stylePrompt: string;
+      if (style === "real") {
+        stylePrompt = `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
+      } else if (style === "cartoon") {
+        stylePrompt = `Bold cartoon illustration style, vibrant saturated colors, clean lines, exaggerated features, playful and expressive, ${emotionDesc}. Modern cartoon art with thick outlines and flat colors.`;
+      } else {
+        // Default: animated (Disney/Pixar dreamy style)
+        stylePrompt = `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and ethereal, soft glowing lighting, magical atmosphere, whimsical and fantastical, ${emotionDesc}. High quality digital art with painterly textures.`;
+      }
       
       // Build the prompt based on whether we have faces
       let fullPrompt: string;
