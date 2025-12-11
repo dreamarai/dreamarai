@@ -393,12 +393,12 @@ const Dreamflix = () => {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-black text-white overflow-x-hidden">
       {/* Cinematic gradient overlay */}
       <div className="fixed inset-0 bg-gradient-to-b from-black via-black/95 to-black pointer-events-none" />
       <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(120,50,255,0.15),transparent_50%)] pointer-events-none" />
       
-      <div className="relative z-10">
+      <div className="relative z-10 overflow-x-hidden">
         {/* Header */}
         <header className="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/5">
           <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
@@ -456,8 +456,8 @@ const Dreamflix = () => {
         </header>
 
         {/* Navigation Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto px-4">
-          <TabsList className="bg-white/5 border border-white/10 mt-4 w-full justify-start overflow-x-auto">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto px-4 overflow-hidden">
+          <TabsList className="bg-white/5 border border-white/10 mt-4 w-full justify-start flex-wrap">
             <TabsTrigger value="hub" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
               Hub
             </TabsTrigger>
