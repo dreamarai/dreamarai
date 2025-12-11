@@ -31,10 +31,12 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
     const audio = audioRef.current;
 
     if (video && audio) {
-      const syncPlay = () => {
+      const syncPlay = async () => {
         if (isPlaying) {
-          video.play();
-          audio.play();
+          // Loop video until audio ends
+          video.loop = true;
+          await video.play().catch(console.error);
+          await audio.play().catch(console.error);
         } else {
           video.pause();
           audio.pause();
@@ -71,9 +73,13 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
     }
   };
 
-  const handleVideoEnd = () => {
+  // Only stop when audio ends (not video, since video loops)
+  const handleAudioEnd = () => {
     setIsPlaying(false);
-    if (videoRef.current) videoRef.current.currentTime = 0;
+    if (videoRef.current) {
+      videoRef.current.loop = false;
+      videoRef.current.currentTime = 0;
+    }
     if (audioRef.current) audioRef.current.currentTime = 0;
   };
 
@@ -142,7 +148,6 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
             className="w-full h-full object-cover rounded-xl"
             muted
             playsInline
-            onEnded={handleVideoEnd}
             onClick={togglePlay}
           />
         ) : (
@@ -153,7 +158,7 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
 
         {/* Audio Track */}
         {recap.audio_url && (
-          <audio ref={audioRef} src={recap.audio_url} onEnded={handleVideoEnd} />
+          <audio ref={audioRef} src={recap.audio_url} onEnded={handleAudioEnd} />
         )}
 
         {/* Play/Pause Overlay */}
