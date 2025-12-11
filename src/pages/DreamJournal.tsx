@@ -43,7 +43,7 @@ const DreamJournal = () => {
   const recreateData = location.state as {
     description?: string;
     emotion?: number;
-    imageStyle?: "animated" | "real";
+    imageStyle?: "animated" | "cartoon" | "real";
   } | null;
   
   const [description, setDescription] = useState(recreateData?.description || "");
@@ -54,7 +54,7 @@ const DreamJournal = () => {
   const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [imageStyle, setImageStyle] = useState<"animated" | "real">(recreateData?.imageStyle || "animated");
+  const [imageStyle, setImageStyle] = useState<"animated" | "cartoon" | "real">(recreateData?.imageStyle || "animated");
   const [insertFace, setInsertFace] = useState(false);
   const [selectedFaces, setSelectedFaces] = useState<string[]>([]);
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
@@ -640,31 +640,59 @@ const DreamJournal = () => {
 
               <div>
                 <Label className="mb-3 block">Image Style</Label>
-                <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
-                  <div className="flex items-center gap-3">
-                    <Palette className="h-5 w-5 text-primary" />
-                    <div>
-                      <p className="font-medium">
-                        {imageStyle === "animated" ? "Animated" : "Real Photo"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {imageStyle === "animated" 
-                          ? "Artistic, dreamy illustrations" 
-                          : "Photorealistic images"}
-                      </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setImageStyle("animated")}
+                    className={`p-3 rounded-lg border transition-all ${
+                      imageStyle === "animated"
+                        ? "border-primary bg-primary/20 ring-2 ring-primary/50"
+                        : "border-border bg-card/50 hover:border-primary/50"
+                    }`}
+                  >
+                    <div className="text-center">
+                      <span className="text-2xl mb-1 block">✨</span>
+                      <p className="font-medium text-sm">Animated</p>
+                      <p className="text-[10px] text-muted-foreground">Disney/Dreamy</p>
                     </div>
-                  </div>
-                  <Switch 
-                    checked={imageStyle === "real"}
-                    onCheckedChange={(checked) => setImageStyle(checked ? "real" : "animated")}
-                  />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageStyle("cartoon")}
+                    className={`p-3 rounded-lg border transition-all ${
+                      imageStyle === "cartoon"
+                        ? "border-primary bg-primary/20 ring-2 ring-primary/50"
+                        : "border-border bg-card/50 hover:border-primary/50"
+                    }`}
+                  >
+                    <div className="text-center">
+                      <span className="text-2xl mb-1 block">🎨</span>
+                      <p className="font-medium text-sm">Cartoon</p>
+                      <p className="text-[10px] text-muted-foreground">Bold & Playful</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageStyle("real")}
+                    className={`p-3 rounded-lg border transition-all ${
+                      imageStyle === "real"
+                        ? "border-primary bg-primary/20 ring-2 ring-primary/50"
+                        : "border-border bg-card/50 hover:border-primary/50"
+                    }`}
+                  >
+                    <div className="text-center">
+                      <span className="text-2xl mb-1 block">📷</span>
+                      <p className="font-medium text-sm">Real Life</p>
+                      <p className="text-[10px] text-muted-foreground">Photorealistic</p>
+                    </div>
+                  </button>
                 </div>
                 {imageStyle === "real" && (
                   <div className="mt-2 p-3 bg-primary/10 border border-primary/20 rounded-lg">
                     <div className="flex items-start gap-2">
                       <Image className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
                       <p className="text-xs text-foreground">
-                        <strong>Tip:</strong> Real images work best when uploading faces or creating images with specific people
+                        <strong>Tip:</strong> Real Life images work best when uploading faces for specific people
                       </p>
                     </div>
                   </div>
