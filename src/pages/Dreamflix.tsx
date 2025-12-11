@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
@@ -70,8 +70,27 @@ const Dreamflix = () => {
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [activeTab, setActiveTab] = useState("hub");
   const [userId, setUserId] = useState<string | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Infinite scroll observer
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
+          loadMoreDreams();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore, loading, dreams.length]);
 
   useEffect(() => {
     fetchData();
@@ -601,28 +620,21 @@ const Dreamflix = () => {
               </Card>
             </section>
 
-            {/* Load More Dreams */}
-            {hasMore && (
-              <div className="flex justify-center pt-4">
-                <Button
-                  variant="outline"
-                  onClick={loadMoreDreams}
-                  disabled={loadingMore}
-                  className="border-white/20 text-white/70 hover:bg-white/10 gap-2"
-                >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    <>
-                      Load More Dreams ({dreams.length} loaded)
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
+            {/* Infinite Scroll Trigger */}
+            <div 
+              ref={loadMoreRef}
+              className="flex justify-center py-8"
+            >
+              {loadingMore && (
+                <div className="flex items-center gap-2 text-white/60">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span className="text-sm">Loading more dreams...</span>
+                </div>
+              )}
+              {!hasMore && dreams.length > 0 && (
+                <p className="text-sm text-white/40">All {dreams.length} dreams loaded</p>
+              )}
+            </div>
           </TabsContent>
 
           {/* Timeline Content */}
