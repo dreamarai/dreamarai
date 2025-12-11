@@ -302,8 +302,10 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
                   />
                   {selectedFaces.includes(face.id) && (
                     <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
-                      <div className="bg-purple-500 rounded-full p-1">
-                        <Check className="w-6 h-6 text-white" />
+                      <div className="bg-purple-500 rounded-full w-7 h-7 flex items-center justify-center">
+                        <span className="text-white font-bold text-sm">
+                          {selectedFaces.indexOf(face.id) + 1}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -320,9 +322,14 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
         </div>
 
         {selectedFaces.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {selectedFaces.length} face{selectedFaces.length > 1 ? "s" : ""} selected
-          </p>
+          <div className="text-xs text-muted-foreground space-y-1">
+            <p>{selectedFaces.length} face{selectedFaces.length > 1 ? "s" : ""} selected</p>
+            {selectedFaces.length > 1 && (
+              <p className="text-primary/80">
+                Tip: Use (1), (2), etc. in your description to reference specific faces
+              </p>
+            )}
+          </div>
         )}
       </div>
 
