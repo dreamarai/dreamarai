@@ -37,11 +37,11 @@ async function generateNarrativeScript(dreams: Dream[]): Promise<string> {
       messages: [
         {
           role: "system",
-          content: `You are a dramatic movie trailer narrator. Create a 30-40 word cinematic voiceover script that weaves these dreams into one mysterious story. 
-          
-Style: Deep, dramatic, like a Netflix series trailer. Use phrases like "In a world where...", "One dreamer...", "The boundaries of reality blur...".
+          content: `You are a cinematic movie trailer narrator with a deep, mysterious voice. Create a 25-35 word voiceover script (15-20 seconds when spoken) that weaves these dreams into one cohesive narrative.
 
-Keep it short and punchy. No quotation marks in output. Just the raw narration text.`
+Style: Dramatic and atmospheric, like a Netflix series trailer. Use evocative phrases. Build tension and mystery.
+
+Rules: Output ONLY the raw narration text. No quotes, no stage directions, no commentary.`
         },
         {
           role: "user",

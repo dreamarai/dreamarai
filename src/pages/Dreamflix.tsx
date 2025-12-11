@@ -123,6 +123,12 @@ const Dreamflix = () => {
 
       setWeeklyRecaps(recapsData || []);
       
+      // Auto-show the latest completed recap on entry
+      const latestCompletedRecap = recapsData?.find(r => r.status === "completed");
+      if (latestCompletedRecap) {
+        setSelectedWeeklyRecap(latestCompletedRecap);
+      }
+      
       // Analyze dreams and extract story arcs, characters, worlds
       analyzeContent(dreamsData || []);
     } catch (error) {
