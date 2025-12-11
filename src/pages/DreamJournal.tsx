@@ -661,7 +661,7 @@ const DreamJournal = () => {
                     <div className="text-center">
                       <span className="text-2xl mb-1 block">✨</span>
                       <p className="font-medium text-sm">Animated</p>
-                      <p className="text-[10px] text-muted-foreground">Disney/Dreamy</p>
+                      <p className="text-[10px] text-muted-foreground">Whimsical/Dreamy</p>
                     </div>
                   </button>
                   <button
