@@ -456,18 +456,18 @@ const Dreamflix = () => {
         </header>
 
         {/* Navigation Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto px-4 overflow-hidden">
-          <TabsList className="bg-white/5 border border-white/10 mt-4 w-full justify-start flex-wrap">
-            <TabsTrigger value="hub" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto px-4">
+          <TabsList className="bg-white/5 border border-white/10 mt-4 h-auto flex-wrap gap-1 p-1">
+            <TabsTrigger value="hub" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Hub
             </TabsTrigger>
-            <TabsTrigger value="timeline" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+            <TabsTrigger value="timeline" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Timeline
             </TabsTrigger>
-            <TabsTrigger value="characters" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+            <TabsTrigger value="characters" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Characters
             </TabsTrigger>
-            <TabsTrigger value="worlds" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white">
+            <TabsTrigger value="worlds" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Worlds
             </TabsTrigger>
           </TabsList>
