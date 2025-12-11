@@ -121,13 +121,17 @@ serve(async (req) => {
     }
 
     const userId = user.id;
-    const { dreamText, emotion, tags, style, faceUrls, generateVideo, videoLength, hasPaidFace, hasExtraDreamCredit } = await req.json();
+    const { dreamText, emotion, tags, style, faceData, generateVideo, videoLength, hasPaidFace, hasExtraDreamCredit } = await req.json();
+    
+    // Support legacy faceUrls format for backwards compatibility
+    const faces: { url: string; name: string | null; number: number }[] = faceData || [];
+    const faceUrls = faces.map(f => f.url);
     
     console.log("Generating dream image for user:", userId);
     console.log("Dream text:", dreamText);
     console.log("Emotion:", emotion);
     console.log("Style:", style);
-    console.log("Face URLs:", faceUrls?.length || 0);
+    console.log("Face data:", faces.length, "faces with numbers");
     console.log("Has paid face:", hasPaidFace);
     console.log("Has extra dream credit:", hasExtraDreamCredit);
 
@@ -262,13 +266,30 @@ serve(async (req) => {
       if (canUseFace && faceUrls && faceUrls.length > 0) {
         console.log("Using Lovable AI with face reference:", faceUrls.length, "faces");
         
+        // Build numbered face reference instructions
+        let faceReferenceList = "";
+        if (faces.length > 1) {
+          faceReferenceList = faces.map(f => {
+            const label = f.name ? `Person (${f.number}) - "${f.name}"` : `Person (${f.number})`;
+            return label;
+          }).join(", ");
+        }
+        
         // Strong face likeness instructions - be very explicit about maintaining exact facial features
         const faceInstruction = faceUrls.length === 1 
           ? `CRITICAL: Generate an image where the person has the EXACT same face as shown in the reference photo. 
              You MUST preserve: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
              The person in the generated image must be immediately recognizable as the same individual from the reference photo.
              This is a face swap/insertion - maintain perfect facial likeness.`
-          : `CRITICAL: Generate an image with exactly ${faceUrls.length} distinct people. Each person MUST have the EXACT same face as their corresponding reference photo.
+          : `CRITICAL: Generate an image with exactly ${faceUrls.length} distinct people.
+             The reference face images are provided in order: ${faceReferenceList}.
+             
+             IMPORTANT NUMBERING: In the description below, references like (1), (2), (3) correspond to the face images in order.
+             - Face reference image #1 = Person (1)
+             - Face reference image #2 = Person (2)
+             - And so on...
+             
+             Each person MUST have the EXACT same face as their corresponding reference photo.
              Preserve for each person: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
              Each person must be immediately recognizable as the same individual from their reference photo.
              This is a face swap/insertion - maintain perfect facial likeness for all ${faceUrls.length} people.`;
@@ -280,10 +301,10 @@ Scene description: ${dreamText}. ${tagString}
 Style: ${stylePrompt}`;
         
         // Put face images FIRST for better attention, then the text instruction
-        for (const faceUrl of faceUrls) {
+        for (let i = 0; i < faceUrls.length; i++) {
           messageContent.push({
             type: "image_url",
-            image_url: { url: faceUrl }
+            image_url: { url: faceUrls[i] }
           });
         }
         messageContent.push({ type: "text", text: fullPrompt });
