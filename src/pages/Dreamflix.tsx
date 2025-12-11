@@ -52,6 +52,8 @@ interface WeeklyRecap {
   created_at: string;
 }
 
+const DREAMS_PER_PAGE = 20;
+
 const Dreamflix = () => {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [storyArcs, setStoryArcs] = useState<StoryArc[]>([]);
@@ -59,12 +61,15 @@ const Dreamflix = () => {
   const [worlds, setWorlds] = useState<RecurringElement[]>([]);
   const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [generatingRecap, setGeneratingRecap] = useState(false);
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const [selectedRecap, setSelectedRecap] = useState<Dream | null>(null);
   const [selectedWeeklyRecap, setSelectedWeeklyRecap] = useState<WeeklyRecap | null>(null);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [activeTab, setActiveTab] = useState("hub");
+  const [userId, setUserId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -79,13 +84,14 @@ const Dreamflix = () => {
         navigate("/auth");
         return;
       }
+      setUserId(user.id);
 
       // Fetch profile for subscription tier
       const { data: profile } = await supabase
         .from("profiles")
         .select("subscription_tier")
         .eq("id", user.id)
-        .single();
+        .maybeSingle();
 
       if (profile?.subscription_tier) {
         setSubscriptionTier(profile.subscription_tier);
@@ -102,16 +108,19 @@ const Dreamflix = () => {
         return;
       }
 
-      // Fetch all dreams with tags
+      // Fetch initial page of dreams
       const { data: dreamsData, error } = await supabase
         .from("dreams")
         .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
         .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .range(0, DREAMS_PER_PAGE - 1);
 
       if (error) throw error;
 
-      setDreams(dreamsData || []);
+      const fetchedDreams = dreamsData || [];
+      setDreams(fetchedDreams);
+      setHasMore(fetchedDreams.length === DREAMS_PER_PAGE);
       
       // Fetch weekly recaps
       const { data: recapsData } = await supabase
@@ -130,11 +139,45 @@ const Dreamflix = () => {
       }
       
       // Analyze dreams and extract story arcs, characters, worlds
-      analyzeContent(dreamsData || []);
+      analyzeContent(fetchedDreams);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMoreDreams = async () => {
+    if (!userId || loadingMore || !hasMore) return;
+    
+    setLoadingMore(true);
+    try {
+      const startIndex = dreams.length;
+      const { data: moreDreams, error } = await supabase
+        .from("dreams")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .range(startIndex, startIndex + DREAMS_PER_PAGE - 1);
+
+      if (error) throw error;
+
+      const newDreams = moreDreams || [];
+      const allDreams = [...dreams, ...newDreams];
+      setDreams(allDreams);
+      setHasMore(newDreams.length === DREAMS_PER_PAGE);
+      
+      // Re-analyze with all dreams
+      analyzeContent(allDreams);
+    } catch (error) {
+      console.error("Error loading more dreams:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load more dreams.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -557,6 +600,29 @@ const Dreamflix = () => {
                 </div>
               </Card>
             </section>
+
+            {/* Load More Dreams */}
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <Button
+                  variant="outline"
+                  onClick={loadMoreDreams}
+                  disabled={loadingMore}
+                  className="border-white/20 text-white/70 hover:bg-white/10 gap-2"
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    <>
+                      Load More Dreams ({dreams.length} loaded)
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
           </TabsContent>
 
           {/* Timeline Content */}
