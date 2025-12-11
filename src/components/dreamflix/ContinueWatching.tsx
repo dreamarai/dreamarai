@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Play, Plus, Clock, Film, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export const ContinueWatching = ({
   onWatchWeeklyRecap,
   onGenerate 
 }: ContinueWatchingProps) => {
+  const navigate = useNavigate();
   const recentDreams = dreams.slice(0, 5);
   const latestDream = dreams[0];
   const latestRecap = weeklyRecaps.find(r => r.status === "completed");
@@ -50,7 +52,7 @@ export const ContinueWatching = ({
         <h2 className="text-xl font-semibold mb-4">Continue Your Dream Tonight</h2>
         <Card className="bg-white/5 border-white/10 p-8 text-center">
           <p className="text-white/60 mb-4">No dreams recorded yet. Start your DreamFlix journey!</p>
-          <Button onClick={() => window.location.href = "/journal"} className="bg-primary hover:bg-primary/90">
+          <Button onClick={() => navigate("/journal")} className="bg-primary hover:bg-primary/90">
             <Plus className="h-4 w-4 mr-2" />
             Record Your First Dream
           </Button>
@@ -160,7 +162,7 @@ export const ContinueWatching = ({
                   size="lg" 
                   variant="outline" 
                   className="border-white/30 text-white hover:bg-white/10"
-                  onClick={() => window.location.href = `/dream/${latestDream.id}?from=dreamflix`}
+                  onClick={() => navigate(`/dream/${latestDream.id}?from=dreamflix`)}
                 >
                   View Details
                 </Button>
