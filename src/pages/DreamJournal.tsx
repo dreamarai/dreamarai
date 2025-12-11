@@ -324,21 +324,29 @@ const DreamJournal = () => {
       // Process tags result
       const tagsArray: string[] = tagsResult?.data?.tags || [];
 
-      // Get face URLs if faces are selected
-      let faceUrls: string[] = [];
+      // Get face URLs if faces are selected - preserve order from selectedFaces
+      let faceData: { url: string; name: string | null; number: number }[] = [];
       if (insertFace && selectedFaces.length > 0) {
         const { data: facesData } = await supabase
           .from("user_faces")
-          .select("face_image_url")
+          .select("id, face_image_url, face_name")
           .in("id", selectedFaces);
         
         if (facesData) {
-          faceUrls = facesData.map(f => f.face_image_url);
+          // Map faces in the order they were selected (matching the numbered display)
+          faceData = selectedFaces.map((faceId, index) => {
+            const face = facesData.find(f => f.id === faceId);
+            return {
+              url: face?.face_image_url || "",
+              name: face?.face_name || null,
+              number: index + 1, // 1-based numbering to match UI
+            };
+          }).filter(f => f.url);
         }
       }
 
       // Use longer timeout for face-based generation (up to 3 minutes)
-      const timeoutMs = faceUrls.length > 0 ? 180000 : 60000;
+      const timeoutMs = faceData.length > 0 ? 180000 : 60000;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -362,7 +370,7 @@ const DreamJournal = () => {
             emotion: emotion.toString(),
             tags: tagsArray,
             style: imageStyle,
-            faceUrls: faceUrls.length > 0 ? faceUrls : undefined,
+            faceData: faceData.length > 0 ? faceData : undefined,
             hasPaidFace: hasPaidFace,
           }),
           signal: controller.signal,
