@@ -105,7 +105,7 @@ const Dreamflix = () => {
       // Fetch all dreams with tags
       const { data: dreamsData, error } = await supabase
         .from("dreams")
-        .select("*")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
