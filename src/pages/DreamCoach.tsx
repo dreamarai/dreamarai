@@ -1,0 +1,502 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { motion, AnimatePresence } from "framer-motion";
+import { 
+  Brain, 
+  ArrowLeft, 
+  Sparkles, 
+  Eye, 
+  Compass, 
+  Moon, 
+  Film,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp
+} from "lucide-react";
+import { toast } from "sonner";
+import logo from "@/assets/logo.png";
+import { Session } from "@supabase/supabase-js";
+import { Skeleton } from "@/components/ui/skeleton";
+
+interface Dream {
+  id: string;
+  title: string;
+  description: string;
+  emotion: string | null;
+  tags: string[] | null;
+  created_at: string;
+}
+
+interface DreamAnalysis {
+  id?: string;
+  dreamMeaning: string;
+  dreamSignals: string[];
+  coachGuidance: string[];
+  lucidPrimingCue: string;
+  dreamflixStitch: {
+    episodeTitle: string;
+    concept: string;
+  };
+}
+
+const DreamCoach = () => {
+  const navigate = useNavigate();
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
+  const [dreams, setDreams] = useState<Dream[]>([]);
+  const [selectedDream, setSelectedDream] = useState<Dream | null>(null);
+  const [analysis, setAnalysis] = useState<DreamAnalysis | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    meaning: true,
+    signals: true,
+    guidance: true,
+    lucid: true,
+    dreamflix: true,
+  });
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {
+      setSession(currentSession);
+      if (!currentSession) {
+        navigate("/auth");
+        return;
+      }
+      
+      // Check subscription tier
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("subscription_tier")
+        .eq("id", currentSession.user.id)
+        .maybeSingle();
+      
+      if (profile?.subscription_tier) {
+        setSubscriptionTier(profile.subscription_tier);
+        if (profile.subscription_tier !== "ultra") {
+          navigate("/subscriptions");
+          toast.error("Dream Coach is an Ultra-exclusive feature");
+          return;
+        }
+      } else {
+        navigate("/subscriptions");
+        return;
+      }
+
+      // Fetch recent dreams
+      const { data: dreamsData } = await supabase
+        .from("dreams")
+        .select("id, title, description, emotion, tags, created_at")
+        .eq("user_id", currentSession.user.id)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (dreamsData && dreamsData.length > 0) {
+        setDreams(dreamsData);
+        setSelectedDream(dreamsData[0]);
+        
+        // Check for existing analysis
+        const { data: existingAnalysis } = await supabase
+          .from("dream_coach_analyses")
+          .select("*")
+          .eq("dream_id", dreamsData[0].id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (existingAnalysis) {
+          setAnalysis({
+            id: existingAnalysis.id,
+            dreamMeaning: existingAnalysis.dream_meaning,
+            dreamSignals: existingAnalysis.dream_signals as string[],
+            coachGuidance: existingAnalysis.coach_guidance as string[],
+            lucidPrimingCue: existingAnalysis.lucid_priming_cue || "",
+            dreamflixStitch: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
+          });
+        } else {
+          // Auto-generate analysis for the most recent dream
+          generateAnalysis(dreamsData[0], dreamsData.slice(1));
+        }
+      }
+      
+      setLoading(false);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, currentSession) => {
+      setSession(currentSession);
+      if (!currentSession) {
+        navigate("/auth");
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
+
+  const generateAnalysis = async (dream: Dream, pastDreams: Dream[]) => {
+    setAnalyzing(true);
+    setAnalysis(null);
+    
+    try {
+      const { data, error } = await supabase.functions.invoke("dream-coach-analysis", {
+        body: {
+          dreamId: dream.id,
+          dream: {
+            title: dream.title,
+            description: dream.description,
+            emotion: dream.emotion,
+            tags: dream.tags,
+          },
+          pastDreams: pastDreams.slice(0, 5).map(d => ({
+            title: d.title,
+            emotion: d.emotion,
+            tags: d.tags,
+          })),
+        },
+      });
+
+      if (error) throw error;
+      
+      if (data?.analysis) {
+        setAnalysis(data.analysis);
+        toast.success("Dream analysis complete!");
+      }
+    } catch (error) {
+      console.error("Analysis error:", error);
+      toast.error("Failed to generate analysis. Please try again.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleDreamSelect = async (dream: Dream) => {
+    setSelectedDream(dream);
+    setAnalysis(null);
+    
+    // Check for existing analysis
+    const { data: existingAnalysis } = await supabase
+      .from("dream_coach_analyses")
+      .select("*")
+      .eq("dream_id", dream.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existingAnalysis) {
+      setAnalysis({
+        id: existingAnalysis.id,
+        dreamMeaning: existingAnalysis.dream_meaning,
+        dreamSignals: existingAnalysis.dream_signals as string[],
+        coachGuidance: existingAnalysis.coach_guidance as string[],
+        lucidPrimingCue: existingAnalysis.lucid_priming_cue || "",
+        dreamflixStitch: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
+      });
+    } else {
+      generateAnalysis(dream, dreams.filter(d => d.id !== dream.id));
+    }
+  };
+
+  const toggleSection = (section: string) => {
+    setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <img src={logo} alt="dreamarai" className="h-24 w-24 animate-pulse rounded-3xl" />
+          <p className="text-muted-foreground">Loading Dream Coach...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-nebula p-4 relative overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-starfield opacity-30" />
+      
+      <div className="max-w-4xl mx-auto relative">
+        {/* Header */}
+        <motion.header
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center justify-between mb-6"
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate("/")}
+            className="hover:bg-primary/10"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-violet-500 to-purple-600 p-2 rounded-xl">
+              <Brain className="h-6 w-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold">Dream Coach</h1>
+              <p className="text-xs text-muted-foreground">Ultra Analysis</p>
+            </div>
+          </div>
+          
+          <div className="w-10" />
+        </motion.header>
+
+        {/* Dream Selector */}
+        {dreams.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="mb-6"
+          >
+            <p className="text-sm text-muted-foreground mb-2">Select a dream to analyze:</p>
+            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+              {dreams.map((dream) => (
+                <Button
+                  key={dream.id}
+                  variant={selectedDream?.id === dream.id ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleDreamSelect(dream)}
+                  className={`whitespace-nowrap ${
+                    selectedDream?.id === dream.id 
+                      ? "bg-primary text-primary-foreground" 
+                      : "bg-card/50 border-border/50"
+                  }`}
+                >
+                  {dream.title.length > 20 ? `${dream.title.slice(0, 20)}...` : dream.title}
+                </Button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Selected Dream Card */}
+        {selectedDream && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mb-6"
+          >
+            <Card className="p-4 bg-card/80 backdrop-blur-sm border-border/50">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold">{selectedDream.title}</h2>
+                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                    {selectedDream.description}
+                  </p>
+                  <div className="flex gap-2 mt-2">
+                    {selectedDream.emotion && (
+                      <span className="text-xs px-2 py-1 bg-primary/20 rounded-full">
+                        {selectedDream.emotion}
+                      </span>
+                    )}
+                    {selectedDream.tags?.slice(0, 3).map(tag => (
+                      <span key={tag} className="text-xs px-2 py-1 bg-accent/20 rounded-full">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => generateAnalysis(selectedDream, dreams.filter(d => d.id !== selectedDream.id))}
+                  disabled={analyzing}
+                  className="hover:bg-primary/10"
+                >
+                  <RefreshCw className={`h-4 w-4 ${analyzing ? 'animate-spin' : ''}`} />
+                </Button>
+              </div>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Analysis Loading State */}
+        {analyzing && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="space-y-4"
+          >
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Card key={i} className="p-4 bg-card/60 backdrop-blur-sm border-border/50">
+                <div className="flex items-center gap-3 mb-3">
+                  <Skeleton className="h-8 w-8 rounded-lg" />
+                  <Skeleton className="h-5 w-40" />
+                </div>
+                <Skeleton className="h-4 w-full mb-2" />
+                <Skeleton className="h-4 w-3/4" />
+              </Card>
+            ))}
+          </motion.div>
+        )}
+
+        {/* Analysis Results */}
+        <AnimatePresence mode="wait">
+          {analysis && !analyzing && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-4"
+            >
+              {/* Dream Meaning */}
+              <AnalysisSection
+                icon={<Sparkles className="h-5 w-5 text-yellow-400" />}
+                title="Dream Meaning: What Your Mind Might Be Exploring"
+                expanded={expandedSections.meaning}
+                onToggle={() => toggleSection("meaning")}
+                gradient="from-yellow-500/20 to-orange-500/20"
+              >
+                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                  {analysis.dreamMeaning}
+                </p>
+              </AnalysisSection>
+
+              {/* Dream Signals */}
+              <AnalysisSection
+                icon={<Eye className="h-5 w-5 text-cyan-400" />}
+                title="Your Dream Signals Tonight"
+                expanded={expandedSections.signals}
+                onToggle={() => toggleSection("signals")}
+                gradient="from-cyan-500/20 to-blue-500/20"
+              >
+                <ul className="space-y-2">
+                  {analysis.dreamSignals.map((signal, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <span className="text-cyan-400 mt-1">✦</span>
+                      <span>{signal}</span>
+                    </li>
+                  ))}
+                </ul>
+              </AnalysisSection>
+
+              {/* Coach Guidance */}
+              <AnalysisSection
+                icon={<Compass className="h-5 w-5 text-green-400" />}
+                title="Dream Coach Guidance (Ultra Level)"
+                expanded={expandedSections.guidance}
+                onToggle={() => toggleSection("guidance")}
+                gradient="from-green-500/20 to-emerald-500/20"
+              >
+                <ul className="space-y-3">
+                  {analysis.coachGuidance.map((guidance, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <span className="bg-green-500/20 text-green-400 rounded-full w-5 h-5 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">
+                        {i + 1}
+                      </span>
+                      <span>{guidance}</span>
+                    </li>
+                  ))}
+                </ul>
+              </AnalysisSection>
+
+              {/* Lucid Priming Cue */}
+              <AnalysisSection
+                icon={<Moon className="h-5 w-5 text-purple-400" />}
+                title="Your Lucid Dream Priming Cue"
+                expanded={expandedSections.lucid}
+                onToggle={() => toggleSection("lucid")}
+                gradient="from-purple-500/20 to-violet-500/20"
+              >
+                <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-4">
+                  <p className="text-sm italic text-center">
+                    "{analysis.lucidPrimingCue}"
+                  </p>
+                </div>
+              </AnalysisSection>
+
+              {/* Dreamflix Stitch */}
+              <AnalysisSection
+                icon={<Film className="h-5 w-5 text-rose-400" />}
+                title="Dreamflix Stitch Suggestion (Ultra Feature)"
+                expanded={expandedSections.dreamflix}
+                onToggle={() => toggleSection("dreamflix")}
+                gradient="from-rose-500/20 to-pink-500/20"
+              >
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4">
+                  <h4 className="font-semibold text-rose-300 mb-2">
+                    🎬 {analysis.dreamflixStitch?.episodeTitle || "Episode Title"}
+                  </h4>
+                  <p className="text-sm text-muted-foreground">
+                    {analysis.dreamflixStitch?.concept || "Episode concept"}
+                  </p>
+                </div>
+              </AnalysisSection>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* No Dreams State */}
+        {!loading && dreams.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center py-12"
+          >
+            <Brain className="h-16 w-16 text-muted-foreground mx-auto mb-4 opacity-50" />
+            <h2 className="text-xl font-semibold mb-2">No Dreams Yet</h2>
+            <p className="text-muted-foreground mb-6">
+              Record your first dream to receive personalized insights from your Dream Coach.
+            </p>
+            <Button onClick={() => navigate("/journal")} className="bg-primary">
+              <Sparkles className="h-4 w-4 mr-2" />
+              Record a Dream
+            </Button>
+          </motion.div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+interface AnalysisSectionProps {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+  expanded: boolean;
+  onToggle: () => void;
+  gradient: string;
+}
+
+const AnalysisSection = ({ icon, title, children, expanded, onToggle, gradient }: AnalysisSectionProps) => (
+  <Card className={`overflow-hidden bg-card/80 backdrop-blur-sm border-border/50`}>
+    <button
+      onClick={onToggle}
+      className={`w-full p-4 flex items-center justify-between hover:bg-white/5 transition-colors`}
+    >
+      <div className="flex items-center gap-3">
+        <div className={`p-2 rounded-lg bg-gradient-to-br ${gradient}`}>
+          {icon}
+        </div>
+        <h3 className="font-semibold text-sm md:text-base text-left">{title}</h3>
+      </div>
+      {expanded ? (
+        <ChevronUp className="h-4 w-4 text-muted-foreground" />
+      ) : (
+        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+      )}
+    </button>
+    <AnimatePresence>
+      {expanded && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="overflow-hidden"
+        >
+          <div className="px-4 pb-4">{children}</div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </Card>
+);
+
+export default DreamCoach;
