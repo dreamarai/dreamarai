@@ -22,6 +22,17 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
 import { BOLT_ONS } from "@/lib/pricing";
+import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
+import {
+  calculateWordCount,
+  estimateDreamDuration,
+  extractCharactersCount,
+  extractLocationsCount,
+  extractObjectsCount,
+  detectDreamTypes,
+  calculateSentimentScore,
+  getCurrentLogTime
+} from "@/lib/dreamMetrics";
 
 interface GenerationResult {
   imageUrl: string;
@@ -39,6 +50,7 @@ const DreamJournal = () => {
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
+  const { trackDreamCreated, trackImageGenerated } = useDreamAnalytics();
   
   // Check for pre-populated data from recreate
   const recreateData = location.state as {
@@ -441,7 +453,15 @@ const DreamJournal = () => {
         return;
       }
 
-      // Store the result
+      // Calculate enhanced metrics for analytics
+      const wordCount = calculateWordCount(description);
+      const dreamTypes = detectDreamTypes(description, tagsArray);
+      const charactersCount = extractCharactersCount(description);
+      const locationsCount = extractLocationsCount(description);
+      const objectsCount = extractObjectsCount(description);
+      const loggedAt = getCurrentLogTime();
+      
+      // Store the result with enhanced metadata
       const result: GenerationResult = {
         imageUrl: data.imageUrl,
         imageUrlOriginal: data.imageUrlOriginal,
@@ -454,6 +474,17 @@ const DreamJournal = () => {
       
       setGenerationResult(result);
       setGenerationComplete(true);
+
+      // Track analytics
+      if (data.dreamId) {
+        trackDreamCreated(data.dreamId, {
+          wordCount,
+          tagCount: tagsArray.length,
+          hasMood: true,
+          hasEmotion: true,
+        });
+        trackImageGenerated(data.dreamId, insertFace && selectedFaces.length > 0);
+      }
 
       // If not showing video ad (premium/ultra), navigate immediately
       if (userTier !== "free") {
@@ -468,6 +499,16 @@ const DreamJournal = () => {
             emotion: emotion.toString(),
             tags: tagsArray,
             title: finalTitle,
+            // Enhanced metadata for result page
+            metadata: {
+              wordCount,
+              dreamTypes,
+              charactersCount,
+              locationsCount,
+              objectsCount,
+              loggedAt,
+              estimatedDuration: estimateDreamDuration(wordCount),
+            }
           },
         });
       }
