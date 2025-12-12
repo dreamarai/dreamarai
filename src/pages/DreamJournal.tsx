@@ -111,14 +111,14 @@ const DreamJournal = () => {
       // Fetch current extra images and add the purchased amount
       const { data: profile } = await supabase
         .from("profiles")
-        .select("extra_images")
+        .select("*")
         .eq("id", user.id)
         .single();
 
-      const currentExtra = (profile?.extra_images as number) || 0;
+      const currentExtra = ((profile as any)?.extra_images as number) || 0;
       await supabase
         .from("profiles")
-        .update({ extra_images: currentExtra + imageCount })
+        .update({ extra_images: currentExtra + imageCount } as any)
         .eq("id", user.id);
 
       toast({

@@ -143,7 +143,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date")
+      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date, extra_images")
       .eq("id", userId)
       .single();
 
@@ -153,20 +153,25 @@ serve(async (req) => {
     }
 
     const tier = profile.subscription_tier || "free";
+    const extraImages = (profile.extra_images as number) || 0;
     
     // Define limits per tier (MONTHLY)
     const limits: Record<string, number> = {
-      free: 50,
+      free: 30,
       premium: 100,
       ultra: 999999, // Unlimited (fair use)
     };
 
-    // Check generation limits (except for ultra or if user has extra dream credit)
-    if (tier !== "ultra" && !hasExtraDreamCredit && (profile.monthly_generations_used || 0) >= limits[tier]) {
+    const monthlyUsed = profile.monthly_generations_used || 0;
+    const monthlyLimit = limits[tier];
+    const totalAvailable = monthlyLimit + extraImages;
+
+    // Check generation limits (except for ultra)
+    if (tier !== "ultra" && monthlyUsed >= totalAvailable) {
       return new Response(
         JSON.stringify({
           error: "Generation limit reached",
-          message: `You've reached your monthly limit of ${limits[tier]} images. Upgrade your plan to generate more!`,
+          message: `You've used all your images. Purchase more to continue generating!`,
         }),
         {
           status: 429,
@@ -174,6 +179,9 @@ serve(async (req) => {
         }
       );
     }
+
+    // Deduct from extra_images if over monthly limit
+    const useExtraImage = tier !== "ultra" && monthlyUsed >= monthlyLimit && extraImages > 0;
 
     // Build the dream image prompt based on style and emotion
     const emotionDescriptors: Record<string, string> = {
@@ -655,12 +663,27 @@ Style: ${stylePrompt}`;
     }
 
     // Only increment generation count AFTER successful upload
-    await supabase
-      .from("profiles")
-      .update({
-        monthly_generations_used: (profile.monthly_generations_used || 0) + 1,
-      })
-      .eq("id", userId);
+    // If using extra images (over monthly limit), deduct from extra_images instead
+    if (useExtraImage) {
+      await supabase
+        .from("profiles")
+        .update({
+          extra_images: Math.max(0, extraImages - 1),
+        })
+        .eq("id", userId);
+      console.log("Deducted 1 from extra_images");
+    } else {
+      await supabase
+        .from("profiles")
+        .update({
+          monthly_generations_used: (profile.monthly_generations_used || 0) + 1,
+        })
+        .eq("id", userId);
+    }
+
+    const newMonthlyUsed = useExtraImage ? monthlyUsed : monthlyUsed + 1;
+    const newExtraImages = useExtraImage ? extraImages - 1 : extraImages;
+    const generationsRemaining = Math.max(0, (monthlyLimit - newMonthlyUsed) + newExtraImages);
 
     return new Response(
       JSON.stringify({
@@ -669,7 +692,7 @@ Style: ${stylePrompt}`;
         imageBase64: imageData,
         videoUrl: null,
         hasWatermark,
-        generationsRemaining: limits[tier] - ((profile.monthly_generations_used || 0) + 1),
+        generationsRemaining,
         tier,
         canGenerateVideo: true,
       }),

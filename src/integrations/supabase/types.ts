@@ -185,6 +185,7 @@ export type Database = {
           date_of_birth: string | null
           dream_streak_count: number | null
           ethnicity: string | null
+          extra_images: number | null
           face_feature_unlocked: boolean | null
           first_name: string | null
           free_videos_remaining: number | null
@@ -216,6 +217,7 @@ export type Database = {
           date_of_birth?: string | null
           dream_streak_count?: number | null
           ethnicity?: string | null
+          extra_images?: number | null
           face_feature_unlocked?: boolean | null
           first_name?: string | null
           free_videos_remaining?: number | null
@@ -247,6 +249,7 @@ export type Database = {
           date_of_birth?: string | null
           dream_streak_count?: number | null
           ethnicity?: string | null
+          extra_images?: number | null
           face_feature_unlocked?: boolean | null
           first_name?: string | null
           free_videos_remaining?: number | null
