@@ -172,25 +172,35 @@ serve(async (req) => {
     let shouldResetUsage = false;
     if (subscriptionStart && currentProfile?.monthly_reset_date) {
       try {
-        const periodStartDate = new Date(subscriptionStart);
-        const lastResetDate = new Date(currentProfile.monthly_reset_date);
+        // Ensure we have valid string dates before parsing
+        const periodStartStr = String(subscriptionStart);
+        const lastResetStr = String(currentProfile.monthly_reset_date);
+        
+        const periodStartDate = new Date(periodStartStr);
+        const lastResetDate = new Date(lastResetStr);
         
         // Validate dates before comparing
-        if (!isNaN(periodStartDate.getTime()) && !isNaN(lastResetDate.getTime())) {
-          shouldResetUsage = periodStartDate > lastResetDate;
+        const periodStartTime = periodStartDate.getTime();
+        const lastResetTime = lastResetDate.getTime();
+        
+        if (!isNaN(periodStartTime) && !isNaN(lastResetTime)) {
+          shouldResetUsage = periodStartTime > lastResetTime;
           logStep("Checking for anniversary reset", { 
-            periodStart: subscriptionStart, 
-            lastReset: currentProfile.monthly_reset_date,
+            periodStart: periodStartStr, 
+            lastReset: lastResetStr,
             shouldReset: shouldResetUsage 
           });
         } else {
           logStep("Invalid date format for reset check", { 
-            periodStart: subscriptionStart, 
-            lastReset: currentProfile.monthly_reset_date 
+            periodStart: periodStartStr, 
+            lastReset: lastResetStr,
+            periodStartValid: !isNaN(periodStartTime),
+            lastResetValid: !isNaN(lastResetTime)
           });
         }
       } catch (dateError) {
         logStep("Error parsing dates for reset check", { error: String(dateError) });
+        // Continue without resetting - safer than crashing
       }
     }
 
