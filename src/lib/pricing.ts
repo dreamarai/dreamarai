@@ -90,7 +90,7 @@ export const SUBSCRIPTION_TIERS = {
     annualPrice: 99.90,
     monthlyPriceId: STRIPE_PRICES.ULTRA_MONTHLY,
     annualPriceId: STRIPE_PRICES.ULTRA_ANNUAL,
-    annualSavings: 17.98,
+    annualSavings: 19.98,
     features: [
       "Unlimited images",
       "High definition imaging",
