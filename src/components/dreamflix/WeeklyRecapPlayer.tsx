@@ -211,17 +211,6 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
             </div>
           </div>
         </div>
-
-        {/* Narrative Caption */}
-        {recap.narrative && isPlaying && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm px-6 py-3 rounded-lg max-w-2xl text-center"
-          >
-            <p className="text-white text-sm italic">{recap.narrative}</p>
-          </motion.div>
-        )}
       </motion.div>
     </motion.div>
   );
