@@ -27,6 +27,17 @@ import { Clock } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
 import { InterstitialAd } from "@/components/InterstitialAd";
+import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
+import {
+  calculateWordCount,
+  estimateDreamDuration,
+  extractCharactersCount,
+  extractLocationsCount,
+  extractObjectsCount,
+  detectDreamTypes,
+  calculateSentimentScore,
+  getCurrentLogTime
+} from "@/lib/dreamMetrics";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -35,6 +46,7 @@ const DreamResult = () => {
   const [saving, setSaving] = useState(false);
   const { isNative, isIOS } = usePlatform();
   const { scheduleContinueDreamNotification, settings } = useNotifications();
+  const { trackShare, trackVideoGenerated, trackDreamCreated } = useDreamAnalytics();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
   const [currentTags, setCurrentTags] = useState<string[]>([]);
@@ -70,6 +82,15 @@ const DreamResult = () => {
     emotion: string;
     tags: string[];
     title: string;
+    metadata?: {
+      wordCount: number;
+      dreamTypes: string[];
+      charactersCount: number;
+      locationsCount: number;
+      objectsCount: number;
+      loggedAt: string;
+      estimatedDuration: number;
+    };
   };
 
   useEffect(() => {
@@ -228,17 +249,42 @@ const DreamResult = () => {
         100: "happy",
       };
 
+      // Calculate enhanced metrics if not provided
+      const metadata = dreamData.metadata || {
+        wordCount: calculateWordCount(dreamData.dreamText),
+        dreamTypes: detectDreamTypes(dreamData.dreamText, currentTags.length > 0 ? currentTags : dreamData.tags),
+        charactersCount: extractCharactersCount(dreamData.dreamText),
+        locationsCount: extractLocationsCount(dreamData.dreamText),
+        objectsCount: extractObjectsCount(dreamData.dreamText),
+        loggedAt: getCurrentLogTime(),
+        estimatedDuration: estimateDreamDuration(calculateWordCount(dreamData.dreamText)),
+      };
+      
+      const moodFromEmotion = emotionMap[parseInt(dreamData.emotion)] || 'neutral';
+      const sentimentScore = calculateSentimentScore(moodFromEmotion, dreamData.emotion);
+
       const { data: savedDream, error: saveError } = await supabase.from("dreams").insert({
         user_id: user.id,
         title: editedTitle || dreamData.title,
         description: dreamData.dreamText,
-        emotion: emotionMap[parseInt(dreamData.emotion)],
+        emotion: moodFromEmotion,
+        mood: moodFromEmotion,
         tags: currentTags.length > 0 ? currentTags : dreamData.tags,
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
         has_watermark: dreamData.hasWatermark,
         is_public: isPublic,
         country: userCountry,
+        // Enhanced analytics fields
+        logged_at: metadata.loggedAt,
+        word_count: metadata.wordCount,
+        estimated_duration_minutes: metadata.estimatedDuration,
+        dream_type: metadata.dreamTypes,
+        characters_count: metadata.charactersCount,
+        locations_count: metadata.locationsCount,
+        objects_count: metadata.objectsCount,
+        sentiment_score: sentimentScore,
+        is_recurring: metadata.dreamTypes.includes('recurring'),
       }).select().single();
 
       if (saveError) throw saveError;
@@ -327,11 +373,26 @@ const DreamResult = () => {
         100: "happy",
       };
 
-      const { error } = await supabase.from("dreams").insert({
+      // Calculate enhanced metrics if not provided
+      const metadata = dreamData.metadata || {
+        wordCount: calculateWordCount(dreamData.dreamText),
+        dreamTypes: detectDreamTypes(dreamData.dreamText, currentTags),
+        charactersCount: extractCharactersCount(dreamData.dreamText),
+        locationsCount: extractLocationsCount(dreamData.dreamText),
+        objectsCount: extractObjectsCount(dreamData.dreamText),
+        loggedAt: getCurrentLogTime(),
+        estimatedDuration: estimateDreamDuration(calculateWordCount(dreamData.dreamText)),
+      };
+      
+      const moodFromEmotion = emotionMap[parseInt(dreamData.emotion)] || 'neutral';
+      const sentimentScore = calculateSentimentScore(moodFromEmotion, dreamData.emotion);
+
+      const { data: savedDream, error } = await supabase.from("dreams").insert({
         user_id: user.id,
         title: editedTitle || dreamData.title,
         description: dreamData.dreamText,
-        emotion: emotionMap[parseInt(dreamData.emotion)],
+        emotion: moodFromEmotion,
+        mood: moodFromEmotion,
         tags: currentTags,
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
@@ -339,7 +400,17 @@ const DreamResult = () => {
         has_watermark: dreamData.hasWatermark,
         is_public: isPublic,
         country: userCountry,
-      });
+        // Enhanced analytics fields
+        logged_at: metadata.loggedAt,
+        word_count: metadata.wordCount,
+        estimated_duration_minutes: metadata.estimatedDuration,
+        dream_type: metadata.dreamTypes,
+        characters_count: metadata.charactersCount,
+        locations_count: metadata.locationsCount,
+        objects_count: metadata.objectsCount,
+        sentiment_score: sentimentScore,
+        is_recurring: metadata.dreamTypes.includes('recurring'),
+      }).select().single();
 
       if (error) throw error;
 
