@@ -101,7 +101,7 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
         >
           <Film className="h-16 w-16 text-primary/50 mx-auto mb-4" />
           <h3 className="text-xl font-semibold mb-2">Not Enough Dreams</h3>
-          <p className="text-white/60 mb-4">{recap.narrative}</p>
+          <p className="text-white/60 mb-4">Record at least 3 dreams with images to generate a weekly recap.</p>
           <Button onClick={onClose} variant="outline" className="border-white/20">
             Close
           </Button>
