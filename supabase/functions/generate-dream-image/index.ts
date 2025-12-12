@@ -135,9 +135,6 @@ serve(async (req) => {
     console.log("Has paid face:", hasPaidFace);
     console.log("Has extra dream credit:", hasExtraDreamCredit);
 
-    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    // OpenAI is now optional backup - Lovable AI is primary
-
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
@@ -155,7 +152,7 @@ serve(async (req) => {
     
     // Define limits per tier (MONTHLY)
     const limits: Record<string, number> = {
-      free: 30,
+      free: 20, // Reduced from 30 to lower costs
       premium: 100,
       ultra: 999999, // Unlimited (fair use)
     };
@@ -249,392 +246,172 @@ serve(async (req) => {
     }
 
     let imageData: string | undefined;
-    let usedModel = "lovable-ai";
 
-    // Always try Lovable AI first (free usage included)
+    // Use Lovable AI exclusively for image generation (no external API costs!)
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
-    if (LOVABLE_API_KEY) {
-      let stylePrompt: string;
-      if (style === "real") {
-        stylePrompt = `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
-      } else if (style === "cartoon") {
-        stylePrompt = `Bold cartoon illustration style, vibrant saturated colors, clean lines, exaggerated features, playful and expressive, ${emotionDesc}. Modern cartoon art with thick outlines and flat colors.`;
-      } else {
-        // Default: animated (Disney/Pixar dreamy style)
-        stylePrompt = `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and ethereal, soft glowing lighting, magical atmosphere, whimsical and fantastical, ${emotionDesc}. High quality digital art with painterly textures.`;
+    if (!LOVABLE_API_KEY) {
+      console.error("LOVABLE_API_KEY not configured");
+      return new Response(
+        JSON.stringify({ 
+          error: "Configuration error", 
+          message: "Image generation service not configured."
+        }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    let stylePrompt: string;
+    if (style === "real") {
+      stylePrompt = `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
+    } else if (style === "cartoon") {
+      stylePrompt = `Bold cartoon illustration style, vibrant saturated colors, clean lines, exaggerated features, playful and expressive, ${emotionDesc}. Modern cartoon art with thick outlines and flat colors.`;
+    } else {
+      // Default: animated (Disney/Pixar dreamy style)
+      stylePrompt = `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and ethereal, soft glowing lighting, magical atmosphere, whimsical and fantastical, ${emotionDesc}. High quality digital art with painterly textures.`;
+    }
+    
+    // Build the prompt based on whether we have faces
+    let fullPrompt: string;
+    const messageContent: any[] = [];
+    
+    if (canUseFace && faceUrls && faceUrls.length > 0) {
+      console.log("Using Lovable AI with face reference:", faceUrls.length, "faces");
+      
+      // Build numbered face reference instructions
+      let faceReferenceList = "";
+      if (faces.length > 1) {
+        faceReferenceList = faces.map(f => {
+          const label = f.name ? `Person (${f.number}) - "${f.name}"` : `Person (${f.number})`;
+          return label;
+        }).join(", ");
       }
       
-      // Build the prompt based on whether we have faces
-      let fullPrompt: string;
-      const messageContent: any[] = [];
+      // Strong face likeness instructions
+      const faceInstruction = faceUrls.length === 1 
+        ? `CRITICAL: Generate an image where the person has the EXACT same face as shown in the reference photo. 
+           You MUST preserve: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
+           The person in the generated image must be immediately recognizable as the same individual from the reference photo.
+           This is a face swap/insertion - maintain perfect facial likeness.`
+        : `CRITICAL: Generate an image with exactly ${faceUrls.length} distinct people.
+           The reference face images are provided in order: ${faceReferenceList}.
+           
+           IMPORTANT NUMBERING: In the description below, references like (1), (2), (3) correspond to the face images in order.
+           - Face reference image #1 = Person (1)
+           - Face reference image #2 = Person (2)
+           - And so on...
+           
+           Each person MUST have the EXACT same face as their corresponding reference photo.
+           Preserve for each person: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
+           Each person must be immediately recognizable as the same individual from their reference photo.
+           This is a face swap/insertion - maintain perfect facial likeness for all ${faceUrls.length} people.`;
       
-      if (canUseFace && faceUrls && faceUrls.length > 0) {
-        console.log("Using Lovable AI with face reference:", faceUrls.length, "faces");
-        
-        // Build numbered face reference instructions
-        let faceReferenceList = "";
-        if (faces.length > 1) {
-          faceReferenceList = faces.map(f => {
-            const label = f.name ? `Person (${f.number}) - "${f.name}"` : `Person (${f.number})`;
-            return label;
-          }).join(", ");
-        }
-        
-        // Strong face likeness instructions - be very explicit about maintaining exact facial features
-        const faceInstruction = faceUrls.length === 1 
-          ? `CRITICAL: Generate an image where the person has the EXACT same face as shown in the reference photo. 
-             You MUST preserve: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
-             The person in the generated image must be immediately recognizable as the same individual from the reference photo.
-             This is a face swap/insertion - maintain perfect facial likeness.`
-          : `CRITICAL: Generate an image with exactly ${faceUrls.length} distinct people.
-             The reference face images are provided in order: ${faceReferenceList}.
-             
-             IMPORTANT NUMBERING: In the description below, references like (1), (2), (3) correspond to the face images in order.
-             - Face reference image #1 = Person (1)
-             - Face reference image #2 = Person (2)
-             - And so on...
-             
-             Each person MUST have the EXACT same face as their corresponding reference photo.
-             Preserve for each person: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
-             Each person must be immediately recognizable as the same individual from their reference photo.
-             This is a face swap/insertion - maintain perfect facial likeness for all ${faceUrls.length} people.`;
-        
-        fullPrompt = `${faceInstruction}
+      fullPrompt = `${faceInstruction}
 
 Scene description: ${dreamText}. ${tagString}
 
 Style: ${stylePrompt}`;
-        
-        // Put face images FIRST for better attention, then the text instruction
-        for (let i = 0; i < faceUrls.length; i++) {
-          messageContent.push({
-            type: "image_url",
-            image_url: { url: faceUrls[i] }
-          });
-        }
-        messageContent.push({ type: "text", text: fullPrompt });
-      } else {
-        console.log("Using Lovable AI for image generation (no faces)");
-        fullPrompt = `Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
-        messageContent.push({ type: "text", text: fullPrompt });
+      
+      // Put face images FIRST for better attention, then the text instruction
+      for (let i = 0; i < faceUrls.length; i++) {
+        messageContent.push({
+          type: "image_url",
+          image_url: { url: faceUrls[i] }
+        });
       }
-      
-      console.log("Lovable AI prompt:", fullPrompt.substring(0, 300) + "...");
-      
-      // Use the newer model for better face likeness when faces are provided
-      const imageModel = canUseFace && faceUrls && faceUrls.length > 0
-        ? "google/gemini-3-pro-image-preview"  // Better for face reference/likeness
-        : "google/gemini-2.5-flash-image-preview";
-      
-      console.log("Using Lovable AI model:", imageModel);
-      
-      // Try up to 4 times for face images (they can be temperamental)
-      const maxAttempts = canUseFace && faceUrls?.length > 0 ? 4 : 1;
-      
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-          console.log(`Lovable AI attempt ${attempt}/${maxAttempts}...`);
-          
-          const lovableResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: imageModel,
-              messages: [{ role: "user", content: messageContent }],
-              modalities: ["image", "text"]
-            }),
-          });
-
-          if (lovableResponse.ok) {
-            const lovableData = await lovableResponse.json();
-            const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-            
-            if (generatedImage) {
-              console.log("Lovable AI image generated successfully on attempt", attempt);
-              imageData = generatedImage;
-              break; // Success, exit retry loop
-            } else {
-              console.log("Lovable AI response had no image on attempt", attempt);
-            }
-          } else {
-            const errText = await lovableResponse.text();
-            console.log("Lovable AI image generation failed on attempt", attempt, ":", lovableResponse.status, errText);
-          }
-        } catch (e) {
-          console.error("Lovable AI error on attempt", attempt, ":", e);
-        }
-        
-        // Small delay before retry
-        if (attempt < maxAttempts) {
-          await new Promise(r => setTimeout(r, 1500));
-        }
-      }
-      
-      // If Gemini failed for face images, try Replicate face-swap as backup
-      if (!imageData && canUseFace && faceUrls && faceUrls.length > 0) {
-        console.log("Gemini face generation failed, trying Replicate face-swap...");
-        
-        const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
-        if (REPLICATE_API_KEY) {
-          try {
-            // First generate a base image without face using Gemini
-            const basePrompt = `${dreamText}. ${tagString}${style === "real" 
-              ? `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph showing a person from the front, clear face visible.`
-              : `Beautiful artistic animated illustration, dreamy and vibrant colors, ${emotionDesc}. High quality digital art showing a person from the front, clear face visible.`}`;
-            
-            console.log("Generating base image for face-swap...");
-            const baseResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-              method: "POST",
-              headers: {
-                "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                model: "google/gemini-2.5-flash-image-preview",
-                messages: [{ role: "user", content: basePrompt }],
-                modalities: ["image", "text"]
-              }),
-            });
-            
-            if (baseResponse.ok) {
-              const baseData = await baseResponse.json();
-              const baseImage = baseData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-              
-              if (baseImage) {
-                console.log("Base image generated, running face-swap with Replicate...");
-                
-                // Use Replicate's face-swap model
-                const replicateResponse = await fetch("https://api.replicate.com/v1/predictions", {
-                  method: "POST",
-                  headers: {
-                    "Authorization": `Token ${REPLICATE_API_KEY}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({
-                    version: "cdingram/face-swap:d1d6ea8c8be89d664a07a457526f7128109dee7030fdac424788d762c71ed111",
-                    input: {
-                      swap_image: faceUrls[0], // Source face to use
-                      target_image: baseImage, // Target image to swap face into
-                    }
-                  }),
-                });
-                
-                if (replicateResponse.ok) {
-                  const prediction = await replicateResponse.json();
-                  console.log("Replicate prediction started:", prediction.id);
-                  
-                  // Poll for completion (max 60 seconds)
-                  let result = prediction;
-                  let pollCount = 0;
-                  const maxPolls = 30;
-                  
-                  while (result.status !== "succeeded" && result.status !== "failed" && pollCount < maxPolls) {
-                    await new Promise(r => setTimeout(r, 2000));
-                    pollCount++;
-                    
-                    const pollResponse = await fetch(`https://api.replicate.com/v1/predictions/${prediction.id}`, {
-                      headers: { "Authorization": `Token ${REPLICATE_API_KEY}` },
-                    });
-                    
-                    if (pollResponse.ok) {
-                      result = await pollResponse.json();
-                      console.log("Replicate poll", pollCount, "- status:", result.status);
-                    }
-                  }
-                  
-                  if (result.status === "succeeded" && result.output) {
-                    console.log("Replicate face-swap successful!");
-                    // Replicate returns a URL, we need to fetch and convert to base64
-                    const swappedImageUrl = Array.isArray(result.output) ? result.output[0] : result.output;
-                    const imgResponse = await fetch(swappedImageUrl);
-                    if (imgResponse.ok) {
-                      const imgBuffer = await imgResponse.arrayBuffer();
-                      const base64 = btoa(String.fromCharCode(...new Uint8Array(imgBuffer)));
-                      imageData = `data:image/png;base64,${base64}`;
-                      usedModel = "replicate-face-swap";
-                    }
-                  } else {
-                    console.error("Replicate face-swap failed or timed out:", result.status, result.error);
-                  }
-                } else {
-                  const errText = await replicateResponse.text();
-                  console.error("Replicate API error:", replicateResponse.status, errText);
-                }
-              }
-            }
-          } catch (e) {
-            console.error("Replicate face-swap error:", e);
-          }
-        } else {
-          console.log("REPLICATE_API_KEY not configured, skipping face-swap fallback");
-        }
-      }
+      messageContent.push({ type: "text", text: fullPrompt });
+    } else {
+      console.log("Using Lovable AI for image generation (no faces)");
+      fullPrompt = `Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
+      messageContent.push({ type: "text", text: fullPrompt });
     }
-
-    // Fallback to OpenAI if Lovable AI didn't work and OpenAI key is available
-    if (!imageData && OPENAI_API_KEY) {
-      console.log("Lovable AI failed, using OpenAI as backup...");
-      
-      // Build prompt for OpenAI (no face reference capability)
-      let prompt: string;
-      
-      if (style === "real") {
-        prompt = `${dreamText}. ${personDescription}${tagString}Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
-      } else {
-        prompt = `${dreamText}. ${personDescription}${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
-      }
-
-      console.log("OpenAI image prompt:", prompt.substring(0, 500) + "...");
-
-      // Use lower quality for free tier (faster generation)
-      const imageQuality = tier === "free" ? "low" : "high";
-      console.log("Image quality for tier", tier, ":", imageQuality);
-
-      // Generate image with OpenAI - try gpt-image-1, fallback to dall-e-3 if 403
-      let response = await fetch("https://api.openai.com/v1/images/generations", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${OPENAI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "gpt-image-1",
-          prompt: prompt,
-          n: 1,
-          size: "1024x1024",
-          quality: imageQuality
-        }),
-      });
-
-      // If gpt-image-1 fails with 403 (org verification), fallback to dall-e-3
-      if (response.status === 403) {
-        console.log("gpt-image-1 returned 403, falling back to dall-e-3...");
-        usedModel = "dall-e-3";
+    
+    console.log("Lovable AI prompt:", fullPrompt.substring(0, 300) + "...");
+    
+    // Use the newer model for better face likeness when faces are provided
+    const imageModel = canUseFace && faceUrls && faceUrls.length > 0
+      ? "google/gemini-3-pro-image-preview"  // Better for face reference/likeness
+      : "google/gemini-2.5-flash-image-preview";
+    
+    console.log("Using Lovable AI model:", imageModel);
+    
+    // Try up to 4 times for face images (they can be temperamental), 2 for regular
+    const maxAttempts = canUseFace && faceUrls?.length > 0 ? 4 : 2;
+    
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        console.log(`Lovable AI attempt ${attempt}/${maxAttempts}...`);
         
-        // dall-e-3 only supports 1024x1024, 1792x1024, 1024x1792 - use 1024x1024 for all
-        response = await fetch("https://api.openai.com/v1/images/generations", {
+        const lovableResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${OPENAI_API_KEY}`,
+            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "dall-e-3",
-            prompt: prompt,
-            n: 1,
-            size: "1024x1024",
-            quality: tier === "free" ? "standard" : "hd",
-            response_format: "b64_json"
+            model: imageModel,
+            messages: [{ role: "user", content: messageContent }],
+            modalities: ["image", "text"]
           }),
         });
-      }
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("OpenAI error:", response.status, errorText);
-        
-        // Check if it's a moderation block - fallback to Lovable AI
-        if (errorText.includes("moderation_blocked") || errorText.includes("safety system")) {
-          console.log("OpenAI moderation blocked, falling back to Lovable AI...");
-          
-          if (LOVABLE_API_KEY) {
-            // Create a sanitized prompt for Lovable AI
-            const sanitizedPrompt = style === "real" 
-              ? `Dream visualization: ${dreamText}. ${tagString}Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Natural colors and authentic lighting.`
-              : `Dream visualization: ${dreamText}. ${tagString}Beautiful artistic animated illustration in Pixar/Disney style, dreamy and vibrant colors, imaginative and fantastical, ${emotionDesc}. High quality digital art.`;
-            
-            try {
-              const lovableFallback = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                  "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  model: "google/gemini-2.5-flash-image-preview",
-                  messages: [{ role: "user", content: sanitizedPrompt }],
-                  modalities: ["image", "text"]
-                }),
-              });
+        if (lovableResponse.status === 429) {
+          console.log("Rate limited on attempt", attempt);
+          if (attempt < maxAttempts) {
+            await new Promise(r => setTimeout(r, 3000)); // Longer wait for rate limit
+            continue;
+          }
+          return new Response(
+            JSON.stringify({ 
+              error: "Rate limit exceeded", 
+              message: "Too many requests. Please try again in a moment."
+            }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
 
-              if (lovableFallback.ok) {
-                const lovableData = await lovableFallback.json();
-                const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-                
-                if (generatedImage) {
-                  console.log("Lovable AI fallback successful");
-                  imageData = generatedImage;
-                  usedModel = "lovable-ai-fallback";
-                }
-              } else {
-                console.error("Lovable AI fallback failed:", await lovableFallback.text());
-              }
-            } catch (e) {
-              console.error("Lovable AI fallback error:", e);
-            }
-          }
+        if (lovableResponse.status === 402) {
+          console.error("Lovable AI credits exhausted");
+          return new Response(
+            JSON.stringify({ 
+              error: "Service temporarily unavailable", 
+              message: "Please try again later."
+            }),
+            { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+
+        if (lovableResponse.ok) {
+          const lovableData = await lovableResponse.json();
+          const generatedImage = lovableData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
           
-          // If fallback didn't work, return user-friendly error
-          if (!imageData!) {
-            return new Response(
-              JSON.stringify({ 
-                error: "Content moderation", 
-                message: "Your dream description couldn't be visualized. Try rephrasing it without specific names of real people or teams."
-              }),
-              {
-                status: 400,
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-              }
-            );
+          if (generatedImage) {
+            console.log("Lovable AI image generated successfully on attempt", attempt);
+            imageData = generatedImage;
+            break; // Success, exit retry loop
+          } else {
+            console.log("Lovable AI response had no image on attempt", attempt);
           }
-        } else if (response.status === 429) {
-          return new Response(
-            JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-            {
-              status: 429,
-              headers: { ...corsHeaders, "Content-Type": "application/json" },
-            }
-          );
-        } else if (response.status === 402 || response.status === 401) {
-          return new Response(
-            JSON.stringify({ error: "OpenAI API error. Please check your API key and credits." }),
-            {
-              status: 402,
-              headers: { ...corsHeaders, "Content-Type": "application/json" },
-            }
-          );
         } else {
-          throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
+          const errText = await lovableResponse.text();
+          console.log("Lovable AI image generation failed on attempt", attempt, ":", lovableResponse.status, errText);
         }
+      } catch (e) {
+        console.error("Lovable AI error on attempt", attempt, ":", e);
       }
-
-      // Only parse response if we don't have imageData from fallback
-      if (!imageData!) {
-        const data = await response.json();
-        console.log("OpenAI response received, model used:", usedModel);
-        
-        // Extract the generated image from the response
-        const base64Image = data.data?.[0]?.b64_json;
-        
-        if (!base64Image) {
-          console.error("No image in response:", JSON.stringify(data, null, 2));
-          throw new Error("No image generated in response");
-        }
-        
-        imageData = `data:image/png;base64,${base64Image}`;
+      
+      // Small delay before retry
+      if (attempt < maxAttempts) {
+        await new Promise(r => setTimeout(r, 1500));
       }
     }
     
-    // If no image was generated by any method, return error
+    // If no image was generated, return error
     if (!imageData) {
       return new Response(
         JSON.stringify({ 
           error: "Image generation failed", 
-          message: "Could not generate image. Please try again."
+          message: "Could not generate image. Please try again with a different description."
         }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -654,7 +431,7 @@ Style: ${stylePrompt}`;
     console.log("Original image uploaded:", originalImageUrl);
     
     // For free tier, apply watermark and upload watermarked version
-    if (hasWatermark && LOVABLE_API_KEY) {
+    if (hasWatermark) {
       console.log("Applying server-side watermark for free tier user");
       try {
         const watermarkedImage = await applyWatermarkWithAI(imageData, LOVABLE_API_KEY);
