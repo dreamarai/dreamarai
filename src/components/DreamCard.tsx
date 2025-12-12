@@ -45,23 +45,44 @@ export const DreamCard = memo(({ dream, onClick }: DreamCardProps) => {
     
     try {
       const sourceUrl = dream.ai_image_url_original || dream.ai_image_url;
+      const storiesBase64 = await getStoriesBase64(sourceUrl, dream.title);
+      const base64Data = storiesBase64.split(',')[1];
       
       if (isNative) {
-        const storiesBase64 = await getStoriesBase64(sourceUrl, dream.title);
-        const fileName = `dream-story-${dream.id}.png`;
-        const base64Data = storiesBase64.split(',')[1];
+        // Import Media plugin for saving to camera roll
+        const { Media } = await import("@capacitor-community/media");
         
-        const fileUri = await Filesystem.writeFile({
-          path: fileName,
-          data: base64Data,
-          directory: Directory.Cache,
+        // Save to camera roll first
+        await Media.savePhoto({
+          path: `data:image/png;base64,${base64Data}`,
+          albumIdentifier: undefined,
         });
+
+        toast({
+          title: "Saved to Camera Roll!",
+          description: "Opening Instagram Stories...",
+        });
+
+        // Try to open Instagram Stories directly via URL scheme
+        const instagramUrl = `instagram-stories://share`;
+        window.location.href = instagramUrl;
         
-        await Share.share({
-          files: [fileUri.uri],
-          title: "Share to Stories",
-          dialogTitle: "Share to Instagram/TikTok Stories",
-        });
+        // Fallback after delay - if still here, show manual instructions
+        setTimeout(() => {
+          // Use share sheet as fallback
+          const fileName = `dream-story-${dream.id}.png`;
+          Filesystem.writeFile({
+            path: fileName,
+            data: base64Data,
+            directory: Directory.Cache,
+          }).then((fileUri) => {
+            Share.share({
+              files: [fileUri.uri],
+              title: "Share to Stories",
+              dialogTitle: "Share to Instagram/TikTok Stories",
+            });
+          });
+        }, 500);
       } else {
         const storiesBlob = await createStoriesImage(sourceUrl, dream.title);
         

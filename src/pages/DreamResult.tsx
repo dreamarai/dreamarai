@@ -455,18 +455,96 @@ const DreamResult = () => {
 
   const shareToInstagram = async () => {
     if (isNative) {
-      // Save to camera roll first, then prompt user
-      await handleDownload();
-      toast({
-        title: "Saved to Camera Roll!",
-        description: "Open Instagram and upload from your gallery",
-      });
+      try {
+        toast({
+          title: "Preparing for Instagram...",
+          description: "Creating Stories format",
+        });
+
+        // Create Stories format image (9:16 vertical)
+        const { createStoriesImage, getStoriesBase64 } = await import("@/lib/storiesFormat");
+        const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+        const storiesBase64 = await getStoriesBase64(sourceUrl, editedTitle || dreamData.title);
+        const base64Data = storiesBase64.split(',')[1];
+
+        // Save to camera roll first
+        await Media.savePhoto({
+          path: `data:image/png;base64,${base64Data}`,
+          albumIdentifier: undefined,
+        });
+
+        toast({
+          title: "Saved to Camera Roll!",
+          description: "Opening Instagram Stories...",
+        });
+
+        // Try to open Instagram Stories directly
+        // On iOS, we can try the instagram-stories:// URL scheme
+        // On Android, we use the share sheet with Instagram pre-selected
+        if (isIOS) {
+          // Instagram Stories URL scheme for iOS
+          const instagramUrl = `instagram-stories://share`;
+          window.location.href = instagramUrl;
+          
+          // Fallback: after a short delay, if we're still here, show instructions
+          setTimeout(() => {
+            toast({
+              title: "Image saved!",
+              description: "Tap + in Instagram Stories and select from gallery",
+            });
+          }, 1500);
+        } else {
+          // Android: Use share sheet which includes Instagram
+          const fileName = `dream-story-${Date.now()}.png`;
+          const fileUri = await Filesystem.writeFile({
+            path: fileName,
+            data: base64Data,
+            directory: Directory.Cache,
+          });
+          
+          await Share.share({
+            files: [fileUri.uri],
+            title: "Share to Instagram Stories",
+            dialogTitle: "Share to Instagram Stories",
+          });
+        }
+      } catch (error: any) {
+        console.error("Instagram share error:", error);
+        // Fallback to just downloading
+        await handleDownload();
+        toast({
+          title: "Saved to Camera Roll!",
+          description: "Open Instagram Stories and upload from gallery",
+        });
+      }
     } else {
-      handleDownload();
-      toast({
-        title: "Downloaded!",
-        description: "Open Instagram and upload the image from your gallery",
-      });
+      // Web: Download Stories format image
+      try {
+        const { createStoriesImage } = await import("@/lib/storiesFormat");
+        const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+        const storiesBlob = await createStoriesImage(sourceUrl, editedTitle || dreamData.title);
+        
+        const blobUrl = URL.createObjectURL(storiesBlob);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = `dreamarai-story-${Date.now()}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+        
+        toast({
+          title: "Stories image downloaded!",
+          description: "Open Instagram, create a Story, and upload from gallery",
+        });
+      } catch (error) {
+        console.error("Stories creation error:", error);
+        handleDownload();
+        toast({
+          title: "Downloaded!",
+          description: "Open Instagram and upload from gallery",
+        });
+      }
     }
   };
 
