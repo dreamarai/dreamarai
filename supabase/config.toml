@@ -73,6 +73,9 @@ verify_jwt = true
 [functions.check-subscription]
 verify_jwt = true
 
+[functions.dream-coach-analysis]
+verify_jwt = true
+
 [realtime]
 enabled = true
 ip_version = "ipv4"

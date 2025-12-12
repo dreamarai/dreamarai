@@ -14,6 +14,53 @@ export type Database = {
   }
   public: {
     Tables: {
+      dream_coach_analyses: {
+        Row: {
+          coach_guidance: Json
+          created_at: string
+          dream_id: string | null
+          dream_meaning: string
+          dream_signals: Json
+          dreamflix_stitch: Json | null
+          id: string
+          lucid_priming_cue: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          coach_guidance?: Json
+          created_at?: string
+          dream_id?: string | null
+          dream_meaning: string
+          dream_signals?: Json
+          dreamflix_stitch?: Json | null
+          id?: string
+          lucid_priming_cue?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          coach_guidance?: Json
+          created_at?: string
+          dream_id?: string | null
+          dream_meaning?: string
+          dream_signals?: Json
+          dreamflix_stitch?: Json | null
+          id?: string
+          lucid_priming_cue?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_coach_analyses_dream_id_fkey"
+            columns: ["dream_id"]
+            isOneToOne: false
+            referencedRelation: "dreams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dream_likes: {
         Row: {
           created_at: string
