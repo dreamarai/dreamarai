@@ -28,6 +28,23 @@ export const IAP_PRODUCTS = {
     ios: 'com.dreamarai.face.insertion', // £0.99 (free tier only)
     android: 'com.dreamarai.face.insertion',
   },
+  // Image packs
+  imageSingle: {
+    ios: 'com.dreamarai.image.single',
+    android: 'com.dreamarai.image.single',
+  },
+  imagePack10: {
+    ios: 'com.dreamarai.image.pack.10',
+    android: 'com.dreamarai.image.pack.10',
+  },
+  imagePack25: {
+    ios: 'com.dreamarai.image.pack.25',
+    android: 'com.dreamarai.image.pack.25',
+  },
+  imagePack60: {
+    ios: 'com.dreamarai.image.pack.60',
+    android: 'com.dreamarai.image.pack.60',
+  },
 };
 
 export async function initializeIAP(revenueCatApiKey: string) {

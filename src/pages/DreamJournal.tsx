@@ -9,6 +9,7 @@ import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
 import { VideoAdOverlay } from "@/components/VideoAdOverlay";
 import { DreamStreak } from "@/components/DreamStreak";
 import { BannerAd } from "@/components/BannerAd";
+import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift } from "lucide-react";
@@ -85,6 +86,15 @@ const DreamJournal = () => {
       });
     }
 
+    // Check for image pack purchase success
+    const imagePackSuccess = searchParams.get("image_pack_success");
+    const imagesAdded = searchParams.get("images");
+    if (imagePackSuccess === "true" && imagesAdded) {
+      handleImagePackSuccess(parseInt(imagesAdded, 10));
+      // Clear URL params
+      window.history.replaceState({}, '', '/journal');
+    }
+
     // Cleanup on unmount - reset any loading states
     return () => {
       setGenerating(false);
@@ -92,6 +102,34 @@ const DreamJournal = () => {
       setGenerationComplete(false);
     };
   }, [searchParams]);
+
+  const handleImagePackSuccess = async (imageCount: number) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Fetch current extra images and add the purchased amount
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("extra_images")
+        .eq("id", user.id)
+        .single();
+
+      const currentExtra = (profile?.extra_images as number) || 0;
+      await supabase
+        .from("profiles")
+        .update({ extra_images: currentExtra + imageCount })
+        .eq("id", user.id);
+
+      toast({
+        title: "Images Added! 🎨",
+        description: `${imageCount} dream images added to your account`,
+        duration: 5000,
+      });
+    } catch (error) {
+      console.error("Error updating image count:", error);
+    }
+  };
 
   const checkUserTier = async () => {
     try {
@@ -803,29 +841,13 @@ const DreamJournal = () => {
       </div>
     </div>
 
-      {/* Buy Extra Dream Dialog */}
-      <Dialog open={showBuyExtraDream} onOpenChange={setShowBuyExtraDream}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Zap className="h-5 w-5 text-primary" />
-              Out of Dreams This Month
-            </DialogTitle>
-            <DialogDescription>
-              You've used all your monthly image generations. Upgrade your plan to continue creating dream images.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <Button 
-              onClick={handleUpgradeForMore}
-              className="w-full bg-primary hover:bg-primary/90"
-            >
-              <Zap className="mr-2 h-4 w-4" />
-              View Subscription Plans
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Image Pack Purchase Modal */}
+      <ImagePackPurchase
+        open={showBuyExtraDream}
+        onOpenChange={setShowBuyExtraDream}
+        userTier={userTier}
+        onPurchaseSuccess={() => checkUserTier()}
+      />
     </>
   );
 };

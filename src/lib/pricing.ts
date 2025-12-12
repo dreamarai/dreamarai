@@ -15,6 +15,12 @@ export const STRIPE_PRICES = {
   
   // Other bolt-ons
   FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99 (pay-per-face for free tier)
+  
+  // Image packs
+  IMAGE_SINGLE: "price_1SdKMyApqtTDRZX8A0hPfhQh", // £0.24 (single image)
+  IMAGE_PACK_10: "price_1SdKNAApqtTDRZX84aSDNB3s", // £0.99 (Impulse Pack - 10 images)
+  IMAGE_PACK_25: "price_1SdKNLApqtTDRZX8li6GKwmD", // £1.99 (Value Pack - 25 images)
+  IMAGE_PACK_60: "price_1SdKNuApqtTDRZX8bXhucxiv", // £3.99 (Power Pack - 60 images)
 };
 
 // Subscription tiers configuration - Simplified video model
@@ -27,14 +33,14 @@ export const SUBSCRIPTION_TIERS = {
     monthlyPriceId: null,
     annualPriceId: null,
     features: [
-      "50 images per month",
+      "30 images per month",
       "Watermarked images",
       "Access dream map",
       "Earn face insertions via streaks",
       "Ad-supported experience",
     ],
     limits: {
-      imagesPerMonth: 50,
+      imagesPerMonth: 30,
       hasWatermark: true,
       freeVideosPerMonth: 0,
       freeFaceInsertionsPerMonth: 0,
@@ -143,6 +149,44 @@ export const BOLT_ONS = {
     price: 0.99,
     priceId: STRIPE_PRICES.FACE_INSERTION,
     tier: "free",
+  },
+};
+
+// Image pack configurations
+export const IMAGE_PACKS = {
+  single: {
+    name: "Single Image",
+    description: "1 additional dream image",
+    images: 1,
+    price: 0.24,
+    priceId: STRIPE_PRICES.IMAGE_SINGLE,
+    iapProductId: "com.dreamarai.image.single",
+  },
+  impulse: {
+    name: "Impulse Pack",
+    description: "10 dream images",
+    images: 10,
+    price: 0.99,
+    priceId: STRIPE_PRICES.IMAGE_PACK_10,
+    iapProductId: "com.dreamarai.image.pack.10",
+    popular: true,
+  },
+  value: {
+    name: "Value Pack",
+    description: "25 dream images",
+    images: 25,
+    price: 1.99,
+    priceId: STRIPE_PRICES.IMAGE_PACK_25,
+    iapProductId: "com.dreamarai.image.pack.25",
+  },
+  power: {
+    name: "Power Pack",
+    description: "60 dream images",
+    images: 60,
+    price: 3.99,
+    priceId: STRIPE_PRICES.IMAGE_PACK_60,
+    iapProductId: "com.dreamarai.image.pack.60",
+    bestValue: true,
   },
 };
 
