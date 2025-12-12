@@ -86,8 +86,8 @@ export const SUBSCRIPTION_TIERS = {
   },
   ultra: {
     name: "Ultra",
-    monthlyPrice: 8.99,
-    annualPrice: 89.90,
+    monthlyPrice: 9.99,
+    annualPrice: 99.90,
     monthlyPriceId: STRIPE_PRICES.ULTRA_MONTHLY,
     annualPriceId: STRIPE_PRICES.ULTRA_ANNUAL,
     annualSavings: 17.98,
