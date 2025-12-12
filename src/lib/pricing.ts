@@ -33,14 +33,14 @@ export const SUBSCRIPTION_TIERS = {
     monthlyPriceId: null,
     annualPriceId: null,
     features: [
-      "30 images per month",
+      "20 images per month",
       "Watermarked images",
       "Access dream map",
       "Earn face insertions via streaks",
       "Ad-supported experience",
     ],
     limits: {
-      imagesPerMonth: 30,
+      imagesPerMonth: 20,
       hasWatermark: true,
       freeVideosPerMonth: 0,
       freeFaceInsertionsPerMonth: 0,
