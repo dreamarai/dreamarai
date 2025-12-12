@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      dream_analytics: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          device_type: string | null
+          dream_id: string | null
+          event_data: Json | null
+          event_type: string
+          id: string
+          session_id: string | null
+          user_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          device_type?: string | null
+          dream_id?: string | null
+          event_data?: Json | null
+          event_type: string
+          id?: string
+          session_id?: string | null
+          user_id: string
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          device_type?: string | null
+          dream_id?: string | null
+          event_data?: Json | null
+          event_type?: string
+          id?: string
+          session_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_analytics_dream_id_fkey"
+            columns: ["dream_id"]
+            isOneToOne: false
+            referencedRelation: "dreams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dream_coach_analyses: {
         Row: {
           coach_guidance: Json
@@ -61,6 +105,54 @@ export type Database = {
           },
         ]
       }
+      dream_feedback: {
+        Row: {
+          analysis_id: string | null
+          created_at: string
+          dream_id: string | null
+          feedback_text: string | null
+          feedback_type: string
+          id: string
+          rating: number | null
+          user_id: string
+        }
+        Insert: {
+          analysis_id?: string | null
+          created_at?: string
+          dream_id?: string | null
+          feedback_text?: string | null
+          feedback_type: string
+          id?: string
+          rating?: number | null
+          user_id: string
+        }
+        Update: {
+          analysis_id?: string | null
+          created_at?: string
+          dream_id?: string | null
+          feedback_text?: string | null
+          feedback_type?: string
+          id?: string
+          rating?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_feedback_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "dream_coach_analyses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_feedback_dream_id_fkey"
+            columns: ["dream_id"]
+            isOneToOne: false
+            referencedRelation: "dreams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dream_likes: {
         Row: {
           created_at: string
@@ -89,6 +181,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      dream_patterns: {
+        Row: {
+          associated_dream_ids: string[] | null
+          associated_emotions: string[] | null
+          associated_life_events: string[] | null
+          created_at: string
+          first_occurrence: string
+          id: string
+          last_occurrence: string
+          metadata: Json | null
+          occurrence_count: number | null
+          pattern_description: string | null
+          pattern_name: string
+          pattern_type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          associated_dream_ids?: string[] | null
+          associated_emotions?: string[] | null
+          associated_life_events?: string[] | null
+          created_at?: string
+          first_occurrence?: string
+          id?: string
+          last_occurrence?: string
+          metadata?: Json | null
+          occurrence_count?: number | null
+          pattern_description?: string | null
+          pattern_name: string
+          pattern_type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          associated_dream_ids?: string[] | null
+          associated_emotions?: string[] | null
+          associated_life_events?: string[] | null
+          created_at?: string
+          first_occurrence?: string
+          id?: string
+          last_occurrence?: string
+          metadata?: Json | null
+          occurrence_count?: number | null
+          pattern_description?: string | null
+          pattern_name?: string
+          pattern_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       dream_trends: {
         Row: {
@@ -122,58 +265,100 @@ export type Database = {
           ai_image_url: string | null
           ai_image_url_original: string | null
           ai_video_url: string | null
+          characters_count: number | null
           country: string | null
           created_at: string
           description: string
+          dream_type: string[] | null
           emotion: string | null
+          emotional_intensity: number | null
+          estimated_duration_minutes: number | null
           generation_count: number | null
           has_face: boolean | null
           has_watermark: boolean | null
           id: string
           is_public: boolean | null
+          is_recurring: boolean | null
+          locations_count: number | null
+          logged_at: string | null
           mood: string | null
+          objects_count: number | null
+          recall_clarity: number | null
+          recurring_theme_id: string | null
+          sentiment_score: number | null
+          sleep_quality: number | null
           tags: string[] | null
           title: string
           updated_at: string
           user_id: string
+          vividness: number | null
+          word_count: number | null
         }
         Insert: {
           ai_image_url?: string | null
           ai_image_url_original?: string | null
           ai_video_url?: string | null
+          characters_count?: number | null
           country?: string | null
           created_at?: string
           description: string
+          dream_type?: string[] | null
           emotion?: string | null
+          emotional_intensity?: number | null
+          estimated_duration_minutes?: number | null
           generation_count?: number | null
           has_face?: boolean | null
           has_watermark?: boolean | null
           id?: string
           is_public?: boolean | null
+          is_recurring?: boolean | null
+          locations_count?: number | null
+          logged_at?: string | null
           mood?: string | null
+          objects_count?: number | null
+          recall_clarity?: number | null
+          recurring_theme_id?: string | null
+          sentiment_score?: number | null
+          sleep_quality?: number | null
           tags?: string[] | null
           title: string
           updated_at?: string
           user_id: string
+          vividness?: number | null
+          word_count?: number | null
         }
         Update: {
           ai_image_url?: string | null
           ai_image_url_original?: string | null
           ai_video_url?: string | null
+          characters_count?: number | null
           country?: string | null
           created_at?: string
           description?: string
+          dream_type?: string[] | null
           emotion?: string | null
+          emotional_intensity?: number | null
+          estimated_duration_minutes?: number | null
           generation_count?: number | null
           has_face?: boolean | null
           has_watermark?: boolean | null
           id?: string
           is_public?: boolean | null
+          is_recurring?: boolean | null
+          locations_count?: number | null
+          logged_at?: string | null
           mood?: string | null
+          objects_count?: number | null
+          recall_clarity?: number | null
+          recurring_theme_id?: string | null
+          sentiment_score?: number | null
+          sleep_quality?: number | null
           tags?: string[] | null
           title?: string
           updated_at?: string
           user_id?: string
+          vividness?: number | null
+          word_count?: number | null
         }
         Relationships: []
       }
@@ -344,7 +529,29 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      anonymized_dream_insights: {
+        Row: {
+          age_group: string | null
+          country: string | null
+          day_of_week: number | null
+          dream_type: string[] | null
+          emotion: string | null
+          emotional_intensity: number | null
+          ethnicity: string | null
+          hour_logged: number | null
+          is_recurring: boolean | null
+          month: string | null
+          mood: string | null
+          recall_clarity: number | null
+          sentiment_score: number | null
+          sex: string | null
+          sleep_quality: number | null
+          tags: string[] | null
+          vividness: number | null
+          word_count: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_dream_country_stats: {
