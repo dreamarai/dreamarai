@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
-import { SUBSCRIPTION_TIERS, BOLT_ONS } from "@/lib/pricing";
+import { SUBSCRIPTION_TIERS, BOLT_ONS, IMAGE_PACKS } from "@/lib/pricing";
+import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 
 type BillingPeriod = "annual" | "monthly";
 
@@ -28,6 +29,7 @@ const Subscriptions = () => {
   const [scheduledTier, setScheduledTier] = useState<string | null>(null);
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("annual");
+  const [showImagePackModal, setShowImagePackModal] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -116,7 +118,7 @@ const Subscriptions = () => {
         setMonthlyUsed(data.monthly_generations_used || 0);
         
         if (tier === "free") {
-          setMonthlyLimit(50);
+          setMonthlyLimit(30);
         } else if (tier === "premium") {
           setMonthlyLimit(100);
         } else {
@@ -606,6 +608,50 @@ const Subscriptions = () => {
             })}
           </div>
 
+          {/* Image Packs Section */}
+          <Card className="mt-8 p-6 bg-gradient-to-br from-primary/5 to-accent/5 border-primary/20">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-xl font-bold flex items-center gap-2">
+                  <Image className="h-5 w-5 text-primary" />
+                  Need More Images?
+                </h3>
+                <p className="text-sm text-muted-foreground">Buy image packs anytime - no subscription required</p>
+              </div>
+              <Button 
+                onClick={() => setShowImagePackModal(true)}
+                className="bg-primary hover:bg-primary/90"
+              >
+                <Zap className="mr-2 h-4 w-4" />
+                Buy Images
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-3 rounded-lg bg-card/50 border border-border">
+                <p className="font-medium">Single</p>
+                <p className="text-2xl font-bold text-primary">£0.24</p>
+                <p className="text-xs text-muted-foreground">1 image</p>
+              </div>
+              <div className="p-3 rounded-lg bg-secondary/10 border border-secondary/30 relative">
+                <Badge className="absolute -top-2 -right-2 bg-secondary text-xs">Popular</Badge>
+                <p className="font-medium">Impulse Pack</p>
+                <p className="text-2xl font-bold text-primary">£0.99</p>
+                <p className="text-xs text-muted-foreground">10 images</p>
+              </div>
+              <div className="p-3 rounded-lg bg-card/50 border border-border">
+                <p className="font-medium">Value Pack</p>
+                <p className="text-2xl font-bold text-primary">£1.99</p>
+                <p className="text-xs text-muted-foreground">25 images</p>
+              </div>
+              <div className="p-3 rounded-lg bg-primary/10 border border-primary/30 relative">
+                <Badge className="absolute -top-2 -right-2 bg-primary text-xs">Best Value</Badge>
+                <p className="font-medium">Power Pack</p>
+                <p className="text-2xl font-bold text-primary">£3.99</p>
+                <p className="text-xs text-muted-foreground">60 images</p>
+              </div>
+            </div>
+          </Card>
+
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">Pay-Per-Use Pricing</h3>
             <p className="text-sm text-muted-foreground mb-4">All videos are cinematic quality with real motion (Replicate AI)</p>
@@ -644,6 +690,14 @@ const Subscriptions = () => {
               </div>
             </div>
           </Card>
+
+          {/* Image Pack Purchase Modal */}
+          <ImagePackPurchase
+            open={showImagePackModal}
+            onOpenChange={setShowImagePackModal}
+            userTier={currentTier as "free" | "premium" | "ultra"}
+            onPurchaseSuccess={() => fetchProfile()}
+          />
         </motion.div>
       </div>
     </div>

@@ -22,6 +22,14 @@ const PRICE_TO_TIER: Record<string, "premium" | "ultra"> = {
   "price_1RGh8RP8vHJxjYzuXgZsqPDT": "ultra",
 };
 
+// Image pack price IDs to image counts
+const IMAGE_PACK_PRICES: Record<string, number> = {
+  "price_1SdKMyApqtTDRZX8A0hPfhQh": 1,  // Single image
+  "price_1SdKNAApqtTDRZX84aSDNB3s": 10, // Impulse Pack
+  "price_1SdKNLApqtTDRZX8li6GKwmD": 25, // Value Pack
+  "price_1SdKNuApqtTDRZX8bXhucxiv": 60, // Power Pack
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -277,6 +285,75 @@ serve(async (req) => {
 
           logStep("User downgraded to free tier", { userId: user.id });
         }
+        break;
+      }
+
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        logStep("Processing checkout.session.completed", { 
+          sessionId: session.id,
+          mode: session.mode,
+          metadata: session.metadata
+        });
+
+        // Only handle one-time payments (image packs)
+        if (session.mode !== "payment") {
+          logStep("Not a payment session, skipping");
+          break;
+        }
+
+        const purchaseType = session.metadata?.purchaseType;
+        if (purchaseType !== "image_pack") {
+          logStep("Not an image pack purchase, skipping");
+          break;
+        }
+
+        const userId = session.metadata?.userId;
+        const imageCountFromMeta = session.metadata?.imageCount;
+
+        if (!userId) {
+          logStep("No userId in metadata");
+          break;
+        }
+
+        // Get line items to determine image count from price
+        const lineItems = await stripe.checkout.sessions.listLineItems(session.id);
+        const priceId = lineItems.data[0]?.price?.id;
+        
+        let imageCount = 0;
+        if (priceId && IMAGE_PACK_PRICES[priceId]) {
+          imageCount = IMAGE_PACK_PRICES[priceId];
+        } else if (imageCountFromMeta) {
+          imageCount = parseInt(imageCountFromMeta, 10);
+        }
+
+        if (imageCount <= 0) {
+          logStep("Could not determine image count", { priceId, imageCountFromMeta });
+          break;
+        }
+
+        logStep("Adding images to user", { userId, imageCount });
+
+        // Get current extra images and add purchased amount
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("extra_images")
+          .eq("id", userId)
+          .single();
+
+        const currentExtra = (profile?.extra_images as number) || 0;
+        
+        const { error: updateError } = await supabase
+          .from("profiles")
+          .update({ extra_images: currentExtra + imageCount })
+          .eq("id", userId);
+
+        if (updateError) {
+          logStep("Error updating profile", { error: updateError.message });
+          throw updateError;
+        }
+
+        logStep("Image pack purchase successful", { userId, newTotal: currentExtra + imageCount });
         break;
       }
 
