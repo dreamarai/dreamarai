@@ -23,6 +23,7 @@ const Subscriptions = () => {
   const [loading, setLoading] = useState(true);
   const [monthlyUsed, setMonthlyUsed] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(50);
+  const [coachUsed, setCoachUsed] = useState(0);
   const [managingPortal, setManagingPortal] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [subscriptionEndDate, setSubscriptionEndDate] = useState<string | null>(null);
@@ -108,7 +109,7 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, monthly_generations_used")
+        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used")
         .eq("id", user.id)
         .single();
 
@@ -116,6 +117,7 @@ const Subscriptions = () => {
         const tier = syncedTier || data.subscription_tier || "free";
         setCurrentTier(tier);
         setMonthlyUsed(data.monthly_generations_used || 0);
+        setCoachUsed(data.monthly_coach_analyses_used || 0);
         
         if (tier === "free") {
           setMonthlyLimit(30);
@@ -386,21 +388,42 @@ const Subscriptions = () => {
           {/* Usage Status */}
           <Card className="mb-6 p-4 bg-card/80 backdrop-blur-sm border-border">
             <div className="flex items-center justify-between flex-wrap gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-sm text-muted-foreground">Monthly Usage</p>
-                  {syncing && (
-                    <Badge variant="outline" className="text-xs py-0 animate-pulse">
-                      Syncing with Stripe...
-                    </Badge>
-                  )}
+              <div className="flex flex-wrap gap-8">
+                {/* Image Usage */}
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm text-muted-foreground">Images</p>
+                    {syncing && (
+                      <Badge variant="outline" className="text-xs py-0 animate-pulse">
+                        Syncing...
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-2xl font-bold">
+                    {currentTier === "ultra" ? "∞" : `${monthlyUsed} / ${monthlyLimit}`}
+                    <span className="text-base font-normal text-muted-foreground ml-2">
+                      {currentTier === "ultra" ? "unlimited" : "used"}
+                    </span>
+                  </p>
                 </div>
-                <p className="text-2xl font-bold">
-                  {currentTier === "ultra" ? "∞" : `${monthlyUsed} / ${monthlyLimit}`}
-                  <span className="text-base font-normal text-muted-foreground ml-2">
-                    {currentTier === "ultra" ? "unlimited images" : "generations used"}
-                  </span>
-                </p>
+
+                {/* Dream Coach Usage */}
+                <div>
+                  <p className="text-sm text-muted-foreground">Dream Coach</p>
+                  <p className="text-2xl font-bold">
+                    {currentTier === "free" ? (
+                      <>
+                        {coachUsed} / 3
+                        <span className="text-base font-normal text-muted-foreground ml-2">used</span>
+                      </>
+                    ) : (
+                      <>
+                        ∞
+                        <span className="text-base font-normal text-muted-foreground ml-2">unlimited</span>
+                      </>
+                    )}
+                  </p>
+                </div>
               </div>
               
               {isAtLimit && (
@@ -412,6 +435,12 @@ const Subscriptions = () => {
               {!isAtLimit && generationsRemaining <= 5 && currentTier !== "ultra" && (
                 <Badge variant="outline" className="text-yellow-500 border-yellow-500/50">
                   {generationsRemaining} images left this month
+                </Badge>
+              )}
+
+              {currentTier === "free" && coachUsed >= 3 && (
+                <Badge variant="outline" className="text-yellow-500 border-yellow-500/50">
+                  Dream Coach limit reached
                 </Badge>
               )}
             </div>
