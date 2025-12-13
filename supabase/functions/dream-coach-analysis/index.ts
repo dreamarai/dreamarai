@@ -11,6 +11,13 @@ const logStep = (step: string, details?: unknown) => {
   console.log(`[DREAM-COACH] ${step}${detailsStr}`);
 };
 
+// Dream Coach limits by tier
+const COACH_LIMITS = {
+  free: 3,        // 3 per month
+  premium: 999999, // Unlimited
+  ultra: 999999,   // Unlimited
+};
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -27,6 +34,12 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_ANON_KEY") ?? ""
     );
 
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false } }
+    );
+
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header provided");
     
@@ -36,6 +49,40 @@ serve(async (req) => {
     const user = userData.user;
     if (!user) throw new Error("User not authenticated");
     logStep("User authenticated", { userId: user.id });
+
+    // Check subscription tier and usage limits
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("subscription_tier, monthly_coach_analyses_used, monthly_reset_date")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError) {
+      logStep("Profile fetch error", { error: profileError });
+      throw new Error("Could not fetch user profile");
+    }
+
+    const tier = profile.subscription_tier || "free";
+    const monthlyLimit = COACH_LIMITS[tier as keyof typeof COACH_LIMITS] || COACH_LIMITS.free;
+    const usedThisMonth = profile.monthly_coach_analyses_used || 0;
+
+    logStep("Usage check", { tier, used: usedThisMonth, limit: monthlyLimit });
+
+    if (usedThisMonth >= monthlyLimit) {
+      const message = tier === "free" 
+        ? "You've used all 3 Dream Coach analyses this month. Upgrade to Premium for unlimited access!"
+        : "Monthly limit reached";
+      return new Response(JSON.stringify({ 
+        error: message,
+        limitReached: true,
+        used: usedThisMonth,
+        limit: monthlyLimit,
+        tier 
+      }), {
+        status: 429,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const { dreamId, dream, pastDreams } = await req.json();
     logStep("Received dream data", { dreamId, dreamTitle: dream?.title });
@@ -144,13 +191,7 @@ Provide your complete analysis as a JSON object with:
       };
     }
 
-    // Save to database
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { persistSession: false } }
-    );
-
+    // Save to database and increment usage counter
     const { data: savedAnalysis, error: saveError } = await supabaseAdmin
       .from("dream_coach_analyses")
       .insert({
@@ -167,9 +208,15 @@ Provide your complete analysis as a JSON object with:
 
     if (saveError) {
       logStep("Failed to save analysis", { error: saveError });
-      // Return the analysis anyway even if save fails
     } else {
       logStep("Analysis saved", { analysisId: savedAnalysis?.id });
+      
+      // Increment usage counter
+      await supabaseAdmin
+        .from("profiles")
+        .update({ monthly_coach_analyses_used: usedThisMonth + 1 })
+        .eq("id", user.id);
+      logStep("Usage incremented", { newUsage: usedThisMonth + 1 });
     }
 
     return new Response(JSON.stringify({ 

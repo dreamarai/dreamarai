@@ -379,6 +379,7 @@ export type Database = {
           last_dream_date: string | null
           last_face_insertion_date: string | null
           last_name: string | null
+          monthly_coach_analyses_used: number | null
           monthly_face_insertions_used: number | null
           monthly_generations_used: number | null
           monthly_reset_date: string | null
@@ -411,6 +412,7 @@ export type Database = {
           last_dream_date?: string | null
           last_face_insertion_date?: string | null
           last_name?: string | null
+          monthly_coach_analyses_used?: number | null
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
           monthly_reset_date?: string | null
@@ -443,6 +445,7 @@ export type Database = {
           last_dream_date?: string | null
           last_face_insertion_date?: string | null
           last_name?: string | null
+          monthly_coach_analyses_used?: number | null
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
           monthly_reset_date?: string | null
