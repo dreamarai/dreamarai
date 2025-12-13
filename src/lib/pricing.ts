@@ -15,6 +15,7 @@ export const STRIPE_PRICES = {
   
   // Other bolt-ons
   FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99 (pay-per-face for free tier)
+  DREAM_COACH_ANALYSIS: "price_1Se1mdApqtTDRZX8WtRmYP5f", // £0.99 (single analysis for free tier)
   
   // Image packs
   IMAGE_SINGLE: "price_1SdKMyApqtTDRZX8A0hPfhQh", // £0.24 (single image)
@@ -154,6 +155,13 @@ export const BOLT_ONS = {
     description: "Insert your face into this dream image",
     price: 0.99,
     priceId: STRIPE_PRICES.FACE_INSERTION,
+    tier: "free",
+  },
+  dreamCoachAnalysis: {
+    name: "Dream Coach Analysis",
+    description: "AI-powered dream analysis with personalized insights",
+    price: 0.99,
+    priceId: STRIPE_PRICES.DREAM_COACH_ANALYSIS,
     tier: "free",
   },
 };
