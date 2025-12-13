@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,12 +14,16 @@ import {
   Film,
   RefreshCw,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Lock,
+  CreditCard
 } from "lucide-react";
 import { toast } from "sonner";
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { STRIPE_PRICES } from "@/lib/pricing";
 
 interface Dream {
   id: string;
@@ -44,10 +48,13 @@ interface DreamAnalysis {
 
 const DreamCoach = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
+  const [purchasing, setPurchasing] = useState(false);
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
+  const [coachUsed, setCoachUsed] = useState(0);
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [selectedDream, setSelectedDream] = useState<Dream | null>(null);
   const [analysis, setAnalysis] = useState<DreamAnalysis | null>(null);
@@ -67,23 +74,23 @@ const DreamCoach = () => {
         return;
       }
       
-      // Check subscription tier
+      // Check subscription tier and usage
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier")
+        .select("subscription_tier, monthly_coach_analyses_used")
         .eq("id", currentSession.user.id)
         .maybeSingle();
       
-      if (profile?.subscription_tier) {
-        setSubscriptionTier(profile.subscription_tier);
-        if (profile.subscription_tier !== "ultra") {
-          navigate("/subscriptions");
-          toast.error("Dream Coach is an Ultra-exclusive feature");
-          return;
-        }
-      } else {
-        navigate("/subscriptions");
-        return;
+      if (profile) {
+        setSubscriptionTier(profile.subscription_tier || "free");
+        setCoachUsed(profile.monthly_coach_analyses_used || 0);
+      }
+
+      // Check if returning from a coach purchase
+      const coachPurchased = searchParams.get("coach_purchased");
+      const dreamIdParam = searchParams.get("dream_id");
+      if (coachPurchased === "true") {
+        toast.success("Dream Coach analysis purchased! Generating now...");
       }
 
       // Fetch recent dreams
@@ -96,13 +103,20 @@ const DreamCoach = () => {
 
       if (dreamsData && dreamsData.length > 0) {
         setDreams(dreamsData);
-        setSelectedDream(dreamsData[0]);
+        
+        // If returning from purchase with a specific dream, select it
+        const dreamIdParam = searchParams.get("dream_id");
+        const targetDream = dreamIdParam 
+          ? dreamsData.find(d => d.id === dreamIdParam) || dreamsData[0]
+          : dreamsData[0];
+        
+        setSelectedDream(targetDream);
         
         // Check for existing analysis
         const { data: existingAnalysis } = await supabase
           .from("dream_coach_analyses")
           .select("*")
-          .eq("dream_id", dreamsData[0].id)
+          .eq("dream_id", targetDream.id)
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -116,9 +130,9 @@ const DreamCoach = () => {
             lucidPrimingCue: existingAnalysis.lucid_priming_cue || "",
             dreamflixStitch: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
           });
-        } else {
-          // Auto-generate analysis for the most recent dream
-          generateAnalysis(dreamsData[0], dreamsData.slice(1));
+        } else if (searchParams.get("coach_purchased") === "true" || profile?.subscription_tier !== "free" || (profile?.monthly_coach_analyses_used || 0) < 3) {
+          // Auto-generate if purchased, or if not free tier, or if free tier with uses remaining
+          generateAnalysis(targetDream, dreamsData.filter(d => d.id !== targetDream.id));
         }
       }
       
@@ -133,7 +147,35 @@ const DreamCoach = () => {
     });
 
     return () => subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, searchParams]);
+
+  // Check if user can analyze (free tier limit check)
+  const canAnalyze = subscriptionTier !== "free" || coachUsed < 3;
+  const analysesRemaining = subscriptionTier === "free" ? Math.max(0, 3 - coachUsed) : Infinity;
+
+  const purchaseAnalysis = async (dreamId: string) => {
+    setPurchasing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+        body: {
+          priceId: STRIPE_PRICES.DREAM_COACH_ANALYSIS,
+          dreamId,
+          boltOnType: "dream_coach",
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+    } catch (error) {
+      console.error("Purchase error:", error);
+      toast.error("Failed to start purchase. Please try again.");
+    } finally {
+      setPurchasing(false);
+    }
+  };
 
   const generateAnalysis = async (dream: Dream, pastDreams: Dream[]) => {
     setAnalyzing(true);
@@ -193,9 +235,19 @@ const DreamCoach = () => {
         lucidPrimingCue: existingAnalysis.lucid_priming_cue || "",
         dreamflixStitch: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
       });
-    } else {
-      generateAnalysis(dream, dreams.filter(d => d.id !== dream.id));
     }
+    // Don't auto-generate - let user click analyze or purchase
+  };
+
+  const handleAnalyzeClick = () => {
+    if (!selectedDream) return;
+    
+    if (!canAnalyze) {
+      // Offer purchase option
+      return;
+    }
+    
+    generateAnalysis(selectedDream, dreams.filter(d => d.id !== selectedDream.id));
   };
 
   const toggleSection = (section: string) => {
@@ -239,11 +291,17 @@ const DreamCoach = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold">Dream Coach</h1>
-              <p className="text-xs text-muted-foreground">Ultra Analysis</p>
+              <p className="text-xs text-muted-foreground">
+                {subscriptionTier === "free" ? `${analysesRemaining} of 3 left` : "Unlimited"}
+              </p>
             </div>
           </div>
           
-          <div className="w-10" />
+          {subscriptionTier === "free" && (
+            <Badge variant="outline" className="text-xs border-primary/50 text-primary">
+              Free Tier
+            </Badge>
+          )}
         </motion.header>
 
         {/* Dream Selector */}
@@ -285,7 +343,7 @@ const DreamCoach = () => {
           >
             <Card className="p-4 bg-card/80 backdrop-blur-sm border-border/50">
               <div className="flex items-start justify-between">
-                <div>
+                <div className="flex-1">
                   <h2 className="text-lg font-semibold">{selectedDream.title}</h2>
                   <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
                     {selectedDream.description}
@@ -303,17 +361,79 @@ const DreamCoach = () => {
                     ))}
                   </div>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => generateAnalysis(selectedDream, dreams.filter(d => d.id !== selectedDream.id))}
-                  disabled={analyzing}
-                  className="hover:bg-primary/10"
-                >
-                  <RefreshCw className={`h-4 w-4 ${analyzing ? 'animate-spin' : ''}`} />
-                </Button>
+                {analysis ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleAnalyzeClick}
+                    disabled={analyzing || (!canAnalyze && !analysis)}
+                    className="hover:bg-primary/10"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${analyzing ? 'animate-spin' : ''}`} />
+                  </Button>
+                ) : canAnalyze ? (
+                  <Button
+                    size="sm"
+                    onClick={handleAnalyzeClick}
+                    disabled={analyzing}
+                    className="bg-primary"
+                  >
+                    <Brain className="h-4 w-4 mr-1" />
+                    Analyze
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => purchaseAnalysis(selectedDream.id)}
+                    disabled={purchasing}
+                    className="bg-gradient-to-r from-violet-500 to-purple-600"
+                  >
+                    <CreditCard className="h-4 w-4 mr-1" />
+                    {purchasing ? "..." : "£0.99"}
+                  </Button>
+                )}
               </div>
             </Card>
+
+            {/* Purchase prompt for free users at limit */}
+            {!canAnalyze && !analysis && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4"
+              >
+                <Card className="p-4 bg-gradient-to-br from-violet-500/10 to-purple-600/10 border-violet-500/30">
+                  <div className="flex items-start gap-3">
+                    <Lock className="h-5 w-5 text-violet-400 mt-0.5" />
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-sm">Monthly Limit Reached</h3>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        You've used all 3 free Dream Coach analyses this month.
+                      </p>
+                      <div className="flex gap-2 mt-3">
+                        <Button
+                          size="sm"
+                          onClick={() => purchaseAnalysis(selectedDream.id)}
+                          disabled={purchasing}
+                          className="bg-gradient-to-r from-violet-500 to-purple-600"
+                        >
+                          <CreditCard className="h-4 w-4 mr-1" />
+                          {purchasing ? "Processing..." : "Buy for £0.99"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate("/subscriptions")}
+                        >
+                          <Sparkles className="h-4 w-4 mr-1" />
+                          Upgrade
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            )}
           </motion.div>
         )}
 

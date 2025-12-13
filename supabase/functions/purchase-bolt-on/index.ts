@@ -51,6 +51,10 @@ serve(async (req) => {
       // For extra dream purchases, redirect to journal to create a new dream
       successUrl = `${origin}/journal?extra_dream_purchased=true`;
       cancelUrl = `${origin}/subscriptions`;
+    } else if (boltOnType === "dream_coach") {
+      // For dream coach purchases, redirect to coach page with the dream
+      successUrl = `${origin}/dream-coach?dream_id=${dreamId}&coach_purchased=true`;
+      cancelUrl = dreamId ? `${origin}/dream/${dreamId}` : `${origin}/dream-coach`;
     } else if (dreamId) {
       successUrl = `${origin}/dream/${dreamId}?bolt_on_success=${boltOnType}`;
       cancelUrl = `${origin}/dream/${dreamId}`;
