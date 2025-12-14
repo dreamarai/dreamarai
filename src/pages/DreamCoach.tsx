@@ -24,6 +24,7 @@ import { Session } from "@supabase/supabase-js";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { STRIPE_PRICES } from "@/lib/pricing";
+import confetti from "canvas-confetti";
 
 interface Dream {
   id: string;
@@ -91,6 +92,27 @@ const DreamCoach = () => {
       const dreamIdParam = searchParams.get("dream_id");
       if (coachPurchased === "true") {
         toast.success("Dream Coach analysis purchased! Generating now...");
+        // Trigger celebration confetti
+        confetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#8B5CF6', '#D946EF', '#0EA5E9', '#F97316', '#22C55E']
+        });
+        setTimeout(() => {
+          confetti({
+            particleCount: 50,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0 }
+          });
+          confetti({
+            particleCount: 50,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1 }
+          });
+        }, 250);
       }
 
       // Fetch recent dreams
