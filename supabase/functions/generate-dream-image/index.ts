@@ -287,32 +287,51 @@ serve(async (req) => {
         }).join(", ");
       }
       
-      // Strong face likeness instructions
+      // Enhanced face likeness instructions - emphasize portrait/character consistency
       const faceInstruction = faceUrls.length === 1 
-        ? `CRITICAL: Generate an image where the person has the EXACT same face as shown in the reference photo. 
-           You MUST preserve: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
-           The person in the generated image must be immediately recognizable as the same individual from the reference photo.
-           This is a face swap/insertion - maintain perfect facial likeness.`
-        : `CRITICAL: Generate an image with exactly ${faceUrls.length} distinct people.
-           The reference face images are provided in order: ${faceReferenceList}.
-           
-           IMPORTANT NUMBERING: In the description below, references like (1), (2), (3) correspond to the face images in order.
-           - Face reference image #1 = Person (1)
-           - Face reference image #2 = Person (2)
-           - And so on...
-           
-           Each person MUST have the EXACT same face as their corresponding reference photo.
-           Preserve for each person: exact eye shape, eye color, nose shape, lip shape, face shape, skin tone, eyebrow shape, and all distinctive facial features.
-           Each person must be immediately recognizable as the same individual from their reference photo.
-           This is a face swap/insertion - maintain perfect facial likeness for all ${faceUrls.length} people.`;
+        ? `CRITICAL INSTRUCTION - FACE REFERENCE:
+The attached photo shows a real person whose face you MUST replicate exactly in the generated image.
+Study the reference photo carefully and copy these features PRECISELY:
+- Face shape (round, oval, square, heart-shaped)
+- Eye shape, size, color, and spacing
+- Nose shape and size
+- Lip shape and fullness  
+- Eyebrow shape and thickness
+- Skin tone and complexion
+- Any distinctive features (dimples, freckles, moles, facial hair)
+- Hair color and style
+
+The generated person MUST look like the SAME INDIVIDUAL as in the reference photo.
+Do NOT create a generic person - use the reference photo as an exact template for the face.
+This is character/portrait consistency - the viewer should immediately recognize the person.`
+        : `CRITICAL INSTRUCTION - MULTIPLE FACE REFERENCES:
+${faceUrls.length} reference photos are attached showing ${faceUrls.length} different real people.
+Generate a scene with exactly ${faceUrls.length} people, where each person's face EXACTLY matches their reference photo.
+
+Reference order: ${faceReferenceList || faces.map((f, i) => `Person ${i + 1}`).join(', ')}
+- Photo #1 = Person (1) in the scene
+- Photo #2 = Person (2) in the scene
+${faceUrls.length > 2 ? '- And so on for additional people...' : ''}
+
+For EACH person, copy these features PRECISELY from their reference:
+- Face shape, eye shape/color, nose shape, lip shape
+- Eyebrow shape, skin tone, distinctive features
+- Hair color and style
+
+Each person MUST be immediately recognizable as the same individual from their reference photo.
+Do NOT create generic people - use each reference as an exact template.`;
       
       fullPrompt = `${faceInstruction}
 
-Scene description: ${dreamText}. ${tagString}
+SCENE TO GENERATE: ${dreamText}. ${tagString}
 
-Style: ${stylePrompt}`;
+ARTISTIC STYLE: ${stylePrompt}
+
+REMINDER: The face(s) in the output must match the reference photo(s) exactly. Face accuracy is the top priority.`;
       
-      // Put face images FIRST for better attention, then the text instruction
+      // Structure: text instruction first with clear context, then face references
+      messageContent.push({ type: "text", text: `I'm providing ${faceUrls.length} reference photo(s) of real people. Generate an image featuring these EXACT people (matching their faces precisely) in the following scene:` });
+      
       for (let i = 0; i < faceUrls.length; i++) {
         messageContent.push({
           type: "image_url",
