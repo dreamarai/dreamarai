@@ -14,6 +14,7 @@ import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
 import { createStoriesImage, getStoriesBase64 } from "@/lib/storiesFormat";
+import { triggerPurchaseConfetti } from "@/lib/confetti";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { Media } from "@capacitor-community/media";
@@ -113,6 +114,8 @@ const DreamDetail = () => {
   }, [id, searchParams]);
 
   const handleBoltOnSuccess = async (boltOnType: string) => {
+    triggerPurchaseConfetti();
+    
     if (boltOnType === "video" || boltOnType === "video_generation") {
       // Video purchase successful - show success indicator and unlock video
       setVideoPurchaseSuccess(true);

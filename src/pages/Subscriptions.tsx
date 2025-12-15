@@ -11,6 +11,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { SUBSCRIPTION_TIERS, BOLT_ONS, IMAGE_PACKS } from "@/lib/pricing";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
+import { triggerPurchaseConfetti } from "@/lib/confetti";
 
 type BillingPeriod = "annual" | "monthly";
 
@@ -48,6 +49,8 @@ const Subscriptions = () => {
         .from("profiles")
         .update({ video_feature_unlocked: true })
         .eq("id", user.id);
+      
+      triggerPurchaseConfetti();
       
       toast({
         title: "Video credit unlocked! 🎬",
