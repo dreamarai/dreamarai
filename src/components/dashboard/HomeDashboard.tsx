@@ -139,6 +139,20 @@ export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
   const dreams = dashboardData?.dreams || [];
   const emotionCounts = dashboardData?.emotionCounts || { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
 
+  const getDominantEmotion = (dayDreams: Dream[]): string | null => {
+    if (dayDreams.length === 0) return null;
+    
+    for (const dream of dayDreams) {
+      const emotion = dream.emotion?.toLowerCase() || "";
+      if (emotion.includes("scary") || emotion.includes("fear") || emotion.includes("nightmare")) return "scary";
+      if (emotion.includes("sad") || emotion.includes("melancholy")) return "sad";
+      if (emotion.includes("neutral") || emotion.includes("mixed") || emotion.includes("uncertain")) return "neutral";
+      if (emotion.includes("calm") || emotion.includes("peaceful")) return "calm";
+      if (emotion.includes("happy") || emotion.includes("joy") || emotion.includes("excited")) return "happy";
+    }
+    return null;
+  };
+
   // Calculate streaks from dreams data
   const streaks = useMemo(() => {
     const emotionDays: Record<string, number[]> = {
@@ -181,27 +195,6 @@ export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
 
     return newStreaks;
   }, [dreams]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTipIndex((prev) => (prev + 1) % sleepTips.length);
-    }, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const getDominantEmotion = (dayDreams: Dream[]): string | null => {
-    if (dayDreams.length === 0) return null;
-    
-    for (const dream of dayDreams) {
-      const emotion = dream.emotion?.toLowerCase() || "";
-      if (emotion.includes("scary") || emotion.includes("fear") || emotion.includes("nightmare")) return "scary";
-      if (emotion.includes("sad") || emotion.includes("melancholy")) return "sad";
-      if (emotion.includes("neutral") || emotion.includes("mixed") || emotion.includes("uncertain")) return "neutral";
-      if (emotion.includes("calm") || emotion.includes("peaceful")) return "calm";
-      if (emotion.includes("happy") || emotion.includes("joy") || emotion.includes("excited")) return "happy";
-    }
-    return null;
-  };
 
   const getLast7Days = () => {
     const days = Array.from({ length: 7 }, (_, i) => {
