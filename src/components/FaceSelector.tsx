@@ -44,11 +44,12 @@ const createCroppedImage = async (
     pixelCrop.height
   );
 
+  // Use PNG for maximum quality face reference (lossless)
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error("Failed to create blob"));
-    }, "image/jpeg", 0.95);
+    }, "image/png");
   });
 };
 
@@ -150,12 +151,12 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       // Create cropped image
       const croppedBlob = await createCroppedImage(imageToCrop, croppedAreaPixels);
 
-      // Upload to storage
-      const fileName = `${user.id}/${Date.now()}.jpg`;
+      // Upload to storage as PNG for better face quality
+      const fileName = `${user.id}/${Date.now()}.png`;
       const { error: uploadError } = await supabase.storage
         .from("face-images")
         .upload(fileName, croppedBlob, {
-          contentType: "image/jpeg",
+          contentType: "image/png",
           upsert: false,
         });
 
