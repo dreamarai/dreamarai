@@ -338,7 +338,7 @@ const Index = () => {
           )}
 
           {/* Personalized Dashboard */}
-          <HomeDashboard />
+          <HomeDashboard subscriptionTier={subscriptionTier} />
         </motion.div>
       </div>
     </div>

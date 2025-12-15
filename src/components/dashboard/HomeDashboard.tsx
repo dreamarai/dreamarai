@@ -1,13 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Minus, Sparkles, Lightbulb, AlertCircle, Crown, Lock } from "lucide-react";
-import { format, subDays, startOfDay, isSameDay } from "date-fns";
+import { format, subDays, isSameDay } from "date-fns";
 import { hasDashboardAccess } from "@/lib/pricing";
 import { BannerAd } from "@/components/BannerAd";
+
+interface HomeDashboardProps {
+  subscriptionTier: string;
+}
 
 interface Dream {
   id: string;
@@ -82,90 +87,60 @@ const emotionInsights: Record<string, string[]> = {
   ],
 };
 
-export const HomeDashboard = () => {
+export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
   const navigate = useNavigate();
-  const [dreams, setDreams] = useState<Dream[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
-  const [emotionCounts, setEmotionCounts] = useState<Record<string, number>>({
-    scary: 0,
-    sad: 0,
-    neutral: 0,
-    calm: 0,
-    happy: 0,
-  });
-  const [streaks, setStreaks] = useState<Record<string, EmotionStreak>>({
-    scary: { count: 0, trend: "stable" },
-    sad: { count: 0, trend: "stable" },
-    neutral: { count: 0, trend: "stable" },
-    calm: { count: 0, trend: "stable" },
-    happy: { count: 0, trend: "stable" },
-  });
   const [tipIndex, setTipIndex] = useState(0);
   
-  // Wait for subscription tier to load before determining access
-  const hasAccess = subscriptionTier ? hasDashboardAccess(subscriptionTier) : true;
+  const hasAccess = hasDashboardAccess(subscriptionTier);
 
-  useEffect(() => {
-    fetchDreams();
-    // Rotate tips every 10 seconds
-    const interval = setInterval(() => {
-      setTipIndex((prev) => (prev + 1) % sleepTips.length);
-    }, 10000);
-    return () => clearInterval(interval);
-  }, []);
+  // Fetch dashboard data with React Query for caching
+  const { data: dashboardData, isLoading: loading } = useQuery({
+    queryKey: ["dashboard-dreams"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
 
-  const fetchDreams = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setLoading(false);
-      return;
-    }
+      const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
 
-    const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
+      // Run both queries in parallel
+      const [allDreamsResult, recentDreamsResult] = await Promise.all([
+        supabase
+          .from("dreams")
+          .select("emotion")
+          .eq("user_id", user.id),
+        supabase
+          .from("dreams")
+          .select("id, title, description, emotion, ai_image_url, created_at")
+          .eq("user_id", user.id)
+          .gte("created_at", thirtyDaysAgo)
+          .order("created_at", { ascending: false })
+      ]);
 
-    // Run all queries in parallel for faster loading
-    const [profileResult, allDreamsResult, recentDreamsResult] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("subscription_tier")
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("dreams")
-        .select("emotion")
-        .eq("user_id", user.id),
-      supabase
-        .from("dreams")
-        .select("id, title, description, emotion, ai_image_url, created_at")
-        .eq("user_id", user.id)
-        .gte("created_at", thirtyDaysAgo)
-        .order("created_at", { ascending: false })
-    ]);
-
-    // Process results
-    setSubscriptionTier(profileResult.data?.subscription_tier || "free");
-
-    if (allDreamsResult.data) {
+      // Process emotion counts
       const counts: Record<string, number> = { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
-      allDreamsResult.data.forEach((dream) => {
-        const category = getEmotionCategory(dream.emotion);
-        if (category && category in counts) {
-          counts[category]++;
-        }
-      });
-      setEmotionCounts(counts);
-    }
+      if (allDreamsResult.data) {
+        allDreamsResult.data.forEach((dream) => {
+          const category = getEmotionCategory(dream.emotion);
+          if (category && category in counts) {
+            counts[category]++;
+          }
+        });
+      }
 
-    if (!recentDreamsResult.error && recentDreamsResult.data) {
-      setDreams(recentDreamsResult.data);
-      calculateStreaks(recentDreamsResult.data);
-    }
-    
-    setLoading(false);
-  };
+      return {
+        dreams: recentDreamsResult.data || [],
+        emotionCounts: counts,
+      };
+    },
+    staleTime: 30000, // Cache for 30 seconds
+    gcTime: 60000,
+  });
 
-  const calculateStreaks = (dreamData: Dream[]) => {
+  const dreams = dashboardData?.dreams || [];
+  const emotionCounts = dashboardData?.emotionCounts || { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
+
+  // Calculate streaks from dreams data
+  const streaks = useMemo(() => {
     const emotionDays: Record<string, number[]> = {
       scary: [],
       sad: [],
@@ -174,11 +149,10 @@ export const HomeDashboard = () => {
       happy: [],
     };
 
-    // Group dreams by day and count emotions
     const last14Days = Array.from({ length: 14 }, (_, i) => subDays(new Date(), i));
     
     last14Days.forEach((day) => {
-      const dayDreams = dreamData.filter((d) => isSameDay(new Date(d.created_at), day));
+      const dayDreams = dreams.filter((d) => isSameDay(new Date(d.created_at), day));
       const dominant = getDominantEmotion(dayDreams);
       
       Object.keys(emotionDays).forEach((emotion) => {
@@ -195,7 +169,6 @@ export const HomeDashboard = () => {
         else break;
       }
       
-      // Calculate trend from first 7 vs last 7 days
       const recent = days.slice(0, 7).reduce((a, b) => a + b, 0);
       const older = days.slice(7, 14).reduce((a, b) => a + b, 0);
       
@@ -206,8 +179,15 @@ export const HomeDashboard = () => {
       newStreaks[emotion] = { count: streak, trend };
     });
 
-    setStreaks(newStreaks);
-  };
+    return newStreaks;
+  }, [dreams]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTipIndex((prev) => (prev + 1) % sleepTips.length);
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const getDominantEmotion = (dayDreams: Dream[]): string | null => {
     if (dayDreams.length === 0) return null;
