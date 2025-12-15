@@ -23,6 +23,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
 import { BOLT_ONS } from "@/lib/pricing";
 import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
+import { triggerPurchaseConfetti } from "@/lib/confetti";
 import {
   calculateWordCount,
   estimateDreamDuration,
@@ -132,6 +133,8 @@ const DreamJournal = () => {
         .from("profiles")
         .update({ extra_images: currentExtra + imageCount } as any)
         .eq("id", user.id);
+
+      triggerPurchaseConfetti();
 
       toast({
         title: "Images Added! 🎨",
