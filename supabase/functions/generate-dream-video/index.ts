@@ -120,21 +120,38 @@ async function generateVideoInBackground(
 
     if (videoUrl && dreamId) {
       console.log("Background: Video ready, downloading and storing permanently...");
-      try {
-        const permanentUrl = await downloadAndStoreVideo(videoUrl, userId, dreamId, supabase);
+      
+      // Retry logic for permanent storage - never save temporary URLs
+      let permanentUrl: string | null = null;
+      let lastError: Error | null = null;
+      
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          console.log(`Background: Storage attempt ${attempt}/3...`);
+          permanentUrl = await downloadAndStoreVideo(videoUrl, userId, dreamId, supabase);
+          break; // Success, exit retry loop
+        } catch (storeError) {
+          lastError = storeError as Error;
+          console.error(`Background: Storage attempt ${attempt} failed:`, storeError);
+          if (attempt < 3) {
+            // Wait before retry (exponential backoff)
+            await new Promise(resolve => setTimeout(resolve, 2000 * attempt));
+          }
+        }
+      }
+      
+      if (permanentUrl) {
         await supabase
           .from('dreams')
           .update({ ai_video_url: permanentUrl })
           .eq('id', dreamId)
           .eq('user_id', userId);
         console.log("Background: Dream updated with permanent video URL:", permanentUrl);
-      } catch (storeError) {
-        console.error("Background: Failed to store video permanently, using temporary URL:", storeError);
-        await supabase
-          .from('dreams')
-          .update({ ai_video_url: videoUrl })
-          .eq('id', dreamId)
-          .eq('user_id', userId);
+      } else {
+        // NEVER save temporary URLs - they expire and waste user's purchase
+        console.error("Background: All storage attempts failed. NOT saving temporary URL to prevent expiration issues.", lastError);
+        // Video generation succeeded but storage failed - user keeps their credit
+        // They can try regenerating later
       }
     } else {
       console.error("Background: No video URL received");
