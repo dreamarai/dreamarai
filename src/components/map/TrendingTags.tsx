@@ -1,11 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { TrendingUp, Globe, MapPin } from 'lucide-react';
+import { TrendingUp, Globe, MapPin, Sparkles } from 'lucide-react';
 
 interface TrendingTag {
   tag: string;
   percentage: number;
   count: number;
+  percentageChange: number;
+  isNew: boolean;
 }
 
 interface TrendingTagsProps {
@@ -70,20 +72,25 @@ const TrendingTags: React.FC<TrendingTagsProps> = ({ tags, title, icon, isLoadin
                 <span className="text-sm text-foreground">{tag.tag}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div 
-                  className="h-1.5 rounded-full bg-primary/30 overflow-hidden"
-                  style={{ width: '60px' }}
-                >
-                  <motion.div
-                    className="h-full bg-primary rounded-full"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${tag.percentage}%` }}
-                    transition={{ duration: 0.6, delay: index * 0.05 }}
-                  />
-                </div>
-                <span className="text-xs font-medium text-primary min-w-[40px] text-right">
-                  {tag.percentage.toFixed(0)}%
-                </span>
+                {tag.isNew ? (
+                  <span className="flex items-center gap-1 text-xs font-medium text-accent">
+                    <Sparkles className="w-3 h-3" />
+                    NEW
+                  </span>
+                ) : tag.percentageChange > 0 ? (
+                  <span className={`flex items-center gap-0.5 text-xs font-medium ${
+                    tag.percentageChange >= 100 ? 'text-green-500' : 
+                    tag.percentageChange >= 50 ? 'text-emerald-500' : 
+                    'text-primary'
+                  }`}>
+                    <TrendingUp className="w-3 h-3" />
+                    +{tag.percentageChange > 999 ? '999+' : tag.percentageChange}%
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    —
+                  </span>
+                )}
               </div>
             </motion.div>
           ))}

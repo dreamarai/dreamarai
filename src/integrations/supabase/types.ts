@@ -578,6 +578,16 @@ export type Database = {
           tag_count: number
         }[]
       }
+      get_velocity_trending_tags: {
+        Args: { country_filter?: string }
+        Returns: {
+          baseline_avg: number
+          current_count: number
+          percentage_change: number
+          tag: string
+          velocity_score: number
+        }[]
+      }
       reset_monthly_generations: { Args: never; Returns: undefined }
     }
     Enums: {
