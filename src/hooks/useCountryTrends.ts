@@ -5,6 +5,8 @@ interface TrendingTag {
   tag: string;
   percentage: number;
   count: number;
+  percentageChange: number;
+  isNew: boolean;
 }
 
 interface MoodTrend {
@@ -37,24 +39,26 @@ export const useCountryTrends = (selectedCountry: string | null) => {
     staleTime: 30000, // Consider data stale after 30 seconds
   });
 
-  // Fetch trending tags for selected country using RPC
+  // Fetch velocity-based trending tags for selected country
   const { data: trendingTags, isLoading: loadingTags, refetch: refetchTags } = useQuery({
-    queryKey: ['trending-tags', selectedCountry],
+    queryKey: ['trending-tags-velocity', selectedCountry],
     queryFn: async () => {
       const countryName = selectedCountry ? codeToCountryName(selectedCountry) : null;
-      const { data, error } = await supabase.rpc('get_trending_tags', { 
+      const { data, error } = await supabase.rpc('get_velocity_trending_tags', { 
         country_filter: countryName 
       });
 
       if (error) throw error;
 
-      // Calculate total for percentages
-      const totalTags = data?.reduce((sum: number, row: { tag_count: number }) => sum + row.tag_count, 0) || 0;
+      // Calculate relative percentage for bar display
+      const maxVelocity = Math.max(...(data || []).map((row: any) => row.velocity_score || 0), 1);
 
-      const sortedTags: TrendingTag[] = (data || []).map((row: { tag: string; tag_count: number }) => ({
+      const sortedTags: TrendingTag[] = (data || []).map((row: any) => ({
         tag: row.tag,
-        count: row.tag_count,
-        percentage: totalTags > 0 ? (row.tag_count / totalTags) * 100 : 0,
+        count: Number(row.current_count) || 0,
+        percentage: maxVelocity > 0 ? ((row.velocity_score || 0) / maxVelocity) * 100 : 0,
+        percentageChange: Math.round(row.percentage_change || 0),
+        isNew: row.baseline_avg <= 0.1 && row.current_count > 0,
       }));
 
       return sortedTags;
@@ -62,22 +66,24 @@ export const useCountryTrends = (selectedCountry: string | null) => {
     staleTime: 30000,
   });
 
-  // Fetch global trending tags using RPC
+  // Fetch global velocity-based trending tags
   const { data: globalTrends, isLoading: loadingGlobal, refetch: refetchGlobalTrends } = useQuery({
-    queryKey: ['global-trending-tags'],
+    queryKey: ['global-trending-tags-velocity'],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_trending_tags', { 
+      const { data, error } = await supabase.rpc('get_velocity_trending_tags', { 
         country_filter: null 
       });
 
       if (error) throw error;
 
-      const totalTags = data?.reduce((sum: number, row: { tag_count: number }) => sum + row.tag_count, 0) || 0;
+      const maxVelocity = Math.max(...(data || []).map((row: any) => row.velocity_score || 0), 1);
 
-      const sortedTags: TrendingTag[] = (data || []).map((row: { tag: string; tag_count: number }) => ({
+      const sortedTags: TrendingTag[] = (data || []).map((row: any) => ({
         tag: row.tag,
-        count: row.tag_count,
-        percentage: totalTags > 0 ? (row.tag_count / totalTags) * 100 : 0,
+        count: Number(row.current_count) || 0,
+        percentage: maxVelocity > 0 ? ((row.velocity_score || 0) / maxVelocity) * 100 : 0,
+        percentageChange: Math.round(row.percentage_change || 0),
+        isNew: row.baseline_avg <= 0.1 && row.current_count > 0,
       }));
 
       return sortedTags;
