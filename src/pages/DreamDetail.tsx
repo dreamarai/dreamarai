@@ -78,6 +78,8 @@ const DreamDetail = () => {
       if (data?.ai_video_url) {
         setIsPollingVideo(false);
         setGeneratingVideo(false);
+        setVideoError(false); // Reset error state for new video
+        setShowVideo(true); // Show the new video
         setDream((prev: any) => ({ ...prev, ai_video_url: data.ai_video_url }));
         toast({
           title: "Your dream video is ready! 🎉",
@@ -724,21 +726,25 @@ const DreamDetail = () => {
                   </motion.div>
                 )}
 
-                {/* Video Generation */}
-                {!dream.ai_video_url && dream.ai_image_url && (
-                  <Card className={`p-4 border ${videoPurchaseSuccess || profile?.video_feature_unlocked ? 'bg-green-500/5 border-green-500/30' : 'bg-secondary/5 border-secondary/20'}`}>
+                {/* Video Generation or Regeneration (when video expired/failed) */}
+                {((!dream.ai_video_url || videoError) && dream.ai_image_url) && (
+                  <Card className={`p-4 border ${videoPurchaseSuccess || profile?.video_feature_unlocked ? 'bg-green-500/5 border-green-500/30' : videoError ? 'bg-amber-500/5 border-amber-500/30' : 'bg-secondary/5 border-secondary/20'}`}>
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-start gap-3">
-                        <Video className={`h-5 w-5 flex-shrink-0 mt-0.5 ${videoPurchaseSuccess || profile?.video_feature_unlocked ? 'text-green-500' : 'text-secondary'}`} />
+                        <Video className={`h-5 w-5 flex-shrink-0 mt-0.5 ${videoPurchaseSuccess || profile?.video_feature_unlocked ? 'text-green-500' : videoError ? 'text-amber-500' : 'text-secondary'}`} />
                         <div>
                           <p className="text-sm font-medium">
                             {videoPurchaseSuccess || profile?.video_feature_unlocked 
                               ? "Video Credit Available ✓" 
+                              : videoError
+                              ? "Video Expired - Regenerate"
                               : "Generate Video"}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {videoPurchaseSuccess || profile?.video_feature_unlocked
                               ? "Ready to create your cinematic dream video"
+                              : videoError
+                              ? "Your previous video has expired. Generate a new one."
                               : tier === "ultra" && (profile?.free_videos_remaining ?? 0) > 0
                               ? `${profile?.free_videos_remaining} free video${(profile?.free_videos_remaining ?? 0) !== 1 ? 's' : ''} remaining`
                               : `£${videoInfo.price.toFixed(2)} per cinematic video`}
