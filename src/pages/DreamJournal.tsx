@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { EmotionSlider } from "@/components/EmotionSlider";
 import { FaceSelector } from "@/components/FaceSelector";
+import { DreamDetailMeter } from "@/components/DreamDetailMeter";
 import { DreamLoadingAnimation } from "@/components/DreamLoadingAnimation";
 import { VideoAdOverlay } from "@/components/VideoAdOverlay";
 import { DreamStreak } from "@/components/DreamStreak";
@@ -724,6 +725,7 @@ const DreamJournal = () => {
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1 min-h-[200px]"
                 />
+                <DreamDetailMeter description={description} />
               </div>
 
               <EmotionSlider value={emotion} onChange={setEmotion} />
