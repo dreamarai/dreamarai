@@ -769,25 +769,37 @@ const DreamDetail = () => {
                     
                     {showVideoOptions && (
                       <div className="space-y-4 pt-2 border-t border-border">
-                        <div className="space-y-2">
-                          <Label className="text-sm flex items-center justify-between">
-                            <span>Video Length: {videoLength} seconds</span>
-                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock className="h-3 w-3" />
-                              {getEstimatedTime(videoLength)}
-                            </span>
-                          </Label>
-                          <Slider
-                            value={[videoLength]}
-                            onValueChange={(value) => setVideoLength(value[0])}
-                            min={5}
-                            max={10}
-                            step={1}
-                            className="w-full"
-                          />
-                          <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>5s (~2-3 min)</span>
-                            <span>10s (~4-5 min)</span>
+                        <div className="space-y-3">
+                          <Label className="text-sm">Video Duration</Label>
+                          <div className="grid grid-cols-2 gap-3">
+                            <button
+                              onClick={() => setVideoLength(5)}
+                              className={`p-3 rounded-lg border-2 transition-all ${
+                                videoLength === 5 
+                                  ? 'border-primary bg-primary/10' 
+                                  : 'border-border hover:border-primary/50'
+                              }`}
+                            >
+                              <div className="text-lg font-semibold">5 seconds</div>
+                              <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground mt-1">
+                                <Clock className="h-3 w-3" />
+                                ~2-3 min to generate
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => setVideoLength(10)}
+                              className={`p-3 rounded-lg border-2 transition-all ${
+                                videoLength === 10 
+                                  ? 'border-primary bg-primary/10' 
+                                  : 'border-border hover:border-primary/50'
+                              }`}
+                            >
+                              <div className="text-lg font-semibold">10 seconds</div>
+                              <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground mt-1">
+                                <Clock className="h-3 w-3" />
+                                ~4-5 min to generate
+                              </div>
+                            </button>
                           </div>
                         </div>
                         
