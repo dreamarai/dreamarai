@@ -1,12 +1,13 @@
-import React, { memo, useState, useCallback, useRef, useEffect } from 'react';
+import React, { memo, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   ComposableMap,
   Geographies,
   Geography,
 } from 'react-simple-maps';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { ZoomIn, ZoomOut, RotateCcw, Search, X, MapPin } from 'lucide-react';
 
 // TopoJSON world map URL
 const geoUrl = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
@@ -63,6 +64,9 @@ const countryNameToCode: Record<string, string> = {
   'Bangladesh': 'BD',
 };
 
+// List of all country names for search
+const allCountries = Object.keys(countryNameToCode).sort();
+
 interface WorldMapSVGProps {
   countryData: Record<string, number>; // countryCode -> percentage
   onCountryClick: (countryCode: string, countryName: string) => void;
@@ -72,7 +76,11 @@ interface WorldMapSVGProps {
 const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, selectedCountry }) => {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   
   // Touch gesture state
   const touchState = useRef({
@@ -85,6 +93,31 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
   
   // Calculate max for normalization
   const maxPercentage = Math.max(...Object.values(countryData), 1);
+
+  // Filtered countries for search
+  const filteredCountries = useMemo(() => {
+    if (!searchQuery.trim()) return allCountries;
+    const query = searchQuery.toLowerCase();
+    return allCountries.filter(country => 
+      country.toLowerCase().includes(query)
+    );
+  }, [searchQuery]);
+
+  // Focus search input when opened
+  useEffect(() => {
+    if (isSearchOpen && searchInputRef.current) {
+      searchInputRef.current.focus();
+    }
+  }, [isSearchOpen]);
+
+  const handleCountrySelect = (countryName: string) => {
+    const countryCode = countryNameToCode[countryName];
+    if (countryCode) {
+      onCountryClick(countryCode, countryName);
+      setIsSearchOpen(false);
+      setSearchQuery('');
+    }
+  };
 
   // Calculate pan limits based on zoom level
   const getPanLimits = useCallback((currentZoom: number) => {
@@ -279,12 +312,88 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
         )}
       </div>
 
-      {/* Zoom indicator */}
-      {zoom > 1 && (
-        <div className="absolute top-3 right-3 z-10 bg-background/80 backdrop-blur-sm px-2 py-1 rounded text-xs text-muted-foreground">
-          {Math.round(zoom * 100)}%
-        </div>
-      )}
+      {/* Search button and dropdown - top right */}
+      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1">
+        {/* Zoom indicator */}
+        {zoom > 1 && !isSearchOpen && (
+          <div className="bg-background/80 backdrop-blur-sm px-2 py-1 rounded text-xs text-muted-foreground">
+            {Math.round(zoom * 100)}%
+          </div>
+        )}
+        
+        {/* Search toggle */}
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 bg-background/80 backdrop-blur-sm"
+          onClick={() => setIsSearchOpen(!isSearchOpen)}
+        >
+          {isSearchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+        </Button>
+
+        {/* Search dropdown */}
+        <AnimatePresence>
+          {isSearchOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.95 }}
+              className="bg-background/95 backdrop-blur-sm border border-border rounded-lg shadow-lg overflow-hidden w-56"
+            >
+              <div className="p-2 border-b border-border">
+                <Input
+                  ref={searchInputRef}
+                  placeholder="Search country..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="max-h-48 overflow-y-auto">
+                {filteredCountries.length === 0 ? (
+                  <div className="p-3 text-sm text-muted-foreground text-center">
+                    No countries found
+                  </div>
+                ) : (
+                  filteredCountries.map((country) => {
+                    const code = countryNameToCode[country];
+                    const hasData = countryData[code] && countryData[code] > 0;
+                    return (
+                      <button
+                        key={country}
+                        onClick={() => handleCountrySelect(country)}
+                        className={`w-full px-3 py-2 text-left text-sm hover:bg-muted/50 transition-colors flex items-center justify-between ${
+                          selectedCountry === code ? 'bg-primary/10 text-primary' : ''
+                        }`}
+                      >
+                        <span>{country}</span>
+                        {hasData && (
+                          <span className="w-2 h-2 rounded-full bg-primary" />
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Hovered country indicator - bottom right */}
+      <AnimatePresence>
+        {hoveredCountry && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="absolute bottom-3 right-3 z-10 bg-background/90 backdrop-blur-sm border border-border rounded-lg px-3 py-2 flex items-center gap-2"
+          >
+            <MapPin className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium">{hoveredCountry}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Map container with transform */}
       <motion.div 
@@ -323,6 +432,8 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
                     key={geo.rsmKey}
                     geography={geo}
                     onClick={() => onCountryClick(countryCode, countryName)}
+                    onMouseEnter={() => setHoveredCountry(countryName)}
+                    onMouseLeave={() => setHoveredCountry(null)}
                     style={{
                       default: {
                         fill: hasData 
