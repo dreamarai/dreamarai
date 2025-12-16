@@ -156,13 +156,36 @@ async function storeAudio(
   return publicUrl.publicUrl;
 }
 
-// Find related dreams based on common tags/themes
+// Find dreams from the past week only
+function filterDreamsFromPastWeek(dreams: Dream[]): Dream[] {
+  const oneWeekAgo = new Date();
+  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+  
+  return dreams.filter(dream => {
+    const dreamDate = new Date(dream.created_at);
+    return dreamDate >= oneWeekAgo;
+  });
+}
+
+// Find related dreams based on common tags/themes - prioritizing recent dreams
 function findRelatedDreams(dreams: Dream[], minCount: number = 3, maxCount: number = 5): Dream[] {
-  if (dreams.length < minCount) return [];
+  // First filter to only include dreams from the past week
+  const recentDreams = filterDreamsFromPastWeek(dreams);
+  
+  console.log(`Found ${recentDreams.length} dreams from the past week out of ${dreams.length} total`);
+  
+  // If we don't have enough recent dreams, fall back to all dreams but warn
+  const dreamsToUse = recentDreams.length >= minCount ? recentDreams : dreams;
+  
+  if (recentDreams.length < minCount && dreams.length >= minCount) {
+    console.log(`Not enough dreams from past week (${recentDreams.length}), using older dreams to fill`);
+  }
+  
+  if (dreamsToUse.length < minCount) return [];
 
   // Score dreams by tag overlap
   const tagCounts: Record<string, number> = {};
-  dreams.forEach(dream => {
+  dreamsToUse.forEach(dream => {
     dream.tags?.forEach(tag => {
       tagCounts[tag] = (tagCounts[tag] || 0) + 1;
     });
@@ -177,19 +200,27 @@ function findRelatedDreams(dreams: Dream[], minCount: number = 3, maxCount: numb
 
   if (popularTags.length === 0) {
     // No recurring tags, just take most recent with images
-    return dreams
+    return dreamsToUse
       .filter(d => d.ai_image_url)
       .slice(0, maxCount);
   }
 
   // Score each dream by how many popular tags it has
-  const scoredDreams = dreams.map(dream => ({
-    dream,
-    score: dream.tags?.filter(t => popularTags.includes(t)).length || 0,
-    hasImage: dream.ai_image_url ? 1 : 0,
-  }));
+  // Add recency bonus for dreams from this week
+  const scoredDreams = dreamsToUse.map(dream => {
+    const dreamDate = new Date(dream.created_at);
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    const isRecent = dreamDate >= oneWeekAgo;
+    
+    return {
+      dream,
+      score: (dream.tags?.filter(t => popularTags.includes(t)).length || 0) + (isRecent ? 2 : 0),
+      hasImage: dream.ai_image_url ? 1 : 0,
+    };
+  });
 
-  // Sort by score (prefer dreams with recurring themes) and image availability
+  // Sort by score (prefer recent dreams with recurring themes) and image availability
   return scoredDreams
     .sort((a, b) => (b.score + b.hasImage) - (a.score + a.hasImage))
     .slice(0, maxCount)

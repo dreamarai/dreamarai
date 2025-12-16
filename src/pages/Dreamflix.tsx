@@ -639,7 +639,7 @@ const Dreamflix = () => {
 
           {/* Timeline Content */}
           <TabsContent value="timeline" className="mt-6 pb-20">
-            <StoryArcTimeline storyArcs={storyArcs} dreams={dreams} />
+            <StoryArcTimeline storyArcs={storyArcs} dreams={dreams} userTier={subscriptionTier} />
           </TabsContent>
 
           {/* Characters Content */}

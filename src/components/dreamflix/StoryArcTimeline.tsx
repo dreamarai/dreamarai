@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { Play, ChevronDown, ChevronUp, Calendar } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Play, ChevronDown, ChevronUp, Calendar, Film, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
+import { StoryArcVideoModal } from "./StoryArcVideoModal";
 
 interface Dream {
   id: string;
@@ -27,10 +28,12 @@ interface StoryArc {
 interface StoryArcTimelineProps {
   storyArcs: StoryArc[];
   dreams: Dream[];
+  userTier?: string;
 }
 
-export const StoryArcTimeline = ({ storyArcs, dreams }: StoryArcTimelineProps) => {
+export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: StoryArcTimelineProps) => {
   const [expandedArc, setExpandedArc] = useState<string | null>(storyArcs[0]?.id || null);
+  const [selectedArcForVideo, setSelectedArcForVideo] = useState<StoryArc | null>(null);
 
   if (storyArcs.length === 0) {
     return (
@@ -61,23 +64,42 @@ export const StoryArcTimeline = ({ storyArcs, dreams }: StoryArcTimelineProps) =
         >
           <Card className="bg-white/5 border-white/10 overflow-hidden">
             {/* Arc Header */}
-            <button
-              onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
-              className="w-full p-4 flex items-center justify-between hover:bg-white/5 transition-colors"
-            >
-              <div className="flex items-center gap-4">
+            <div className="p-4 flex items-center justify-between">
+              <button
+                onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
+                className="flex-1 flex items-center gap-4 text-left hover:opacity-80 transition-opacity"
+              >
                 <div className={`w-3 h-3 rounded-full bg-gradient-to-r ${arc.color}`} />
-                <div className="text-left">
+                <div>
                   <h3 className="font-semibold text-lg">{arc.name}</h3>
                   <p className="text-sm text-white/60">{arc.dreams.length} episodes • Theme: {arc.theme}</p>
                 </div>
+              </button>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedArcForVideo(arc);
+                  }}
+                >
+                  <Film className="h-4 w-4" />
+                  <span className="hidden sm:inline">Create Trailer</span>
+                </Button>
+                <button
+                  onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
+                  className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                >
+                  {expandedArc === arc.id ? (
+                    <ChevronUp className="h-5 w-5 text-white/60" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-white/60" />
+                  )}
+                </button>
               </div>
-              {expandedArc === arc.id ? (
-                <ChevronUp className="h-5 w-5 text-white/60" />
-              ) : (
-                <ChevronDown className="h-5 w-5 text-white/60" />
-              )}
-            </button>
+            </div>
 
             {/* Arc Timeline */}
             {expandedArc === arc.id && (
@@ -166,6 +188,17 @@ export const StoryArcTimeline = ({ storyArcs, dreams }: StoryArcTimelineProps) =
           </div>
         </div>
       </Card>
+
+      {/* Story Arc Video Modal */}
+      <AnimatePresence>
+        {selectedArcForVideo && (
+          <StoryArcVideoModal
+            arc={selectedArcForVideo}
+            userTier={userTier}
+            onClose={() => setSelectedArcForVideo(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

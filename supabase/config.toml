@@ -79,6 +79,9 @@ verify_jwt = true
 [functions.purchase-image-pack]
 verify_jwt = true
 
+[functions.generate-story-arc-video]
+verify_jwt = true
+
 [realtime]
 enabled = true
 ip_version = "ipv4"

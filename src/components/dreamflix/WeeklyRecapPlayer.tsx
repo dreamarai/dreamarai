@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Play, Pause, Volume2, VolumeX, Maximize, X, Film } from "lucide-react";
+import { Play, Pause, Volume2, VolumeX, Maximize, X, Film, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 interface WeeklyRecap {
   id: string;
@@ -22,8 +23,10 @@ interface WeeklyRecapPlayerProps {
 export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     // Sync video and audio playback
@@ -81,6 +84,45 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
       videoRef.current.currentTime = 0;
     }
     if (audioRef.current) audioRef.current.currentTime = 0;
+  };
+
+  const handleDownload = async () => {
+    if (!recap.video_url) {
+      toast({
+        title: "No video available",
+        description: "This recap doesn't have a video to download.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsDownloading(true);
+    try {
+      const response = await fetch(recap.video_url);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `dreamflix-recap-${format(new Date(recap.week_start), "yyyy-MM-dd")}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Download started",
+        description: "Your DreamFlix recap is downloading.",
+      });
+    } catch (error) {
+      console.error("Download error:", error);
+      toast({
+        title: "Download failed",
+        description: "Unable to download the video. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   if (recap.status === "insufficient_dreams") {
@@ -196,6 +238,15 @@ export const WeeklyRecapPlayer = ({ recap, onClose }: WeeklyRecapPlayerProps) =>
                 onClick={toggleMute}
               >
                 {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-white hover:bg-white/20"
+                onClick={handleDownload}
+                disabled={isDownloading}
+              >
+                <Download className={`h-5 w-5 ${isDownloading ? "animate-pulse" : ""}`} />
               </Button>
             </div>
             <div className="flex items-center gap-2">
