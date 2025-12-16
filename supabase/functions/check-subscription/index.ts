@@ -91,8 +91,14 @@ serve(async (req) => {
     if (subscriptions.data.length > 0) {
       hasActiveSub = true;
       const subscription = subscriptions.data[0];
-      subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
-      subscriptionStart = new Date(subscription.current_period_start * 1000).toISOString();
+      
+      // Safely convert timestamps with validation
+      if (subscription.current_period_end && typeof subscription.current_period_end === 'number') {
+        subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
+      }
+      if (subscription.current_period_start && typeof subscription.current_period_start === 'number') {
+        subscriptionStart = new Date(subscription.current_period_start * 1000).toISOString();
+      }
       
       // Get the price ID from the subscription
       const priceId = subscription.items.data[0]?.price?.id;
@@ -120,15 +126,17 @@ serve(async (req) => {
       });
 
       for (const sub of canceledSubs.data) {
-        const endDate = new Date(sub.current_period_end * 1000);
-        if (endDate > new Date()) {
-          // Subscription is canceled but still active until period end
-          hasActiveSub = true;
-          subscriptionEnd = endDate.toISOString();
-          const priceId = sub.items.data[0]?.price?.id;
-          subscriptionTier = priceId && PRICE_TO_TIER[priceId] ? PRICE_TO_TIER[priceId] : "premium";
-          logStep("Found canceled but still active subscription", { subscriptionTier, endDate: subscriptionEnd });
-          break;
+        if (sub.current_period_end && typeof sub.current_period_end === 'number') {
+          const endDate = new Date(sub.current_period_end * 1000);
+          if (endDate > new Date()) {
+            // Subscription is canceled but still active until period end
+            hasActiveSub = true;
+            subscriptionEnd = endDate.toISOString();
+            const priceId = sub.items.data[0]?.price?.id;
+            subscriptionTier = priceId && PRICE_TO_TIER[priceId] ? PRICE_TO_TIER[priceId] : "premium";
+            logStep("Found canceled but still active subscription", { subscriptionTier, endDate: subscriptionEnd });
+            break;
+          }
         }
       }
     }
