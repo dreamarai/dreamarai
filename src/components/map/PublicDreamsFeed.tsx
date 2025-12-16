@@ -40,10 +40,30 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
+  const [userCountry, setUserCountry] = useState<string | null>(null);
+
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setCurrentUserId(data.user?.id || null);
-    });
+    const fetchUserData = async () => {
+      const { data: authData } = await supabase.auth.getUser();
+      setCurrentUserId(authData.user?.id || null);
+      
+      if (authData.user?.id) {
+        // Try to get user's country from their most recent dream
+        const { data: recentDream } = await supabase
+          .from('dreams')
+          .select('country')
+          .eq('user_id', authData.user.id)
+          .not('country', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        
+        if (recentDream?.country) {
+          setUserCountry(recentDream.country);
+        }
+      }
+    };
+    fetchUserData();
   }, []);
 
   // Fetch user's tag preferences (most common + recent 24h)
@@ -322,7 +342,20 @@ const PublicDreamsFeed: React.FC<PublicDreamsFeedProps> = ({ countryFilter, onCo
           <Globe className="w-4 h-4" />
           Worldwide
         </button>
-        {countryFilter && (
+        {userCountry && (
+          <button
+            onClick={() => onCountryChange(userCountry)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+              countryFilter === userCountry
+                ? 'bg-primary text-primary-foreground' 
+                : 'bg-card/60 text-muted-foreground hover:bg-card'
+            }`}
+          >
+            <MapPin className="w-4 h-4" />
+            Local
+          </button>
+        )}
+        {countryFilter && countryFilter !== userCountry && (
           <button
             className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-primary text-primary-foreground"
           >
