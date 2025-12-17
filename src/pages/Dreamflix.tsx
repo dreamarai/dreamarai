@@ -224,8 +224,8 @@ const Dreamflix = () => {
     // Extract and group by tags
     const tagGroups: Record<string, { dreams: Dream[]; thumbnail: string | null }> = {};
 
-    // Get dreams where the user's face was inserted
-    const dreamsWithFace = dreamsList.filter(dream => dream.has_face === true);
+    // Get dreams where the user's face was inserted (use truthy check, not strict equality)
+    const dreamsWithFace = dreamsList.filter(dream => dream.has_face);
 
     dreamsList.forEach((dream) => {
       const tags = dream.tags || [];
@@ -258,7 +258,7 @@ const Dreamflix = () => {
         color: arcColors[index % arcColors.length],
       }));
 
-    // Create characters from user's saved faces
+    // Create characters from user's saved faces - link to dreams where face was used
     const charactersArray: RecurringElement[] = faces.map((face) => ({
       name: face.face_name || "You",
       count: dreamsWithFace.length,

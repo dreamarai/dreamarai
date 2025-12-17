@@ -82,6 +82,7 @@ const DreamResult = () => {
     emotion: string;
     tags: string[];
     title: string;
+    hasFace?: boolean;
     metadata?: {
       wordCount: number;
       dreamTypes: string[];
@@ -273,6 +274,7 @@ const DreamResult = () => {
         ai_image_url: dreamData.imageUrl,
         ai_image_url_original: dreamData.imageUrlOriginal,
         has_watermark: dreamData.hasWatermark,
+        has_face: dreamData.hasFace || false,
         is_public: isPublic,
         country: userCountry,
         // Enhanced analytics fields
@@ -398,6 +400,7 @@ const DreamResult = () => {
         ai_image_url_original: dreamData.imageUrlOriginal,
         ai_video_url: generatedVideoUrl || dreamData.videoUrl || null,
         has_watermark: dreamData.hasWatermark,
+        has_face: dreamData.hasFace || false,
         is_public: isPublic,
         country: userCountry,
         // Enhanced analytics fields
