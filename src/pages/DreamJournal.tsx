@@ -44,6 +44,7 @@ interface GenerationResult {
   tier: string;
   tags: string[];
   title: string;
+  hasFace: boolean;
 }
 
 const DreamJournal = () => {
@@ -295,6 +296,7 @@ const DreamJournal = () => {
           emotion: emotion.toString(),
           tags: generationResult.tags,
           title: generationResult.title,
+          hasFace: generationResult.hasFace,
         },
       });
       setGenerationResult(null);
@@ -474,6 +476,7 @@ const DreamJournal = () => {
         tier: data.tier,
         tags: tagsArray,
         title: finalTitle,
+        hasFace: insertFace && selectedFaces.length > 0,
       };
       
       setGenerationResult(result);
@@ -503,6 +506,7 @@ const DreamJournal = () => {
             emotion: emotion.toString(),
             tags: tagsArray,
             title: finalTitle,
+            hasFace: insertFace && selectedFaces.length > 0,
             // Enhanced metadata for result page
             metadata: {
               wordCount,
