@@ -264,6 +264,10 @@ const Index = () => {
             ].map((feature, index) => {
               const Icon = feature.icon;
               const isUltra = subscriptionTier === "ultra";
+              const isPremiumOrHigher = subscriptionTier === "premium" || subscriptionTier === "ultra";
+              // Dream Coach is available for premium+, Dreamflix is ultra only
+              const hasAccess = feature.path === "/dream-coach" ? isPremiumOrHigher : isUltra;
+              const lockLabel = feature.path === "/dream-coach" ? "Premium" : "Ultra Only";
               return (
                 <motion.div
                   key={feature.path}
@@ -274,15 +278,15 @@ const Index = () => {
                 >
                   <Card
                     className={`p-4 md:p-6 backdrop-blur-sm cursor-pointer transition-all group relative overflow-hidden h-full bg-card/80 border-border ${
-                      isUltra ? "hover:border-primary/50 hover:shadow-glow" : ""
+                      hasAccess ? "hover:border-primary/50 hover:shadow-glow" : ""
                     }`}
-                    onClick={() => isUltra ? navigate(feature.path) : navigate("/subscriptions")}
+                    onClick={() => hasAccess ? navigate(feature.path) : navigate("/subscriptions")}
                   >
-                    {/* Blur overlay for non-Ultra users */}
-                    {!isUltra && (
+                    {/* Blur overlay for users without access */}
+                    {!hasAccess && (
                       <div className="absolute inset-0 bg-background/60 backdrop-blur-sm z-10 flex flex-col items-center justify-center">
                         <Lock className="h-6 w-6 text-muted-foreground mb-2" />
-                        <span className="text-xs text-muted-foreground font-medium">Ultra Only</span>
+                        <span className="text-xs text-muted-foreground font-medium">{lockLabel}</span>
                       </div>
                     )}
                     <div className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-0 group-hover:opacity-10 transition-opacity`} />
