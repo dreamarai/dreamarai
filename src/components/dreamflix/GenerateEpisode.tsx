@@ -40,7 +40,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const isUltra = subscriptionTier === "ultra";
-  const freeVideosRemaining = 3;
+  const freeVideosRemaining = 3; // This would come from profile.free_videos_remaining
 
   const fetchDreams = useCallback(async (pageNum: number, search: string, reset: boolean = false) => {
     try {
@@ -361,7 +361,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
                   <p className="font-medium">Episode Cost</p>
                   {isUltra && freeVideosRemaining > 0 && (
                     <p className="text-xs text-white/60">
-                      {freeVideosRemaining} free videos remaining this week
+                      {freeVideosRemaining} free videos remaining this month
                     </p>
                   )}
                 </div>
