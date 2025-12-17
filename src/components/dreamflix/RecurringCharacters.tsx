@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Users, Eye } from "lucide-react";
+import { Users, Eye, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -30,11 +30,18 @@ export const RecurringCharacters = ({ characters }: RecurringCharactersProps) =>
     return (
       <div className="text-center py-16">
         <Users className="h-16 w-16 text-white/20 mx-auto mb-4" />
-        <h3 className="text-xl font-semibold mb-2">No Recurring Characters Yet</h3>
-        <p className="text-white/60 max-w-md mx-auto">
-          As you record more dreams, we'll identify characters that appear across multiple dreams.
-          These might be friends, strangers, mysterious figures, or even yourself!
+        <h3 className="text-xl font-semibold mb-2">No Characters Yet</h3>
+        <p className="text-white/60 max-w-md mx-auto mb-4">
+          Add your face in Profile settings to see yourself as a recurring character across your dreams!
         </p>
+        <Button 
+          variant="outline" 
+          className="border-primary text-primary hover:bg-primary/10"
+          onClick={() => window.location.href = "/profile"}
+        >
+          <Users className="h-4 w-4 mr-2" />
+          Add Your Face
+        </Button>
       </div>
     );
   }
@@ -123,16 +130,20 @@ export const RecurringCharacters = ({ characters }: RecurringCharactersProps) =>
       {/* Insight Card */}
       <Card className="bg-gradient-to-r from-violet-500/20 to-purple-500/20 border-violet-500/30 p-6 mt-8">
         <div className="flex items-start gap-4">
-          <Eye className="h-8 w-8 text-violet-400 flex-shrink-0" />
+          <Sparkles className="h-8 w-8 text-violet-400 flex-shrink-0" />
           <div>
-            <h3 className="font-semibold mb-2">Character Insight</h3>
+            <h3 className="font-semibold mb-2">Your Dream Presence</h3>
             <p className="text-sm text-white/80">
-              {characters.length > 0 && (
+              {characters.length > 0 && characters[0].count > 0 ? (
                 <>
-                  <strong>{characters[0].name}</strong> is your most recurring dream character, 
-                  appearing in {characters[0].count} dreams. Recurring characters often represent 
-                  aspects of yourself or important relationships in your waking life. 
-                  Pay attention to how you feel when they appear.
+                  <strong>{characters[0].name}</strong> appears in {characters[0].count} dreams where you've inserted your face. 
+                  Seeing yourself in your dreams can help with lucid dreaming and self-awareness. 
+                  Keep inserting your face to track your dream appearances!
+                </>
+              ) : (
+                <>
+                  You haven't inserted your face in any dreams yet. 
+                  Use the face insertion feature when generating dream images to see yourself in your dreams!
                 </>
               )}
             </p>
