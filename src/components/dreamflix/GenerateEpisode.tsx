@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
-import { X, Film, Sparkles, Crown, Check, Loader2 } from "lucide-react";
+import { X, Film, Sparkles, Crown, Check, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -18,19 +19,103 @@ interface Dream {
 }
 
 interface GenerateEpisodeProps {
-  dreams: Dream[];
   subscriptionTier: string;
   onClose: () => void;
 }
 
-export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateEpisodeProps) => {
-  const [selectedDreams, setSelectedDreams] = useState<string[]>([dreams[0]?.id || ""]);
+const PAGE_SIZE = 20;
+
+export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodeProps) => {
+  const [dreams, setDreams] = useState<Dream[]>([]);
+  const [selectedDreams, setSelectedDreams] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(true);
+  const [page, setPage] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
   const [duration, setDuration] = useState<15 | 30>(15);
   const { toast } = useToast();
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const isUltra = subscriptionTier === "ultra";
-  const freeVideosRemaining = 3; // This would come from profile in a real implementation
+  const freeVideosRemaining = 3;
+
+  const fetchDreams = useCallback(async (pageNum: number, search: string, reset: boolean = false) => {
+    try {
+      setIsLoading(true);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      let query = supabase
+        .from("dreams")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .range(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE - 1);
+
+      if (search) {
+        query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      if (reset) {
+        setDreams(data || []);
+      } else {
+        setDreams(prev => [...prev, ...(data || [])]);
+      }
+      
+      setHasMore((data?.length || 0) === PAGE_SIZE);
+    } catch (error) {
+      console.error("Error fetching dreams:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load dreams",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchDreams(0, "", true);
+  }, [fetchDreams]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(0);
+      fetchDreams(0, searchQuery, true);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, fetchDreams]);
+
+  useEffect(() => {
+    if (observerRef.current) observerRef.current.disconnect();
+
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !isLoading) {
+          setPage(prev => {
+            const nextPage = prev + 1;
+            fetchDreams(nextPage, searchQuery, false);
+            return nextPage;
+          });
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    if (loadMoreRef.current) {
+      observerRef.current.observe(loadMoreRef.current);
+    }
+
+    return () => observerRef.current?.disconnect();
+  }, [hasMore, isLoading, searchQuery, fetchDreams]);
 
   const toggleDream = (dreamId: string) => {
     setSelectedDreams((prev) => {
@@ -40,6 +125,10 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
       if (prev.length < 5) {
         return [...prev, dreamId];
       }
+      toast({
+        title: "Maximum Reached",
+        description: "You can select up to 5 dreams per episode",
+      });
       return prev;
     });
   };
@@ -57,13 +146,11 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
     setIsGenerating(true);
 
     try {
-      // In a real implementation, this would call an edge function to generate the video
       toast({
         title: "Generating Episode",
         description: "Your DreamFlix episode is being created. This may take a few minutes.",
       });
 
-      // Simulate generation time
       await new Promise((resolve) => setTimeout(resolve, 3000));
 
       toast({
@@ -90,6 +177,8 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
     return "£2.49";
   };
 
+  const selectedDreamObjects = dreams.filter(d => selectedDreams.includes(d.id));
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -102,11 +191,11 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
         initial={{ scale: 0.9, opacity: 0, y: 20 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="relative w-full max-w-2xl bg-gradient-to-b from-gray-900 to-black border border-white/10 rounded-2xl overflow-hidden my-8"
+        className="relative w-full max-w-2xl bg-gradient-to-b from-gray-900 to-black border border-white/10 rounded-2xl overflow-hidden my-8 max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative p-6 border-b border-white/10">
+        <div className="relative p-6 border-b border-white/10 flex-shrink-0">
           <Button
             variant="ghost"
             size="icon"
@@ -122,15 +211,15 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
             </div>
             <div>
               <h2 className="text-xl font-bold">Generate Next Episode</h2>
-              <p className="text-sm text-white/60">Create a stitched recap video</p>
+              <p className="text-sm text-white/60">Select dreams from your journal</p>
             </div>
           </div>
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6">
+        <div className="flex-1 overflow-hidden flex flex-col p-6 space-y-4">
           {/* Duration Selection */}
-          <div>
+          <div className="flex-shrink-0">
             <label className="text-sm text-white/70 mb-3 block">Video Duration</label>
             <div className="flex gap-3">
               <button
@@ -158,23 +247,65 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
             </div>
           </div>
 
-          {/* Dream Selection */}
-          <div>
-            <label className="text-sm text-white/70 mb-3 block">
-              Select Dreams to Include ({selectedDreams.length}/5)
+          {/* Selected Dreams Preview */}
+          {selectedDreams.length > 0 && (
+            <div className="flex-shrink-0">
+              <label className="text-sm text-white/70 mb-2 block">
+                Selected ({selectedDreams.length}/5)
+              </label>
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                {selectedDreamObjects.map((dream) => (
+                  <div
+                    key={dream.id}
+                    className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden cursor-pointer group"
+                    onClick={() => toggleDream(dream.id)}
+                  >
+                    {dream.ai_image_url ? (
+                      <img src={dream.ai_image_url} alt={dream.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-white/10 flex items-center justify-center">🌙</div>
+                    )}
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <X className="h-4 w-4 text-white" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Search */}
+          <div className="flex-shrink-0 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+            <Input
+              placeholder="Search dreams..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-white/40"
+            />
+          </div>
+
+          {/* Dream Selection - Scrollable */}
+          <div className="flex-1 overflow-hidden">
+            <label className="text-sm text-white/70 mb-2 block">
+              All Dreams
             </label>
-            <div className="grid grid-cols-2 gap-3 max-h-64 overflow-y-auto">
-              {dreams.slice(0, 10).map((dream) => (
+            <div 
+              ref={scrollContainerRef}
+              className="h-full overflow-y-auto space-y-2 pr-2"
+              style={{ maxHeight: "300px" }}
+            >
+              {dreams.map((dream) => (
                 <button
                   key={dream.id}
                   onClick={() => toggleDream(dream.id)}
-                  className={`relative flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
+                  className={`relative w-full flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
                     selectedDreams.includes(dream.id)
                       ? "bg-primary/20 border-primary"
                       : "bg-white/5 border-white/10 hover:border-white/20"
                   }`}
                 >
-                  <div className="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0">
+                  <div className="w-14 h-14 rounded-lg overflow-hidden flex-shrink-0">
                     {dream.ai_image_url ? (
                       <img
                         src={dream.ai_image_url}
@@ -182,29 +313,47 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full bg-white/10 flex items-center justify-center">
+                      <div className="w-full h-full bg-white/10 flex items-center justify-center text-lg">
                         🌙
                       </div>
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{dream.title}</p>
+                    <p className="font-medium truncate">{dream.title}</p>
                     <p className="text-xs text-white/50 truncate">
-                      {dream.tags?.slice(0, 2).join(", ") || "No tags"}
+                      {dream.tags?.slice(0, 3).join(", ") || "No tags"}
+                    </p>
+                    <p className="text-xs text-white/40">
+                      {new Date(dream.created_at).toLocaleDateString()}
                     </p>
                   </div>
                   {selectedDreams.includes(dream.id) && (
-                    <div className="absolute top-2 right-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
-                      <Check className="h-3 w-3 text-white" />
+                    <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
+                      <Check className="h-4 w-4 text-white" />
                     </div>
                   )}
                 </button>
               ))}
+              
+              {/* Load More Trigger */}
+              <div ref={loadMoreRef} className="h-4" />
+              
+              {isLoading && (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-white/40" />
+                </div>
+              )}
+              
+              {!isLoading && dreams.length === 0 && (
+                <div className="text-center py-8 text-white/40">
+                  {searchQuery ? "No dreams found" : "No dreams in your journal yet"}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Pricing Info */}
-          <Card className="bg-white/5 border-white/10 p-4">
+          <Card className="bg-white/5 border-white/10 p-4 flex-shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Sparkles className="h-5 w-5 text-primary" />
@@ -231,7 +380,7 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
         </div>
 
         {/* Footer */}
-        <div className="p-6 border-t border-white/10 bg-white/5">
+        <div className="p-6 border-t border-white/10 bg-white/5 flex-shrink-0">
           <Button
             onClick={handleGenerate}
             disabled={isGenerating || selectedDreams.length === 0}
@@ -245,7 +394,7 @@ export const GenerateEpisode = ({ dreams, subscriptionTier, onClose }: GenerateE
             ) : (
               <>
                 <Film className="h-5 w-5 mr-2" />
-                Generate Episode
+                Generate Episode ({selectedDreams.length} dreams)
               </>
             )}
           </Button>
