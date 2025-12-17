@@ -83,9 +83,8 @@ export const RecurringCharacters = ({ characters }: RecurringCharactersProps) =>
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-4">
-                  <h3 className="font-semibold text-lg">{character.name}</h3>
-                  <p className="text-sm text-white/70">{character.count} appearances</p>
+                <div className="absolute bottom-0 left-0 right-0 p-3">
+                  <p className="text-sm text-white/80 font-medium">{character.count} dreams</p>
                 </div>
               </div>
 
