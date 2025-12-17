@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
-import { X, Film, Sparkles, Crown, Check, Loader2, Search } from "lucide-react";
+import { X, Film, Sparkles, Crown, Check, Loader2, Search, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { usePlatform } from "@/hooks/usePlatform";
+import { IAP_PRODUCTS, purchaseProduct } from "@/lib/iap";
+import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
 
 interface Dream {
   id: string;
@@ -39,8 +42,16 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const { isNative, platform } = usePlatform();
 
   const isUltra = subscriptionTier === "ultra";
+  const isPremium = subscriptionTier === "premium";
+
+  // Get video price based on tier
+  const getVideoPrice = () => {
+    const tierConfig = SUBSCRIPTION_TIERS[subscriptionTier as keyof typeof SUBSCRIPTION_TIERS];
+    return tierConfig?.videoPrice ?? 2.99;
+  };
 
   // Fetch user's free videos remaining from profile
   useEffect(() => {
@@ -152,6 +163,63 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
     });
   };
 
+  const handleNativePurchase = async () => {
+    try {
+      // Get the appropriate IAP product based on tier
+      let productId: string;
+      if (isUltra) {
+        productId = platform === 'ios' ? IAP_PRODUCTS.videoUltra.ios : IAP_PRODUCTS.videoUltra.android;
+      } else if (isPremium) {
+        productId = platform === 'ios' ? IAP_PRODUCTS.videoPremium.ios : IAP_PRODUCTS.videoPremium.android;
+      } else {
+        productId = platform === 'ios' ? IAP_PRODUCTS.videoFree.ios : IAP_PRODUCTS.videoFree.android;
+      }
+
+      toast({
+        title: "Processing Purchase",
+        description: "Please complete the purchase in the app store...",
+      });
+
+      await purchaseProduct(productId);
+      return true;
+    } catch (error) {
+      console.error("Native purchase failed:", error);
+      toast({
+        title: "Purchase Failed",
+        description: "The purchase could not be completed. Please try again.",
+        variant: "destructive",
+      });
+      return false;
+    }
+  };
+
+  const handleWebPurchase = async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke("purchase-episode-video", {
+        body: {
+          dreamIds: selectedDreams,
+          duration,
+          subscriptionTier,
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.url) throw new Error("No checkout URL returned");
+
+      // Open Stripe checkout in new tab
+      window.open(data.url, "_blank");
+      return true;
+    } catch (error) {
+      console.error("Web purchase failed:", error);
+      toast({
+        title: "Purchase Failed",
+        description: "Could not start checkout. Please try again.",
+        variant: "destructive",
+      });
+      return false;
+    }
+  };
+
   const handleGenerate = async () => {
     if (selectedDreams.length === 0) {
       toast({
@@ -172,7 +240,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
       const usesFreeVideo = isUltra && freeVideosRemaining > 0;
 
       if (usesFreeVideo) {
-        // Decrement free_videos_remaining in profile
+        // Use free video - decrement count and generate
         const { error: updateError } = await supabase
           .from("profiles")
           .update({ free_videos_remaining: freeVideosRemaining - 1 })
@@ -180,29 +248,47 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
         if (updateError) throw updateError;
         setFreeVideosRemaining(prev => prev - 1);
+
+        toast({
+          title: "Generating Episode",
+          description: `Your free episode is being created. ${freeVideosRemaining - 1} free videos remaining this month.`,
+        });
+
+        // TODO: Call actual episode generation edge function here
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+
+        toast({
+          title: "Episode Queued",
+          description: "We'll notify you when your episode is ready to watch!",
+        });
+
+        onClose();
+      } else {
+        // Need to purchase - use appropriate payment method
+        if (isNative) {
+          const success = await handleNativePurchase();
+          if (success) {
+            toast({
+              title: "Purchase Complete",
+              description: "Generating your episode...",
+            });
+            // TODO: Trigger episode generation after successful purchase
+            onClose();
+          }
+        } else {
+          // Web - redirect to Stripe checkout
+          await handleWebPurchase();
+          toast({
+            title: "Complete Payment",
+            description: "Complete payment in the new tab to generate your episode.",
+          });
+        }
       }
-
-      toast({
-        title: "Generating Episode",
-        description: usesFreeVideo 
-          ? `Your free episode is being created. ${freeVideosRemaining - 1} free videos remaining this month.`
-          : "Your DreamFlix episode is being created. This may take a few minutes.",
-      });
-
-      // TODO: Call actual episode generation edge function here
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-
-      toast({
-        title: "Episode Queued",
-        description: "We'll notify you when your episode is ready to watch!",
-      });
-
-      onClose();
     } catch (error) {
       console.error("Error generating episode:", error);
       toast({
         title: "Generation Failed",
-        description: "There was an error generating your episode. Please try again.",
+        description: "There was an error. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -212,8 +298,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
   const getPrice = () => {
     if (isUltra && freeVideosRemaining > 0) return "Free";
-    if (isUltra) return "£1.49";
-    return "£2.49";
+    return `£${getVideoPrice().toFixed(2)}`;
   };
 
   const selectedDreamObjects = dreams.filter(d => selectedDreams.includes(d.id));
@@ -428,12 +513,17 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             {isGenerating ? (
               <>
                 <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                Generating...
+                {isUltra && freeVideosRemaining > 0 ? "Generating..." : "Processing..."}
+              </>
+            ) : isUltra && freeVideosRemaining > 0 ? (
+              <>
+                <Film className="h-5 w-5 mr-2" />
+                Generate Free Episode ({selectedDreams.length} dreams)
               </>
             ) : (
               <>
-                <Film className="h-5 w-5 mr-2" />
-                Generate Episode ({selectedDreams.length} dreams)
+                <CreditCard className="h-5 w-5 mr-2" />
+                Pay {getPrice()} & Generate ({selectedDreams.length} dreams)
               </>
             )}
           </Button>
