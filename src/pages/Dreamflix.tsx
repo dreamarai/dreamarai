@@ -218,57 +218,44 @@ const Dreamflix = () => {
   };
 
   const analyzeContent = (dreamsList: Dream[], faces: UserFace[]) => {
-    // Extract and group by tags for story arcs
-    const tagGroups: Record<string, Dream[]> = {};
-    const worldMap: Record<string, { count: number; dreams: Dream[]; thumbnail: string | null }> = {};
-
-    // World keywords
-    const worldKeywords = ["forest", "ocean", "city", "house", "room", "mountain", "beach", "sky", "space", "underwater", "cave", "garden", "desert", "island", "castle", "temple", "school", "office", "street"];
+    // Extract and group by tags
+    const tagGroups: Record<string, { dreams: Dream[]; thumbnail: string | null }> = {};
 
     // Get dreams where the user's face was inserted
     const dreamsWithFace = dreamsList.filter(dream => dream.has_face === true);
 
     dreamsList.forEach((dream) => {
       const tags = dream.tags || [];
-      const descLower = dream.description.toLowerCase();
       
-      // Group by tags for story arcs
+      // Group by tags - each tag is a potential "world"
       tags.forEach((tag) => {
-        if (!tagGroups[tag]) tagGroups[tag] = [];
-        tagGroups[tag].push(dream);
-      });
-
-      // Extract worlds from description
-      worldKeywords.forEach((keyword) => {
-        if (descLower.includes(keyword)) {
-          const key = keyword.charAt(0).toUpperCase() + keyword.slice(1);
-          if (!worldMap[key]) {
-            worldMap[key] = { count: 0, dreams: [], thumbnail: null };
-          }
-          worldMap[key].count++;
-          worldMap[key].dreams.push(dream);
-          if (!worldMap[key].thumbnail && dream.ai_image_url) {
-            worldMap[key].thumbnail = dream.ai_image_url;
-          }
+        if (!tagGroups[tag]) {
+          tagGroups[tag] = { dreams: [], thumbnail: null };
+        }
+        tagGroups[tag].dreams.push(dream);
+        if (!tagGroups[tag].thumbnail && dream.ai_image_url) {
+          tagGroups[tag].thumbnail = dream.ai_image_url;
         }
       });
     });
 
     // Create story arcs from recurring tags (2+ dreams)
     const arcColors = ["from-violet-600 to-purple-800", "from-blue-600 to-cyan-800", "from-rose-600 to-pink-800", "from-amber-600 to-orange-800", "from-emerald-600 to-teal-800"];
-    const arcs: StoryArc[] = Object.entries(tagGroups)
-      .filter(([_, dreams]) => dreams.length >= 2)
+    const sortedTags = Object.entries(tagGroups)
+      .filter(([_, data]) => data.dreams.length >= 2)
+      .sort((a, b) => b[1].dreams.length - a[1].dreams.length);
+    
+    const arcs: StoryArc[] = sortedTags
       .slice(0, 5)
-      .map(([tag, tagDreams], index) => ({
+      .map(([tag, data], index) => ({
         id: tag,
         name: `The ${tag.charAt(0).toUpperCase() + tag.slice(1)} Saga`,
         theme: tag,
-        dreams: tagDreams,
+        dreams: data.dreams,
         color: arcColors[index % arcColors.length],
       }));
 
     // Create characters from user's saved faces
-    // Each face becomes a character, with dreams being those where has_face is true
     const charactersArray: RecurringElement[] = faces.map((face) => ({
       name: face.face_name || "You",
       count: dreamsWithFace.length,
@@ -276,17 +263,16 @@ const Dreamflix = () => {
       thumbnail: face.face_image_url,
     }));
 
-    // Convert world map to array
-    const worldsArray: RecurringElement[] = Object.entries(worldMap)
-      .filter(([_, data]) => data.count >= 2)
+    // Create worlds from ALL tags (including those with 1 dream)
+    const worldsArray: RecurringElement[] = Object.entries(tagGroups)
       .map(([name, data]) => ({
-        name,
-        count: data.count,
+        name: name.charAt(0).toUpperCase() + name.slice(1),
+        count: data.dreams.length,
         dreams: data.dreams,
         thumbnail: data.thumbnail,
       }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+      .slice(0, 12);
 
     setStoryArcs(arcs);
     setCharacters(charactersArray);
