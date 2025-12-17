@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus } from "lucide-react";
+import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus, ScanFace } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -45,6 +45,7 @@ interface StoryArc {
 }
 
 interface RecurringElement {
+  key?: string;
   name: string;
   count: number;
   dreams: Dream[];
@@ -81,6 +82,7 @@ const Dreamflix = () => {
   const [userId, setUserId] = useState<string | null>(null);
   const [userFaces, setUserFaces] = useState<UserFace[]>([]);
   const [selectedArcForVideo, setSelectedArcForVideo] = useState<StoryArc | null>(null);
+  const [scanningFaces, setScanningFaces] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -224,12 +226,12 @@ const Dreamflix = () => {
     // Extract and group by tags
     const tagGroups: Record<string, { dreams: Dream[]; thumbnail: string | null }> = {};
 
-    // Get dreams where the user's face was inserted (use truthy check, not strict equality)
-    const dreamsWithFace = dreamsList.filter(dream => dream.has_face);
+    // Dreams marked as having the user's face inserted
+    const dreamsWithFace = dreamsList.filter((dream) => !!dream.has_face);
 
     dreamsList.forEach((dream) => {
       const tags = dream.tags || [];
-      
+
       // Group by tags - each tag is a potential "world"
       tags.forEach((tag) => {
         if (!tagGroups[tag]) {
@@ -243,23 +245,28 @@ const Dreamflix = () => {
     });
 
     // Create story arcs from recurring tags (2+ dreams)
-    const arcColors = ["from-violet-600 to-purple-800", "from-blue-600 to-cyan-800", "from-rose-600 to-pink-800", "from-amber-600 to-orange-800", "from-emerald-600 to-teal-800"];
+    const arcColors = [
+      "from-violet-600 to-purple-800",
+      "from-blue-600 to-cyan-800",
+      "from-rose-600 to-pink-800",
+      "from-amber-600 to-orange-800",
+      "from-emerald-600 to-teal-800",
+    ];
     const sortedTags = Object.entries(tagGroups)
       .filter(([_, data]) => data.dreams.length >= 2)
       .sort((a, b) => b[1].dreams.length - a[1].dreams.length);
-    
-    const arcs: StoryArc[] = sortedTags
-      .slice(0, 5)
-      .map(([tag, data], index) => ({
-        id: tag,
-        name: `The ${tag.charAt(0).toUpperCase() + tag.slice(1)} Saga`,
-        theme: tag,
-        dreams: data.dreams,
-        color: arcColors[index % arcColors.length],
-      }));
+
+    const arcs: StoryArc[] = sortedTags.slice(0, 5).map(([tag, data], index) => ({
+      id: tag,
+      name: `The ${tag.charAt(0).toUpperCase() + tag.slice(1)} Saga`,
+      theme: tag,
+      dreams: data.dreams,
+      color: arcColors[index % arcColors.length],
+    }));
 
     // Create characters from user's saved faces - link to dreams where face was used
     const charactersArray: RecurringElement[] = faces.map((face) => ({
+      key: face.id,
       name: face.face_name || "You",
       count: dreamsWithFace.length,
       dreams: dreamsWithFace,
@@ -296,7 +303,7 @@ const Dreamflix = () => {
       }
 
       // Check if user has enough dreams with images
-      const dreamsWithImages = dreams.filter(d => d.ai_image_url);
+      const dreamsWithImages = dreams.filter((d) => d.ai_image_url);
       if (dreamsWithImages.length < 3) {
         toast({
           title: "Not enough dreams",
@@ -330,18 +337,22 @@ const Dreamflix = () => {
         if (latestRecap?.status === "completed") {
           clearInterval(pollInterval);
           setGeneratingRecap(false);
-          setWeeklyRecaps(prev => [latestRecap, ...prev.filter(r => r.id !== latestRecap.id)]);
+          setWeeklyRecaps((prev) => [latestRecap, ...prev.filter((r) => r.id !== latestRecap.id)]);
           toast({
             title: "Your DreamFlix movie is ready! 🎬",
             description: "Tap to watch your cinematic dream recap.",
           });
           setSelectedWeeklyRecap(latestRecap);
-        } else if (latestRecap?.status === "failed" || latestRecap?.status === "insufficient_dreams" || latestRecap?.status === "no_images") {
+        } else if (
+          latestRecap?.status === "failed" ||
+          latestRecap?.status === "insufficient_dreams" ||
+          latestRecap?.status === "no_images"
+        ) {
           clearInterval(pollInterval);
           setGeneratingRecap(false);
           toast({
             title: "Couldn't generate recap",
-            description: latestRecap.narrative || "Please try again later.",
+            description: (latestRecap as any).narrative || "Please try again later.",
             variant: "destructive",
           });
         }
@@ -366,6 +377,38 @@ const Dreamflix = () => {
         variant: "destructive",
       });
       setGeneratingRecap(false);
+    }
+  };
+
+  const handleScanFaceDreams = async () => {
+    if (scanningFaces) return;
+    setScanningFaces(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("backfill-has-face", {
+        body: { limit: 60 },
+      });
+      if (error) throw error;
+
+      const updated = Number((data as any)?.updated ?? 0);
+      const scanned = Number((data as any)?.scanned ?? 0);
+
+      toast({
+        title: "Face scan complete",
+        description: updated > 0
+          ? `Marked ${updated} dream${updated === 1 ? "" : "s"} as face dreams (scanned ${scanned}).`
+          : `No face dreams detected (scanned ${scanned}).`,
+      });
+
+      // Refresh to update counts
+      await fetchData();
+    } catch (e: any) {
+      toast({
+        title: "Face scan failed",
+        description: e?.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setScanningFaces(false);
     }
   };
 
@@ -672,6 +715,31 @@ const Dreamflix = () => {
 
           {/* Characters Content */}
           <TabsContent value="characters" className="mt-6 pb-20">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-semibold">Recurring Characters</h2>
+                <p className="text-sm text-white/60">Based on dreams marked as having your face inserted.</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleScanFaceDreams}
+                disabled={scanningFaces}
+                className="border-primary/30 text-primary hover:bg-primary/10 gap-2"
+              >
+                {scanningFaces ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Scanning…
+                  </>
+                ) : (
+                  <>
+                    <ScanFace className="h-4 w-4" />
+                    Scan past dreams
+                  </>
+                )}
+              </Button>
+            </div>
             <RecurringCharacters characters={characters} />
           </TabsContent>
 
