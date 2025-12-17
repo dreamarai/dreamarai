@@ -82,6 +82,9 @@ verify_jwt = true
 [functions.generate-story-arc-video]
 verify_jwt = true
 
+[functions.reset-monthly-counters]
+verify_jwt = false
+
 [realtime]
 enabled = true
 ip_version = "ipv4"
