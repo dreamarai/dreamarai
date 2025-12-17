@@ -8,12 +8,15 @@ interface NotificationSettings {
   preWakeEnabled: boolean;
   dreamFadingEnabled: boolean;
   continueEnabled: boolean;
+  streakEnabled: boolean;
 }
 
 const NOTIFICATION_IDS = {
   PRE_WAKE: 1,
   DREAM_FADING: 2,
   CONTINUE_DREAM: 3,
+  STREAK_MILESTONE: 4,
+  FREE_FACE_EARNED: 5,
 };
 
 const PRE_WAKE_MESSAGES = [
@@ -32,6 +35,18 @@ const CONTINUE_MESSAGES = [
   { title: "Dream story paused", body: "Your dream story was paused — resume when ready." },
 ];
 
+const STREAK_MESSAGES: Record<number, { title: string; body: string }> = {
+  3: { title: "🔥 3-Day Streak!", body: "You've unlocked 1 free face insertion! Log a dream to keep it going." },
+  7: { title: "🔥 7-Day Streak!", body: "One week of dreaming! Your free face insertion awaits." },
+  14: { title: "🔥 2 Week Streak!", body: "Two weeks strong! Keep the dream alive for free rewards." },
+  30: { title: "🌟 30-Day Streak!", body: "A whole month of dream journaling! You're a dream master." },
+};
+
+const FREE_FACE_MESSAGES = [
+  { title: "🎁 Free Face Insertion!", body: "You've earned a free face insertion from your streak. Use it today!" },
+  { title: "✨ Reward Unlocked!", body: "Your streak earned you a free face insertion. Add yourself to a dream!" },
+];
+
 const getRandomMessage = (messages: { title: string; body: string }[]) => {
   return messages[Math.floor(Math.random() * messages.length)];
 };
@@ -44,6 +59,7 @@ export const useNotifications = () => {
     preWakeEnabled: true,
     dreamFadingEnabled: true,
     continueEnabled: true,
+    streakEnabled: true,
   });
   const [loading, setLoading] = useState(true);
 
@@ -244,6 +260,59 @@ export const useNotifications = () => {
     }
   }, [settings.continueEnabled, permissionGranted]);
 
+  // Show streak milestone notification (called immediately when streak is achieved)
+  const showStreakMilestoneNotification = useCallback(async (streakCount: number) => {
+    if (!settings.streakEnabled || !permissionGranted) return;
+
+    try {
+      const message = STREAK_MESSAGES[streakCount];
+      if (!message) return; // Only notify on specific milestones
+
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: NOTIFICATION_IDS.STREAK_MILESTONE,
+          title: message.title,
+          body: message.body,
+          schedule: {
+            at: new Date(Date.now() + 1000), // Show in 1 second
+            allowWhileIdle: true,
+          },
+          extra: { type: "streak_milestone", streakCount },
+        }],
+      });
+
+      console.log("Streak milestone notification scheduled for streak:", streakCount);
+    } catch (error) {
+      console.error("Error scheduling streak milestone notification:", error);
+    }
+  }, [settings.streakEnabled, permissionGranted]);
+
+  // Show free face insertion earned notification (for free users at 3+ day streak)
+  const showFreeFaceEarnedNotification = useCallback(async () => {
+    if (!settings.streakEnabled || !permissionGranted) return;
+
+    try {
+      const message = getRandomMessage(FREE_FACE_MESSAGES);
+
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: NOTIFICATION_IDS.FREE_FACE_EARNED,
+          title: message.title,
+          body: message.body,
+          schedule: {
+            at: new Date(Date.now() + 2000), // Show in 2 seconds (after streak notification)
+            allowWhileIdle: true,
+          },
+          extra: { type: "free_face_earned" },
+        }],
+      });
+
+      console.log("Free face earned notification scheduled");
+    } catch (error) {
+      console.error("Error scheduling free face earned notification:", error);
+    }
+  }, [settings.streakEnabled, permissionGranted]);
+
   // Enable notifications
   const enableNotifications = useCallback(async () => {
     const granted = await requestPermissions();
@@ -296,6 +365,9 @@ export const useNotifications = () => {
           } else if (type === "continue_dream") {
             // Navigate to dreams list
             window.location.href = "/dreams";
+          } else if (type === "streak_milestone" || type === "free_face_earned") {
+            // Navigate to journal to use the free face
+            window.location.href = "/journal";
           }
         });
       } catch (error) {
@@ -319,5 +391,7 @@ export const useNotifications = () => {
     saveWakeTime,
     updateSettings,
     scheduleContinueDreamNotification,
+    showStreakMilestoneNotification,
+    showFreeFaceEarnedNotification,
   };
 };
