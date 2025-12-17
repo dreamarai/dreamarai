@@ -677,7 +677,6 @@ const Dreamflix = () => {
         <AnimatePresence>
           {showGenerateModal && (
             <GenerateEpisode 
-              dreams={dreams}
               subscriptionTier={subscriptionTier}
               onClose={() => setShowGenerateModal(false)}
             />
