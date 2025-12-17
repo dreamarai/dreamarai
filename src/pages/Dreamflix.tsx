@@ -25,6 +25,13 @@ interface Dream {
   tags: string[] | null;
   emotion: string | null;
   created_at: string;
+  has_face?: boolean | null;
+}
+
+interface UserFace {
+  id: string;
+  face_name: string | null;
+  face_image_url: string;
 }
 
 interface StoryArc {
@@ -70,6 +77,7 @@ const Dreamflix = () => {
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [activeTab, setActiveTab] = useState("hub");
   const [userId, setUserId] = useState<string | null>(null);
+  const [userFaces, setUserFaces] = useState<UserFace[]>([]);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -90,7 +98,7 @@ const Dreamflix = () => {
     }
 
     return () => observer.disconnect();
-  }, [hasMore, loadingMore, loading, dreams.length]);
+  }, [hasMore, loadingMore, loading, dreams.length, userFaces]);
 
   useEffect(() => {
     fetchData();
@@ -130,7 +138,7 @@ const Dreamflix = () => {
       // Fetch initial page of dreams
       const { data: dreamsData, error } = await supabase
         .from("dreams")
-        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at, has_face")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .range(0, DREAMS_PER_PAGE - 1);
@@ -140,6 +148,15 @@ const Dreamflix = () => {
       const fetchedDreams = dreamsData || [];
       setDreams(fetchedDreams);
       setHasMore(fetchedDreams.length === DREAMS_PER_PAGE);
+      
+      // Fetch user's saved faces for recurring characters
+      const { data: facesData } = await supabase
+        .from("user_faces")
+        .select("id, face_name, face_image_url")
+        .eq("user_id", user.id);
+      
+      const faces = facesData || [];
+      setUserFaces(faces);
       
       // Fetch weekly recaps
       const { data: recapsData } = await supabase
@@ -157,8 +174,8 @@ const Dreamflix = () => {
         setSelectedWeeklyRecap(latestCompletedRecap);
       }
       
-      // Analyze dreams and extract story arcs, characters, worlds
-      analyzeContent(fetchedDreams);
+      // Analyze dreams and extract story arcs, characters (using user faces), worlds
+      analyzeContent(fetchedDreams, faces);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -174,7 +191,7 @@ const Dreamflix = () => {
       const startIndex = dreams.length;
       const { data: moreDreams, error } = await supabase
         .from("dreams")
-        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at, has_face")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .range(startIndex, startIndex + DREAMS_PER_PAGE - 1);
@@ -186,8 +203,8 @@ const Dreamflix = () => {
       setDreams(allDreams);
       setHasMore(newDreams.length === DREAMS_PER_PAGE);
       
-      // Re-analyze with all dreams
-      analyzeContent(allDreams);
+      // Re-analyze with all dreams using stored userFaces
+      analyzeContent(allDreams, userFaces);
     } catch (error) {
       console.error("Error loading more dreams:", error);
       toast({
@@ -200,16 +217,16 @@ const Dreamflix = () => {
     }
   };
 
-  const analyzeContent = (dreamsList: Dream[]) => {
+  const analyzeContent = (dreamsList: Dream[], faces: UserFace[]) => {
     // Extract and group by tags for story arcs
     const tagGroups: Record<string, Dream[]> = {};
-    const characterMap: Record<string, { count: number; dreams: Dream[]; thumbnail: string | null }> = {};
     const worldMap: Record<string, { count: number; dreams: Dream[]; thumbnail: string | null }> = {};
 
-    // Character keywords
-    const characterKeywords = ["person", "man", "woman", "child", "friend", "stranger", "figure", "shadow", "creature", "animal", "being", "spirit", "ghost", "guardian", "monster", "angel", "demon"];
     // World keywords
     const worldKeywords = ["forest", "ocean", "city", "house", "room", "mountain", "beach", "sky", "space", "underwater", "cave", "garden", "desert", "island", "castle", "temple", "school", "office", "street"];
+
+    // Get dreams where the user's face was inserted
+    const dreamsWithFace = dreamsList.filter(dream => dream.has_face === true);
 
     dreamsList.forEach((dream) => {
       const tags = dream.tags || [];
@@ -219,21 +236,6 @@ const Dreamflix = () => {
       tags.forEach((tag) => {
         if (!tagGroups[tag]) tagGroups[tag] = [];
         tagGroups[tag].push(dream);
-      });
-
-      // Extract characters from description
-      characterKeywords.forEach((keyword) => {
-        if (descLower.includes(keyword)) {
-          const key = keyword.charAt(0).toUpperCase() + keyword.slice(1);
-          if (!characterMap[key]) {
-            characterMap[key] = { count: 0, dreams: [], thumbnail: null };
-          }
-          characterMap[key].count++;
-          characterMap[key].dreams.push(dream);
-          if (!characterMap[key].thumbnail && dream.ai_image_url) {
-            characterMap[key].thumbnail = dream.ai_image_url;
-          }
-        }
       });
 
       // Extract worlds from description
@@ -252,7 +254,7 @@ const Dreamflix = () => {
       });
     });
 
-    // Create story arcs from recurring tags (3+ dreams)
+    // Create story arcs from recurring tags (2+ dreams)
     const arcColors = ["from-violet-600 to-purple-800", "from-blue-600 to-cyan-800", "from-rose-600 to-pink-800", "from-amber-600 to-orange-800", "from-emerald-600 to-teal-800"];
     const arcs: StoryArc[] = Object.entries(tagGroups)
       .filter(([_, dreams]) => dreams.length >= 2)
@@ -265,17 +267,14 @@ const Dreamflix = () => {
         color: arcColors[index % arcColors.length],
       }));
 
-    // Convert character map to array
-    const charactersArray: RecurringElement[] = Object.entries(characterMap)
-      .filter(([_, data]) => data.count >= 2)
-      .map(([name, data]) => ({
-        name,
-        count: data.count,
-        dreams: data.dreams,
-        thumbnail: data.thumbnail,
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+    // Create characters from user's saved faces
+    // Each face becomes a character, with dreams being those where has_face is true
+    const charactersArray: RecurringElement[] = faces.map((face) => ({
+      name: face.face_name || "You",
+      count: dreamsWithFace.length,
+      dreams: dreamsWithFace,
+      thumbnail: face.face_image_url,
+    }));
 
     // Convert world map to array
     const worldsArray: RecurringElement[] = Object.entries(worldMap)
