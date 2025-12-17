@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Play, Plus, Clock, Film, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { format } from "date-fns";
 
 interface Dream {
@@ -179,7 +180,7 @@ export const ContinueWatching = ({
             <Film className="h-5 w-5 text-primary" />
             Previous Weekly Recaps
           </h3>
-          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+          <HorizontalScroll className="pb-2">
             {weeklyRecaps
               .filter(r => r.status === "completed")
               .slice(1, 5)
@@ -208,7 +209,7 @@ export const ContinueWatching = ({
                   </Card>
                 </motion.div>
               ))}
-          </div>
+          </HorizontalScroll>
         </div>
       )}
 
@@ -216,7 +217,7 @@ export const ContinueWatching = ({
       {recentDreams.length > 1 && (
         <div>
           <h3 className="text-lg font-semibold mb-4 text-white/90">Previously on Your Dream Series</h3>
-          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+          <HorizontalScroll className="pb-2">
             {recentDreams.slice(1).map((dream, index) => (
               <motion.div
                 key={dream.id}
@@ -257,7 +258,7 @@ export const ContinueWatching = ({
                 </Card>
               </motion.div>
             ))}
-          </div>
+          </HorizontalScroll>
         </div>
       )}
     </section>

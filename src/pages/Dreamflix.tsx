@@ -6,6 +6,7 @@ import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Cro
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { useToast } from "@/hooks/use-toast";
 import { ContinueWatching } from "@/components/dreamflix/ContinueWatching";
 import { StoryArcTimeline } from "@/components/dreamflix/StoryArcTimeline";
@@ -562,8 +563,8 @@ const Dreamflix = () => {
                       View All
                     </Button>
                   </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2">
-                    {characters.slice(0, 4).map((char) => (
+                  <HorizontalScroll gap="gap-3" className="pb-2">
+                    {characters.slice(0, 6).map((char) => (
                       <div 
                         key={char.name}
                         className="flex-shrink-0 text-center cursor-pointer"
@@ -580,7 +581,7 @@ const Dreamflix = () => {
                         <p className="text-xs text-white/40">{char.count}x</p>
                       </div>
                     ))}
-                  </div>
+                  </HorizontalScroll>
                 </section>
               )}
 
@@ -600,8 +601,8 @@ const Dreamflix = () => {
                       View All
                     </Button>
                   </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2">
-                    {worlds.slice(0, 4).map((world) => (
+                  <HorizontalScroll gap="gap-3" className="pb-2">
+                    {worlds.slice(0, 6).map((world) => (
                       <div 
                         key={world.name}
                         className="flex-shrink-0 text-center cursor-pointer"
@@ -618,7 +619,7 @@ const Dreamflix = () => {
                         <p className="text-xs text-white/40">{world.count}x</p>
                       </div>
                     ))}
-                  </div>
+                  </HorizontalScroll>
                 </section>
               )}
             </div>
