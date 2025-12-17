@@ -45,7 +45,7 @@ const DreamResult = () => {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const { isNative, isIOS } = usePlatform();
-  const { scheduleContinueDreamNotification, settings } = useNotifications();
+  const { scheduleContinueDreamNotification, showStreakMilestoneNotification, showFreeFaceEarnedNotification, settings } = useNotifications();
   const { trackShare, trackVideoGenerated, trackDreamCreated } = useDreamAnalytics();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
@@ -428,6 +428,30 @@ const DreamResult = () => {
       // Schedule "continue your dream" notification for 24h later
       if (settings.enabled && settings.continueEnabled) {
         scheduleContinueDreamNotification(new Date());
+      }
+
+      // Check for streak milestones and free face notifications (for free users)
+      if (userTier === "free" && settings.enabled) {
+        // Fetch updated profile to get new streak count
+        const { data: updatedProfile } = await supabase
+          .from("profiles")
+          .select("dream_streak_count, streak_face_insertions")
+          .eq("id", user.id)
+          .single();
+
+        if (updatedProfile) {
+          const newStreak = updatedProfile.dream_streak_count || 0;
+          
+          // Check for milestone notifications (3, 7, 14, 30 days)
+          if ([3, 7, 14, 30].includes(newStreak)) {
+            showStreakMilestoneNotification(newStreak);
+          }
+
+          // If streak just reached 3+ and earned a free face insertion
+          if (newStreak >= 3 && updatedProfile.streak_face_insertions === 1) {
+            showFreeFaceEarnedNotification();
+          }
+        }
       }
 
       toast({

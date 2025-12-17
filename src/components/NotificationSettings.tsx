@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Bell, Clock, Moon, Sparkles, AlertCircle } from "lucide-react";
+import { Bell, Clock, Moon, Sparkles, AlertCircle, Flame, Gift } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { toast } from "sonner";
 
@@ -155,12 +155,36 @@ export const NotificationSettings = () => {
             disabled={!settings.enabled}
           />
         </div>
+
+        <div className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
+          <div className="flex items-center gap-3">
+            <Flame className="h-4 w-4 text-orange-500" />
+            <div>
+              <p className="text-sm font-medium">Streak Milestones</p>
+              <p className="text-xs text-muted-foreground">
+                Celebrate your dream streak
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={settings.streakEnabled}
+            onCheckedChange={(checked) => updateSettings({ streakEnabled: checked })}
+            disabled={!settings.enabled}
+          />
+        </div>
       </div>
 
       {/* Info box */}
       <div className="mt-4 p-3 bg-primary/10 border border-primary/20 rounded-lg">
         <p className="text-xs text-muted-foreground">
           💡 <strong>Why the timing?</strong> Research shows we forget 50% of dreams within 5 minutes of waking and 90% within 10 minutes. Capturing them early preserves the memory.
+        </p>
+      </div>
+
+      {/* Streak info for free users */}
+      <div className="mt-3 p-3 bg-orange-500/10 border border-orange-500/20 rounded-lg">
+        <p className="text-xs text-muted-foreground">
+          🔥 <strong>Free users:</strong> Log dreams for 3+ consecutive days to earn 1 free face insertion daily! You'll get notified when you unlock this reward.
         </p>
       </div>
     </Card>
