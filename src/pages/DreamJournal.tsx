@@ -727,7 +727,7 @@ const DreamJournal = () => {
                   placeholder="Your recorded dream will appear here, or type manually..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 min-h-[200px]"
+                  className="mt-1 min-h-[200px] scrollbar-hide"
                 />
                 <DreamDetailMeter description={description} />
               </div>
