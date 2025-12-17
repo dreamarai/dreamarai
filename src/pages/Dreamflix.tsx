@@ -14,6 +14,7 @@ import { RecurringWorlds } from "@/components/dreamflix/RecurringWorlds";
 import { WatchRecap } from "@/components/dreamflix/WatchRecap";
 import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
 import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
+import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import logo from "@/assets/logo.png";
 
 interface Dream {
@@ -78,6 +79,7 @@ const Dreamflix = () => {
   const [activeTab, setActiveTab] = useState("hub");
   const [userId, setUserId] = useState<string | null>(null);
   const [userFaces, setUserFaces] = useState<UserFace[]>([]);
+  const [selectedArcForVideo, setSelectedArcForVideo] = useState<StoryArc | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -489,12 +491,52 @@ const Dreamflix = () => {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       whileHover={{ scale: 1.02 }}
-                      className="cursor-pointer"
-                      onClick={() => setActiveTab("timeline")}
                     >
-                      <Card className={`bg-gradient-to-br ${arc.color} border-0 p-5 h-32 flex flex-col justify-between`}>
-                        <h3 className="font-semibold text-white">{arc.name}</h3>
-                        <p className="text-sm text-white/70">{arc.dreams.length} episodes</p>
+                      <Card className="bg-white/5 border-white/10 overflow-hidden">
+                        {/* Episode Thumbnails Grid */}
+                        <div className="grid grid-cols-3 gap-0.5 h-28">
+                          {arc.dreams.slice(0, 3).map((dream, idx) => (
+                            <div key={dream.id} className="relative overflow-hidden">
+                              {dream.ai_image_url ? (
+                                <img 
+                                  src={dream.ai_image_url} 
+                                  alt={dream.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className={`w-full h-full bg-gradient-to-br ${arc.color} flex items-center justify-center`}>
+                                  <span className="text-2xl opacity-50">🌙</span>
+                                </div>
+                              )}
+                              {idx === 2 && arc.dreams.length > 3 && (
+                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                  <span className="text-white font-semibold">+{arc.dreams.length - 3}</span>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        {/* Arc Info & Actions */}
+                        <div className="p-4">
+                          <div className="flex items-start justify-between mb-3">
+                            <div>
+                              <h3 className="font-semibold text-white">{arc.name}</h3>
+                              <p className="text-sm text-white/60">{arc.dreams.length} episodes • {arc.theme}</p>
+                            </div>
+                            <div className={`w-3 h-3 rounded-full bg-gradient-to-r ${arc.color}`} />
+                          </div>
+                          <Button
+                            size="sm"
+                            className="w-full bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 gap-2"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedArcForVideo(arc);
+                            }}
+                          >
+                            <Film className="h-4 w-4" />
+                            Create Trailer
+                          </Button>
+                        </div>
                       </Card>
                     </motion.div>
                   ))}
@@ -664,6 +706,17 @@ const Dreamflix = () => {
             <GenerateEpisode 
               subscriptionTier={subscriptionTier}
               onClose={() => setShowGenerateModal(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Story Arc Video Modal */}
+        <AnimatePresence>
+          {selectedArcForVideo && (
+            <StoryArcVideoModal
+              arc={selectedArcForVideo}
+              userTier={subscriptionTier}
+              onClose={() => setSelectedArcForVideo(null)}
             />
           )}
         </AnimatePresence>
