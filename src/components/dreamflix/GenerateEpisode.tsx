@@ -34,13 +34,32 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [duration, setDuration] = useState<15 | 30>(15);
+  const [freeVideosRemaining, setFreeVideosRemaining] = useState<number>(0);
   const { toast } = useToast();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const isUltra = subscriptionTier === "ultra";
-  const freeVideosRemaining = 3; // This would come from profile.free_videos_remaining
+
+  // Fetch user's free videos remaining from profile
+  useEffect(() => {
+    const fetchProfile = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("free_videos_remaining")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profile) {
+        setFreeVideosRemaining(profile.free_videos_remaining ?? 0);
+      }
+    };
+    fetchProfile();
+  }, []);
 
   const fetchDreams = useCallback(async (pageNum: number, search: string, reset: boolean = false) => {
     try {
@@ -146,11 +165,31 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
     setIsGenerating(true);
 
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      // Check if Ultra user can use free video
+      const usesFreeVideo = isUltra && freeVideosRemaining > 0;
+
+      if (usesFreeVideo) {
+        // Decrement free_videos_remaining in profile
+        const { error: updateError } = await supabase
+          .from("profiles")
+          .update({ free_videos_remaining: freeVideosRemaining - 1 })
+          .eq("id", user.id);
+
+        if (updateError) throw updateError;
+        setFreeVideosRemaining(prev => prev - 1);
+      }
+
       toast({
         title: "Generating Episode",
-        description: "Your DreamFlix episode is being created. This may take a few minutes.",
+        description: usesFreeVideo 
+          ? `Your free episode is being created. ${freeVideosRemaining - 1} free videos remaining this month.`
+          : "Your DreamFlix episode is being created. This may take a few minutes.",
       });
 
+      // TODO: Call actual episode generation edge function here
       await new Promise((resolve) => setTimeout(resolve, 3000));
 
       toast({
