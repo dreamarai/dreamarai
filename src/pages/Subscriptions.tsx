@@ -806,36 +806,61 @@ const Subscriptions = () => {
                 </h3>
                 <p className="text-sm text-muted-foreground">Buy image packs anytime - no subscription required</p>
               </div>
-              <Button 
-                onClick={() => setShowImagePackModal(true)}
-                className="bg-primary hover:bg-primary/90"
-              >
-                <Zap className="mr-2 h-4 w-4" />
-                Buy Images
-              </Button>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="p-3 rounded-lg bg-card/50 border border-border">
                 <p className="font-medium">Single</p>
                 <p className="text-2xl font-bold text-primary">£0.24</p>
-                <p className="text-xs text-muted-foreground">1 image</p>
+                <p className="text-xs text-muted-foreground mb-2">1 image</p>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="w-full"
+                  onClick={() => setShowImagePackModal(true)}
+                >
+                  Buy
+                </Button>
               </div>
               <div className="p-3 rounded-lg bg-secondary/10 border border-secondary/30 relative">
                 <Badge className="absolute -top-2 -right-2 bg-secondary text-xs">Popular</Badge>
                 <p className="font-medium">Impulse Pack</p>
                 <p className="text-2xl font-bold text-primary">£0.99</p>
-                <p className="text-xs text-muted-foreground">10 images</p>
+                <p className="text-xs text-muted-foreground mb-2">10 images</p>
+                <Button 
+                  size="sm" 
+                  variant="secondary" 
+                  className="w-full"
+                  onClick={() => setShowImagePackModal(true)}
+                >
+                  Buy
+                </Button>
               </div>
               <div className="p-3 rounded-lg bg-card/50 border border-border">
                 <p className="font-medium">Value Pack</p>
                 <p className="text-2xl font-bold text-primary">£1.99</p>
-                <p className="text-xs text-muted-foreground">25 images</p>
+                <p className="text-xs text-muted-foreground mb-2">25 images</p>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="w-full"
+                  onClick={() => setShowImagePackModal(true)}
+                >
+                  Buy
+                </Button>
               </div>
               <div className="p-3 rounded-lg bg-primary/10 border border-primary/30 relative">
                 <Badge className="absolute -top-2 -right-2 bg-primary text-xs">Best Value</Badge>
                 <p className="font-medium">Power Pack</p>
                 <p className="text-2xl font-bold text-primary">£3.99</p>
-                <p className="text-xs text-muted-foreground">60 images</p>
+                <p className="text-xs text-muted-foreground mb-2">60 images</p>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="w-full border-primary/50 hover:bg-primary/10"
+                  onClick={() => setShowImagePackModal(true)}
+                >
+                  Buy
+                </Button>
               </div>
             </div>
           </Card>
