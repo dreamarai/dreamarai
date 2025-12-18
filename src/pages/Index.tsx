@@ -289,6 +289,14 @@ const Index = () => {
                       </div>
                     )}
                     <div className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-0 group-hover:opacity-10 transition-opacity`} />
+                    {/* Free tier indicator for Dream Coach */}
+                    {feature.path === "/dream-coach" && subscriptionTier === "free" && (
+                      <div className="absolute top-2 right-2 z-20">
+                        <span className="text-[10px] font-medium bg-primary/20 text-primary px-2 py-0.5 rounded-full">
+                          3 free/month
+                        </span>
+                      </div>
+                    )}
                     <div className="relative">
                       <div className={`bg-gradient-to-br ${feature.gradient} p-3 rounded-lg w-fit mb-4 group-hover:scale-110 transition-transform`}>
                         <Icon className="h-6 w-6 text-white" />
