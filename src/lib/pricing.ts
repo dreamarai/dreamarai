@@ -224,7 +224,7 @@ export const IMAGE_PACKS = {
     images: 10,
     price: 0.99,
     priceId: STRIPE_PRICES.IMAGE_PACK_10,
-    iapProductId: "com.dreamarai.image.pack.10",
+    iapProductId: "com.dreamarai.image.pack.essential",
     popular: true,
   },
   value: {
