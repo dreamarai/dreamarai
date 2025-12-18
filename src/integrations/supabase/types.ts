@@ -372,6 +372,7 @@ export type Database = {
           ethnicity: string | null
           extra_images: number | null
           face_feature_unlocked: boolean | null
+          face_pack_expires_at: string | null
           first_name: string | null
           free_videos_remaining: number | null
           has_ads: boolean | null
@@ -405,6 +406,7 @@ export type Database = {
           ethnicity?: string | null
           extra_images?: number | null
           face_feature_unlocked?: boolean | null
+          face_pack_expires_at?: string | null
           first_name?: string | null
           free_videos_remaining?: number | null
           has_ads?: boolean | null
@@ -438,6 +440,7 @@ export type Database = {
           ethnicity?: string | null
           extra_images?: number | null
           face_feature_unlocked?: boolean | null
+          face_pack_expires_at?: string | null
           first_name?: string | null
           free_videos_remaining?: number | null
           has_ads?: boolean | null
