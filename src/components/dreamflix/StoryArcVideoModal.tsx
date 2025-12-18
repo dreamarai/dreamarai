@@ -106,8 +106,17 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
       if (error) throw error;
 
       if (data?.url) {
-        // Redirect to Stripe checkout
-        window.location.href = data.url;
+        // Open Stripe checkout in new tab to preserve session
+        const opened = window.open(data.url, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          window.location.href = data.url;
+        } else {
+          toast({
+            title: "Checkout opened",
+            description: "Complete your purchase in the new tab",
+          });
+        }
+        setIsPurchasing(false);
       } else {
         // Payment processed, generate video
         toast({

@@ -210,7 +210,12 @@ const DreamCoach = () => {
       if (error) throw error;
 
       if (data?.url) {
-        window.location.href = data.url;
+        const opened = window.open(data.url, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          window.location.href = data.url;
+        } else {
+          toast.success("Checkout opened in new tab");
+        }
       }
     } catch (error) {
       console.error("Purchase error:", error);
