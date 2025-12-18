@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import {
   RefreshCw,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Lock,
   CreditCard
 } from "lucide-react";
@@ -66,6 +68,45 @@ const DreamCoach = () => {
     lucid: true,
     dreamflix: true,
   });
+  
+  // Scroll state for Apple-style arrows
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkScrollButtons = () => {
+    const el = scrollRef.current;
+    if (el) {
+      setCanScrollLeft(el.scrollLeft > 0);
+      setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 1);
+    }
+  };
+
+  useEffect(() => {
+    checkScrollButtons();
+    const el = scrollRef.current;
+    if (el) {
+      el.addEventListener("scroll", checkScrollButtons);
+      window.addEventListener("resize", checkScrollButtons);
+      const timer = setTimeout(checkScrollButtons, 100);
+      return () => {
+        el.removeEventListener("scroll", checkScrollButtons);
+        window.removeEventListener("resize", checkScrollButtons);
+        clearTimeout(timer);
+      };
+    }
+  }, [dreams]);
+
+  const scroll = (direction: "left" | "right") => {
+    const el = scrollRef.current;
+    if (el) {
+      const scrollAmount = el.clientWidth * 0.8;
+      el.scrollBy({
+        left: direction === "left" ? -scrollAmount : scrollAmount,
+        behavior: "smooth",
+      });
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session: currentSession } }) => {
@@ -315,22 +356,59 @@ const DreamCoach = () => {
             className="mb-6"
           >
             <p className="text-sm text-muted-foreground mb-2">Select a dream to analyze:</p>
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-              {dreams.map((dream) => (
-                <Button
-                  key={dream.id}
-                  variant={selectedDream?.id === dream.id ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleDreamSelect(dream)}
-                  className={`whitespace-nowrap ${
-                    selectedDream?.id === dream.id 
-                      ? "bg-primary text-primary-foreground" 
-                      : "bg-card/50 border-border/50"
-                  }`}
-                >
-                  {dream.title.length > 20 ? `${dream.title.slice(0, 20)}...` : dream.title}
-                </Button>
-              ))}
+            <div className="relative">
+              {/* Left Arrow */}
+              <AnimatePresence>
+                {canScrollLeft && (
+                  <motion.button
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    onClick={() => scroll("left")}
+                    className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-background/80 backdrop-blur-sm border border-border/50 flex items-center justify-center shadow-lg hover:bg-background hover:scale-105 transition-all duration-200"
+                    aria-label="Scroll left"
+                  >
+                    <ChevronLeft className="h-4 w-4 text-foreground" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              <div
+                ref={scrollRef}
+                className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide scroll-smooth px-1"
+              >
+                {dreams.map((dream) => (
+                  <Button
+                    key={dream.id}
+                    variant={selectedDream?.id === dream.id ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleDreamSelect(dream)}
+                    className={`whitespace-nowrap flex-shrink-0 ${
+                      selectedDream?.id === dream.id 
+                        ? "bg-primary text-primary-foreground" 
+                        : "bg-card/50 border-border/50"
+                    }`}
+                  >
+                    {dream.title.length > 20 ? `${dream.title.slice(0, 20)}...` : dream.title}
+                  </Button>
+                ))}
+              </div>
+
+              {/* Right Arrow */}
+              <AnimatePresence>
+                {canScrollRight && (
+                  <motion.button
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    onClick={() => scroll("right")}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-background/80 backdrop-blur-sm border border-border/50 flex items-center justify-center shadow-lg hover:bg-background hover:scale-105 transition-all duration-200"
+                    aria-label="Scroll right"
+                  >
+                    <ChevronRight className="h-4 w-4 text-foreground" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
           </motion.div>
         )}
