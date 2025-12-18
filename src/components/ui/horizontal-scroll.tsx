@@ -50,25 +50,24 @@ export const HorizontalScroll = ({ children, className, gap = "gap-4" }: Horizon
 
   return (
     <div className="relative group">
-      {/* Left Arrow */}
-      <button
-        onClick={() => scroll("left")}
-        className={cn(
-          "absolute left-0 top-1/2 -translate-y-1/2 z-10",
-          "w-10 h-10 rounded-full",
-          "bg-white/10 backdrop-blur-md border border-white/20",
-          "flex items-center justify-center",
-          "transition-all duration-300",
-          "hover:bg-white/20 hover:scale-110",
-          "shadow-lg shadow-black/20",
-          canScrollLeft 
-            ? "opacity-0 group-hover:opacity-100" 
-            : "opacity-0 pointer-events-none"
-        )}
-        aria-label="Scroll left"
-      >
-        <ChevronLeft className="h-5 w-5 text-white" />
-      </button>
+      {/* Left Arrow - Apple style */}
+      {canScrollLeft && (
+        <button
+          onClick={() => scroll("left")}
+          className={cn(
+            "absolute left-0 top-1/2 -translate-y-1/2 z-10",
+            "w-8 h-8 rounded-full",
+            "bg-background/80 backdrop-blur-sm border border-border/50",
+            "flex items-center justify-center",
+            "transition-all duration-200",
+            "hover:bg-background hover:scale-105",
+            "shadow-lg"
+          )}
+          aria-label="Scroll left"
+        >
+          <ChevronLeft className="h-4 w-4 text-foreground" />
+        </button>
+      )}
 
       {/* Scroll Container */}
       <div
@@ -79,51 +78,28 @@ export const HorizontalScroll = ({ children, className, gap = "gap-4" }: Horizon
           gap,
           className
         )}
-        style={{
-          scrollbarWidth: "none",
-          msOverflowStyle: "none",
-        }}
       >
         {children}
       </div>
 
-      {/* Right Arrow */}
-      <button
-        onClick={() => scroll("right")}
-        className={cn(
-          "absolute right-0 top-1/2 -translate-y-1/2 z-10",
-          "w-10 h-10 rounded-full",
-          "bg-white/10 backdrop-blur-md border border-white/20",
-          "flex items-center justify-center",
-          "transition-all duration-300",
-          "hover:bg-white/20 hover:scale-110",
-          "shadow-lg shadow-black/20",
-          canScrollRight 
-            ? "opacity-0 group-hover:opacity-100" 
-            : "opacity-0 pointer-events-none"
-        )}
-        aria-label="Scroll right"
-      >
-        <ChevronRight className="h-5 w-5 text-white" />
-      </button>
-
-      {/* Gradient fade edges */}
-      <div 
-        className={cn(
-          "absolute left-0 top-0 bottom-0 w-8 pointer-events-none",
-          "bg-gradient-to-r from-black to-transparent",
-          canScrollLeft ? "opacity-100" : "opacity-0",
-          "transition-opacity duration-300"
-        )} 
-      />
-      <div 
-        className={cn(
-          "absolute right-0 top-0 bottom-0 w-8 pointer-events-none",
-          "bg-gradient-to-l from-black to-transparent",
-          canScrollRight ? "opacity-100" : "opacity-0",
-          "transition-opacity duration-300"
-        )} 
-      />
+      {/* Right Arrow - Apple style */}
+      {canScrollRight && (
+        <button
+          onClick={() => scroll("right")}
+          className={cn(
+            "absolute right-0 top-1/2 -translate-y-1/2 z-10",
+            "w-8 h-8 rounded-full",
+            "bg-background/80 backdrop-blur-sm border border-border/50",
+            "flex items-center justify-center",
+            "transition-all duration-200",
+            "hover:bg-background hover:scale-105",
+            "shadow-lg"
+          )}
+          aria-label="Scroll right"
+        >
+          <ChevronRight className="h-4 w-4 text-foreground" />
+        </button>
+      )}
     </div>
   );
 };
