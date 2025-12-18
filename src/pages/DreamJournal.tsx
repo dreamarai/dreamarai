@@ -77,6 +77,7 @@ const DreamJournal = () => {
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
   const [hasPaidFace, setHasPaidFace] = useState(false);
   const [showBuyExtraDream, setShowBuyExtraDream] = useState(false);
+  const [showBuyMoreFaces, setShowBuyMoreFaces] = useState(false);
   const [streakData, setStreakData] = useState({
     streakCount: 0,
     streakFaceInsertions: 0,
@@ -192,6 +193,59 @@ const DreamJournal = () => {
     navigate("/subscriptions");
   };
 
+  const handleBuyMoreFaces = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        navigate("/auth");
+        return;
+      }
+
+      if (isNative) {
+        // Native in-app purchase
+        const result = await purchaseProduct(isIOS ? "com.dreamarai.face.insertion" : "com.dreamarai.face.insertion");
+        if (result) {
+          setHasPaidFace(true);
+          setInsertFace(true);
+          setShowBuyMoreFaces(false);
+          toast({
+            title: "Face insertion unlocked!",
+            description: "You can now add faces to your dreams",
+          });
+        }
+      } else {
+        // Web Stripe checkout
+        const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+          body: { 
+            priceId: BOLT_ONS.faceInsertion.priceId,
+            dreamId: "pending",
+            boltOnType: "face_insertion",
+          },
+        });
+
+        if (error) throw error;
+
+        if (data?.url) {
+          // Store current state and redirect
+          sessionStorage.setItem("pendingDream", JSON.stringify({
+            description,
+            emotion,
+            imageStyle,
+            selectedFaces,
+          }));
+          window.location.href = data.url.replace("dream/pending", "journal") + "&face_paid=true";
+        }
+      }
+    } catch (error) {
+      console.error("Payment error:", error);
+      toast({
+        title: "Purchase failed",
+        description: "Could not complete purchase",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Calculate Premium face insertions remaining (3 per day)
   const premiumFaceInsertionsRemaining = userTier === "premium" ? Math.max(0, 3 - dailyFaceInsertionsUsed) : 0;
   
@@ -203,9 +257,15 @@ const DreamJournal = () => {
     }
     
     // Premium tier gets 3 free face insertions per day
-    if (userTier === "premium" && premiumFaceInsertionsRemaining > 0) {
-      setInsertFace(checked);
-      return;
+    if (userTier === "premium") {
+      if (premiumFaceInsertionsRemaining > 0) {
+        setInsertFace(checked);
+        return;
+      } else if (checked) {
+        // Show buy more faces popup
+        setShowBuyMoreFaces(true);
+        return;
+      }
     }
     
     // If already paid for this session or feature unlocked
@@ -898,6 +958,50 @@ const DreamJournal = () => {
         userTier={userTier}
         onPurchaseSuccess={() => checkUserTier()}
       />
+
+      {/* Buy More Faces Modal for Premium Users */}
+      <Dialog open={showBuyMoreFaces} onOpenChange={setShowBuyMoreFaces}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              Daily Faces Used Up
+            </DialogTitle>
+            <DialogDescription>
+              You've used all 3 free face insertions for today. Your allowance resets at midnight.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="p-4 bg-primary/10 border border-primary/20 rounded-lg">
+              <p className="text-sm text-foreground mb-2">
+                <strong>Want to add more faces now?</strong>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Purchase an additional face insertion for £0.99 to continue creating dreams with your face today.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Button 
+                onClick={handleBuyMoreFaces}
+                className="w-full bg-primary hover:bg-primary/90"
+              >
+                <Users className="mr-2 h-4 w-4" />
+                Buy Face Insertion - £0.99
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => setShowBuyMoreFaces(false)}
+                className="w-full"
+              >
+                Wait Until Midnight
+              </Button>
+            </div>
+            <p className="text-xs text-center text-muted-foreground">
+              💡 Upgrade to Ultra for unlimited face insertions
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };
