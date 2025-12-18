@@ -267,8 +267,8 @@ serve(async (req) => {
     } else if (style === "cartoon") {
       stylePrompt = `Bold cartoon illustration style, vibrant saturated colors, clean lines, exaggerated features, playful and expressive, ${emotionDesc}. Modern cartoon art with thick outlines and flat colors.`;
     } else {
-      // Default: animated (Disney/Pixar dreamy style)
-      stylePrompt = `Beautiful artistic animated illustration in Pixar/Disney style, dreamy and ethereal, soft glowing lighting, magical atmosphere, whimsical and fantastical, ${emotionDesc}. High quality digital art with painterly textures.`;
+      // Default: animated (Disney/Pixar dreamy fairy-tale style)
+      stylePrompt = `Enchanting Disney animated fairy-tale style, magical dreamscape with soft painterly brushstrokes, ethereal glowing light, luminescent colors, whimsical and fantastical atmosphere like a Disney animated film, ${emotionDesc}. Dreamy soft-focus background, delicate details, fairytale storybook illustration quality, NOT cartoon style - elegant and graceful like classic Disney animation with rich textures and depth.`;
     }
     
     // Build the prompt based on whether we have faces
