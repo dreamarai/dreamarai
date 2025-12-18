@@ -264,10 +264,9 @@ const Index = () => {
             ].map((feature, index) => {
               const Icon = feature.icon;
               const isUltra = subscriptionTier === "ultra";
-              const isPremiumOrHigher = subscriptionTier === "premium" || subscriptionTier === "ultra";
-              // Dream Coach is available for premium+, Dreamflix is ultra only
-              const hasAccess = feature.path === "/dream-coach" ? isPremiumOrHigher : isUltra;
-              const lockLabel = feature.path === "/dream-coach" ? "Premium" : "Ultra Only";
+              // Dream Coach is available for all users (free gets 3/month), Dreamflix is ultra only
+              const hasAccess = feature.path === "/dream-coach" ? true : isUltra;
+              const lockLabel = "Ultra Only";
               return (
                 <motion.div
                   key={feature.path}
