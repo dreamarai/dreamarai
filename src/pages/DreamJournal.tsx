@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
-import { BOLT_ONS, FACE_PACKS } from "@/lib/pricing";
+import { BOLT_ONS, FACE_PACKS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import {
   Select,
   SelectContent,
@@ -1146,9 +1146,26 @@ const DreamJournal = () => {
               Cancel
             </Button>
 
-            <p className="text-xs text-center text-muted-foreground">
-              💡 Upgrade to Ultra for unlimited face insertions
-            </p>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">or go unlimited</span>
+              </div>
+            </div>
+
+            <Button 
+              variant="secondary"
+              onClick={() => {
+                setShowBuyMoreFaces(false);
+                navigate("/subscriptions?plan=ultra");
+              }}
+              className="w-full"
+            >
+              <Sparkles className="mr-2 h-4 w-4" />
+              Upgrade to Ultra - £{SUBSCRIPTION_TIERS.ultra.monthlyPrice}/month
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
