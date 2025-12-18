@@ -24,7 +24,7 @@ export const STRIPE_PRICES = {
   
   // Image packs
   IMAGE_SINGLE: "price_1SdKMyApqtTDRZX8A0hPfhQh", // £0.24 (single image)
-  IMAGE_PACK_10: "price_1SdKNAApqtTDRZX84aSDNB3s", // £0.99 (Impulse Pack - 10 images)
+  IMAGE_PACK_10: "price_1SdKNAApqtTDRZX84aSDNB3s", // £0.99 (Essential Pack - 10 images)
   IMAGE_PACK_25: "price_1SdKNLApqtTDRZX8li6GKwmD", // £1.99 (Value Pack - 25 images)
   IMAGE_PACK_60: "price_1SdKNuApqtTDRZX8bXhucxiv", // £3.99 (Power Pack - 60 images)
 };
@@ -218,8 +218,8 @@ export const IMAGE_PACKS = {
     priceId: STRIPE_PRICES.IMAGE_SINGLE,
     iapProductId: "com.dreamarai.image.single",
   },
-  impulse: {
-    name: "Impulse Pack",
+  essential: {
+    name: "Essential Pack",
     description: "10 dream images",
     images: 10,
     price: 0.99,
