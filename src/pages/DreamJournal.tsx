@@ -22,7 +22,14 @@ import { Badge } from "@/components/ui/badge";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
-import { BOLT_ONS } from "@/lib/pricing";
+import { BOLT_ONS, FACE_PACKS } from "@/lib/pricing";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
 import { triggerPurchaseConfetti } from "@/lib/confetti";
 import {
@@ -79,6 +86,7 @@ const DreamJournal = () => {
   const [showBuyExtraDream, setShowBuyExtraDream] = useState(false);
   const [showBuyMoreFaces, setShowBuyMoreFaces] = useState(false);
   const [isCreatingFaceCheckout, setIsCreatingFaceCheckout] = useState(false);
+  const [selectedFacePack, setSelectedFacePack] = useState<string>("");
   const [streakData, setStreakData] = useState({
     streakCount: 0,
     streakFaceInsertions: 0,
@@ -251,6 +259,63 @@ const DreamJournal = () => {
       toast({
         title: "Checkout opened",
         description: "Stripe checkout opened in a new tab. Complete payment to unlock more faces.",
+      });
+    } catch (error) {
+      console.error("Payment error:", error);
+      toast({
+        title: "Purchase failed",
+        description: "Could not open Stripe checkout",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCreatingFaceCheckout(false);
+    }
+  };
+
+  const handleBuyFacePack = async (packKey: string) => {
+    if (isCreatingFaceCheckout) return;
+
+    const pack = FACE_PACKS[packKey as keyof typeof FACE_PACKS];
+    if (!pack) return;
+
+    try {
+      setIsCreatingFaceCheckout(true);
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        navigate("/auth");
+        return;
+      }
+
+      // Web Stripe checkout for face pack
+      const { data, error } = await supabase.functions.invoke("purchase-face-pack", {
+        body: {
+          priceId: pack.priceId,
+          packType: packKey,
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.url) throw new Error("No checkout URL returned");
+
+      // Store current state so we can restore after returning from Stripe
+      sessionStorage.setItem(
+        "pendingDream",
+        JSON.stringify({ description, emotion, imageStyle, selectedFaces })
+      );
+
+      // Open in new tab
+      const opened = window.open(data.url, "_blank", "noopener,noreferrer");
+      if (!opened) {
+        window.location.href = data.url;
+        return;
+      }
+
+      setShowBuyMoreFaces(false);
+      setSelectedFacePack("");
+      toast({
+        title: "Checkout opened",
+        description: `${pack.name} checkout opened in a new tab.`,
       });
     } catch (error) {
       console.error("Payment error:", error);
@@ -978,52 +1043,109 @@ const DreamJournal = () => {
       />
 
       {/* Buy More Faces Modal for Premium Users */}
-      <Dialog open={showBuyMoreFaces} onOpenChange={setShowBuyMoreFaces}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog open={showBuyMoreFaces} onOpenChange={(open) => {
+        setShowBuyMoreFaces(open);
+        if (!open) setSelectedFacePack("");
+      }}>
+        <DialogContent className="sm:max-w-md bg-card">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
-              Daily Faces Used Up
+              Need More Face Insertions
             </DialogTitle>
             <DialogDescription>
-              You've used all 3 free face insertions for today. Your allowance resets at midnight.
+              {userTier === "premium" 
+                ? "You've used all 3 free face insertions for today."
+                : "Purchase face insertions to add your face to dream images."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="p-4 bg-primary/10 border border-primary/20 rounded-lg">
-              <p className="text-sm text-foreground mb-2">
-                <strong>Want to add more faces now?</strong>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Purchase an additional face insertion for £0.99 to continue creating dreams with your face today.
-              </p>
+            {/* Face Pack Selector */}
+            <div className="space-y-3">
+              <Label className="text-sm font-medium">Choose a Package</Label>
+              <Select value={selectedFacePack} onValueChange={setSelectedFacePack}>
+                <SelectTrigger className="w-full bg-background">
+                  <SelectValue placeholder="Select a face pack..." />
+                </SelectTrigger>
+                <SelectContent className="bg-card z-50">
+                  <SelectItem value="day">
+                    <div className="flex justify-between items-center w-full gap-4">
+                      <span>Day Pass (24 hours)</span>
+                      <span className="text-primary font-semibold">£{FACE_PACKS.day.price.toFixed(2)}</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="week">
+                    <div className="flex justify-between items-center w-full gap-4">
+                      <span>Week Pass (7 days) ⭐</span>
+                      <span className="text-primary font-semibold">£{FACE_PACKS.week.price.toFixed(2)}</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="month">
+                    <div className="flex justify-between items-center w-full gap-4">
+                      <span>Month Pass (30 days)</span>
+                      <span className="text-primary font-semibold">£{FACE_PACKS.month.price.toFixed(2)}</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              {selectedFacePack && (
+                <Button 
+                  onClick={() => handleBuyFacePack(selectedFacePack)}
+                  disabled={isCreatingFaceCheckout}
+                  className="w-full bg-primary hover:bg-primary/90"
+                >
+                  {isCreatingFaceCheckout ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Opening checkout...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="mr-2 h-4 w-4" />
+                      Buy {FACE_PACKS[selectedFacePack as keyof typeof FACE_PACKS]?.name} - £{FACE_PACKS[selectedFacePack as keyof typeof FACE_PACKS]?.price.toFixed(2)}
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
-            <div className="flex flex-col gap-2">
-              <Button 
-                onClick={handleBuyMoreFaces}
-                disabled={isCreatingFaceCheckout}
-                className="w-full bg-primary hover:bg-primary/90"
-              >
-                {isCreatingFaceCheckout ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Opening checkout...
-                  </>
-                ) : (
-                  <>
-                    <Users className="mr-2 h-4 w-4" />
-                    Buy Face Insertion - £0.99
-                  </>
-                )}
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => setShowBuyMoreFaces(false)}
-                className="w-full"
-              >
-                Wait Until Midnight
-              </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">or</span>
+              </div>
             </div>
+
+            {/* Single Face Button */}
+            <Button 
+              variant="outline"
+              onClick={handleBuyMoreFaces}
+              disabled={isCreatingFaceCheckout}
+              className="w-full"
+            >
+              {isCreatingFaceCheckout && !selectedFacePack ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Opening checkout...
+                </>
+              ) : (
+                <>
+                  <Users className="mr-2 h-4 w-4" />
+                  Buy Single Face - £{FACE_PACKS.single.price.toFixed(2)}
+                </>
+              )}
+            </Button>
+
+            <Button 
+              variant="ghost" 
+              onClick={() => setShowBuyMoreFaces(false)}
+              className="w-full text-muted-foreground"
+            >
+              Cancel
+            </Button>
+
             <p className="text-xs text-center text-muted-foreground">
               💡 Upgrade to Ultra for unlimited face insertions
             </p>
