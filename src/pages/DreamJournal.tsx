@@ -363,62 +363,9 @@ const DreamJournal = () => {
       return;
     }
     
-    // Need to pay for face insertion
+    // Free tier needs to purchase - show the buy more faces modal with options
     if (checked) {
-      toast({
-        title: "Unlock Face Insertion",
-        description: "Add faces to your dreams for £0.99",
-      });
-
-      try {
-        if (isNative) {
-          // Native in-app purchase
-          const result = await purchaseProduct(isIOS ? "com.dreamarai.face.insertion" : "com.dreamarai.face.insertion");
-          if (result) {
-            setHasPaidFace(true);
-            setInsertFace(true);
-            toast({
-              title: "Feature unlocked!",
-              description: "You can now add faces to your dreams",
-            });
-          }
-        } else {
-          // Web Stripe checkout
-          const { data: { session } } = await supabase.auth.getSession();
-          if (!session) {
-            navigate("/auth");
-            return;
-          }
-          
-          const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
-            body: { 
-              priceId: BOLT_ONS.faceInsertionSingle.priceId,
-              dreamId: "pending", // Will be created after payment
-              boltOnType: "face_insertion",
-            },
-          });
-
-          if (error) throw error;
-
-          if (data?.url) {
-            // Store current state and redirect
-            sessionStorage.setItem("pendingDream", JSON.stringify({
-              description,
-              emotion,
-              imageStyle,
-              selectedFaces,
-            }));
-            window.location.href = data.url.replace("dream/pending", "journal") + "&face_paid=true";
-          }
-        }
-      } catch (error) {
-        console.error("Payment error:", error);
-        toast({
-          title: "Purchase failed",
-          description: "Could not complete purchase",
-          variant: "destructive",
-        });
-      }
+      setShowBuyMoreFaces(true);
     }
   };
 
@@ -1042,7 +989,7 @@ const DreamJournal = () => {
         onPurchaseSuccess={() => checkUserTier()}
       />
 
-      {/* Buy More Faces Modal for Premium Users */}
+      {/* Buy More Faces Modal for Free/Premium Users */}
       <Dialog open={showBuyMoreFaces} onOpenChange={(open) => {
         setShowBuyMoreFaces(open);
         if (!open) setSelectedFacePack("");
@@ -1051,12 +998,12 @@ const DreamJournal = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
-              Need More Face Insertions
+              {userTier === "premium" ? "Need More Face Insertions" : "Unlock Face Insertions"}
             </DialogTitle>
             <DialogDescription>
               {userTier === "premium" 
                 ? "You've used all 3 free face insertions for today."
-                : "Purchase face insertions to add your face to dream images."}
+                : "Add your face to dream images with a face pack or single purchase."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
