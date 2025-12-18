@@ -950,7 +950,7 @@ const Subscriptions = () => {
 
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">Pay-Per-Use Pricing</h3>
-            <p className="text-sm text-muted-foreground mb-4">All videos are cinematic quality with real motion (Replicate AI)</p>
+            <p className="text-sm text-muted-foreground mb-4">All videos are cinematic quality with real motion</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
