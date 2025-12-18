@@ -226,14 +226,17 @@ const DreamJournal = () => {
         if (error) throw error;
 
         if (data?.url) {
-          // Store current state and redirect
+          // Store current state and redirect to Stripe
           sessionStorage.setItem("pendingDream", JSON.stringify({
             description,
             emotion,
             imageStyle,
             selectedFaces,
           }));
-          window.location.href = data.url.replace("dream/pending", "journal") + "&face_paid=true";
+          // Open Stripe checkout in same window
+          window.location.href = data.url;
+        } else {
+          throw new Error("No checkout URL returned");
         }
       }
     } catch (error) {
