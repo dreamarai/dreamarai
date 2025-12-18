@@ -33,6 +33,14 @@ const IMAGE_PACK_PRICES: Record<string, number> = {
   "price_1SdKNuApqtTDRZX8bXhucxiv": 60, // Power Pack
 };
 
+// Face pack price IDs to duration in hours
+const FACE_PACK_DURATIONS: Record<string, number | null> = {
+  "price_1SfkcRApqtTDRZX8iKmmB5Zs": null, // Single - no duration, just unlock feature
+  "price_1SfkcbApqtTDRZX8CRQD3VlX": 24,   // Day pass - 24 hours
+  "price_1SfkcsApqtTDRZX8THAhNBtC": 168,  // Week pass - 7 days
+  "price_1SfkdRApqtTDRZX8AmOo3ZV6": 720,  // Month pass - 30 days
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -299,25 +307,75 @@ serve(async (req) => {
           metadata: session.metadata
         });
 
-        // Only handle one-time payments (image packs)
+        // Only handle one-time payments (image packs, face packs)
         if (session.mode !== "payment") {
           logStep("Not a payment session, skipping");
           break;
         }
 
-        const purchaseType = session.metadata?.purchaseType;
-        if (purchaseType !== "image_pack") {
-          logStep("Not an image pack purchase, skipping");
-          break;
-        }
-
-        const userId = session.metadata?.userId;
-        const imageCountFromMeta = session.metadata?.imageCount;
+        const purchaseType = session.metadata?.purchase_type || session.metadata?.purchaseType;
+        const userId = session.metadata?.user_id || session.metadata?.userId;
 
         if (!userId) {
           logStep("No userId in metadata");
           break;
         }
+
+        // Handle face pack purchases
+        if (purchaseType === "face_pack") {
+          const packType = session.metadata?.pack_type;
+          const durationHoursStr = session.metadata?.duration_hours;
+          
+          logStep("Processing face pack purchase", { userId, packType, durationHoursStr });
+
+          // Get line items to determine face pack type from price
+          const lineItems = await stripe.checkout.sessions.listLineItems(session.id);
+          const priceId = lineItems.data[0]?.price?.id;
+          
+          let durationHours: number | null = null;
+          if (priceId && FACE_PACK_DURATIONS[priceId] !== undefined) {
+            durationHours = FACE_PACK_DURATIONS[priceId];
+          } else if (durationHoursStr && durationHoursStr !== "single") {
+            durationHours = parseInt(durationHoursStr, 10);
+          }
+
+          if (durationHours === null) {
+            // Single face insertion purchase - just unlock feature
+            logStep("Single face insertion purchased, unlocking feature", { userId });
+            await supabase
+              .from("profiles")
+              .update({ 
+                face_feature_unlocked: true,
+                streak_face_insertions: 1  // Give them 1 use
+              })
+              .eq("id", userId);
+          } else {
+            // Time-limited face pack - set expiry
+            const expiresAt = new Date();
+            expiresAt.setHours(expiresAt.getHours() + durationHours);
+            
+            logStep("Face pack purchased, setting expiry", { userId, expiresAt: expiresAt.toISOString(), durationHours });
+            
+            await supabase
+              .from("profiles")
+              .update({ 
+                face_pack_expires_at: expiresAt.toISOString(),
+                face_feature_unlocked: true
+              })
+              .eq("id", userId);
+          }
+
+          logStep("Face pack purchase successful", { userId, packType });
+          break;
+        }
+
+        // Handle image pack purchases
+        if (purchaseType !== "image_pack") {
+          logStep("Unknown purchase type, skipping", { purchaseType });
+          break;
+        }
+
+        const imageCountFromMeta = session.metadata?.imageCount;
 
         // Get line items to determine image count from price
         const lineItems = await stripe.checkout.sessions.listLineItems(session.id);

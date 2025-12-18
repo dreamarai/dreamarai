@@ -13,8 +13,13 @@ export const STRIPE_PRICES = {
   VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £2.49 (for premium tier)
   VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for ultra tier)
   
+  // Face insertion bolt-ons
+  FACE_INSERTION_SINGLE: "price_1SfkcRApqtTDRZX8iKmmB5Zs", // £0.49 (single face insertion)
+  FACE_PACK_DAY: "price_1SfkcbApqtTDRZX8CRQD3VlX", // £1.99 (unlimited for 24 hours)
+  FACE_PACK_WEEK: "price_1SfkcsApqtTDRZX8THAhNBtC", // £2.99 (unlimited for 7 days)
+  FACE_PACK_MONTH: "price_1SfkdRApqtTDRZX8AmOo3ZV6", // £5.99 (unlimited for 30 days)
+  
   // Other bolt-ons
-  FACE_INSERTION: "price_1Sa1riApqtTDRZX8IARUDpoO", // £0.99 (pay-per-face for free tier)
   DREAM_COACH_ANALYSIS: "price_1Se1mdApqtTDRZX8WtRmYP5f", // £0.99 (single analysis for free tier)
   
   // Image packs
@@ -53,8 +58,8 @@ export const SUBSCRIPTION_TIERS = {
     },
     videoPriceId: STRIPE_PRICES.VIDEO_FREE,
     videoPrice: 2.99,
-    facePriceId: STRIPE_PRICES.FACE_INSERTION,
-    facePrice: 0.99,
+    facePriceId: STRIPE_PRICES.FACE_INSERTION_SINGLE,
+    facePrice: 0.49,
   },
   premium: {
     name: "Premium",
@@ -150,11 +155,11 @@ export const BOLT_ONS = {
     priceId: STRIPE_PRICES.VIDEO_ULTRA,
     tier: "ultra",
   },
-  faceInsertion: {
-    name: "Add Your Face",
+  faceInsertionSingle: {
+    name: "Single Face Insertion",
     description: "Insert your face into this dream image",
-    price: 0.99,
-    priceId: STRIPE_PRICES.FACE_INSERTION,
+    price: 0.49,
+    priceId: STRIPE_PRICES.FACE_INSERTION_SINGLE,
     tier: "free",
   },
   dreamCoachAnalysis: {
@@ -163,6 +168,43 @@ export const BOLT_ONS = {
     price: 0.99,
     priceId: STRIPE_PRICES.DREAM_COACH_ANALYSIS,
     tier: "free",
+  },
+};
+
+// Face pack configurations
+export const FACE_PACKS = {
+  single: {
+    name: "Single",
+    description: "One face insertion",
+    price: 0.49,
+    priceId: STRIPE_PRICES.FACE_INSERTION_SINGLE,
+    duration: null,
+  },
+  day: {
+    name: "Day Pass",
+    description: "Unlimited face insertions for 24 hours",
+    price: 1.99,
+    priceId: STRIPE_PRICES.FACE_PACK_DAY,
+    duration: "day",
+    hours: 24,
+  },
+  week: {
+    name: "Week Pass",
+    description: "Unlimited face insertions for 7 days",
+    price: 2.99,
+    priceId: STRIPE_PRICES.FACE_PACK_WEEK,
+    duration: "week",
+    hours: 168,
+    popular: true,
+  },
+  month: {
+    name: "Month Pass",
+    description: "Unlimited face insertions for 30 days",
+    price: 5.99,
+    priceId: STRIPE_PRICES.FACE_PACK_MONTH,
+    duration: "month",
+    hours: 720,
+    bestValue: true,
   },
 };
 
