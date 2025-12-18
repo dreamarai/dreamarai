@@ -949,39 +949,31 @@ const Subscriptions = () => {
           )}
 
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
-            <h3 className="text-xl font-bold mb-4">Pay-Per-Use Pricing</h3>
-            <p className="text-sm text-muted-foreground mb-4">All videos are cinematic quality with real motion</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <User className="h-4 w-4 text-primary" />
-                  <p className="font-medium">Face Insertion</p>
-                </div>
-                <p className="text-2xl font-bold">£{BOLT_ONS.faceInsertionSingle.price.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">Free/Premium only</p>
-              </div>
-              <div className="space-y-1">
+            <h3 className="text-xl font-bold mb-4">Video Pricing</h3>
+            <p className="text-sm text-muted-foreground mb-4">Cinematic quality dream videos with real motion</p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-lg bg-card/50 border border-border space-y-2">
                 <div className="flex items-center gap-2">
                   <Video className="h-4 w-4 text-muted-foreground" />
-                  <p className="font-medium">Video (Free)</p>
+                  <p className="font-medium">Free Tier</p>
                 </div>
-                <p className="text-2xl font-bold">£{BOLT_ONS.videoFree.price.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">Free tier</p>
+                <p className="text-2xl font-bold text-primary">£{BOLT_ONS.videoFree.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Per video</p>
               </div>
-              <div className="space-y-1">
+              <div className="p-4 rounded-lg bg-secondary/10 border border-secondary/30 space-y-2">
                 <div className="flex items-center gap-2">
                   <Video className="h-4 w-4 text-secondary" />
-                  <p className="font-medium">Video (Premium)</p>
+                  <p className="font-medium">Premium Tier</p>
                 </div>
-                <p className="text-2xl font-bold">£{BOLT_ONS.videoPremium.price.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">Premium tier</p>
+                <p className="text-2xl font-bold text-primary">£{BOLT_ONS.videoPremium.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Per video</p>
               </div>
-              <div className="space-y-1">
+              <div className="p-4 rounded-lg bg-primary/10 border border-primary/30 space-y-2">
                 <div className="flex items-center gap-2">
                   <Video className="h-4 w-4 text-primary" />
-                  <p className="font-medium">Video (Ultra)</p>
+                  <p className="font-medium">Ultra Tier</p>
                 </div>
-                <p className="text-2xl font-bold">£{BOLT_ONS.videoUltra.price.toFixed(2)}</p>
+                <p className="text-2xl font-bold text-primary">£{BOLT_ONS.videoUltra.price.toFixed(2)}</p>
                 <p className="text-sm text-muted-foreground">After 2 free/month</p>
               </div>
             </div>
