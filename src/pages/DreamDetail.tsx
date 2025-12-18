@@ -846,9 +846,9 @@ const DreamDetail = () => {
                       <Button 
                         size="sm"
                         variant="outline"
-                        onClick={() => handleBoltOnPurchase("face_insertion", BOLT_ONS.faceInsertion.priceId)}
+                        onClick={() => handleBoltOnPurchase("face_insertion", BOLT_ONS.faceInsertionSingle.priceId)}
                       >
-                        £{BOLT_ONS.faceInsertion.price.toFixed(2)}
+                        £{BOLT_ONS.faceInsertionSingle.price.toFixed(2)}
                       </Button>
                     </div>
                   </Card>

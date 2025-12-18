@@ -224,7 +224,7 @@ const DreamJournal = () => {
       // Web Stripe checkout
       const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
         body: {
-          priceId: BOLT_ONS.faceInsertion.priceId,
+          priceId: BOLT_ONS.faceInsertionSingle.priceId,
           dreamId: "pending",
           boltOnType: "face_insertion",
         },
@@ -327,7 +327,7 @@ const DreamJournal = () => {
           
           const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
             body: { 
-              priceId: BOLT_ONS.faceInsertion.priceId,
+              priceId: BOLT_ONS.faceInsertionSingle.priceId,
               dreamId: "pending", // Will be created after payment
               boltOnType: "face_insertion",
             },

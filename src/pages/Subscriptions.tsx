@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image, Users } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image, Users, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
-import { SUBSCRIPTION_TIERS, BOLT_ONS, IMAGE_PACKS } from "@/lib/pricing";
+import { SUBSCRIPTION_TIERS, BOLT_ONS, IMAGE_PACKS, FACE_PACKS } from "@/lib/pricing";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 import { triggerPurchaseConfetti } from "@/lib/confetti";
 
@@ -33,6 +33,9 @@ const Subscriptions = () => {
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("annual");
   const [showImagePackModal, setShowImagePackModal] = useState(false);
+  const [facePackExpiresAt, setFacePackExpiresAt] = useState<string | null>(null);
+  const [facePackTimeRemaining, setFacePackTimeRemaining] = useState<string | null>(null);
+  const [purchasingFacePack, setPurchasingFacePack] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -41,7 +44,64 @@ const Subscriptions = () => {
     if (boltOnSuccess === "video") {
       handleVideoPurchaseSuccess();
     }
+    
+    const facePackSuccess = searchParams.get("face_pack_success");
+    if (facePackSuccess) {
+      handleFacePackPurchaseSuccess(facePackSuccess);
+    }
   }, [searchParams]);
+
+  // Update face pack countdown timer
+  useEffect(() => {
+    if (!facePackExpiresAt) {
+      setFacePackTimeRemaining(null);
+      return;
+    }
+    
+    const updateCountdown = () => {
+      const now = new Date();
+      const expiry = new Date(facePackExpiresAt);
+      const diff = expiry.getTime() - now.getTime();
+      
+      if (diff <= 0) {
+        setFacePackTimeRemaining(null);
+        setFacePackExpiresAt(null);
+        return;
+      }
+      
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      
+      if (days > 0) {
+        setFacePackTimeRemaining(`${days}d ${hours}h ${minutes}m`);
+      } else if (hours > 0) {
+        setFacePackTimeRemaining(`${hours}h ${minutes}m`);
+      } else {
+        setFacePackTimeRemaining(`${minutes}m`);
+      }
+    };
+    
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 60000); // Update every minute
+    
+    return () => clearInterval(interval);
+  }, [facePackExpiresAt]);
+
+  const handleFacePackPurchaseSuccess = async (packType: string) => {
+    triggerPurchaseConfetti();
+    
+    toast({
+      title: "Face pack activated! 🎭",
+      description: packType === "single" 
+        ? "You have 1 face insertion credit available." 
+        : `Your ${packType} pass is now active.`,
+      duration: 8000,
+    });
+    
+    window.history.replaceState({}, '', '/subscriptions');
+    await fetchProfile();
+  };
 
   const handleVideoPurchaseSuccess = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -113,7 +173,7 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date")
+        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at")
         .eq("id", user.id)
         .single();
 
@@ -132,6 +192,18 @@ const Subscriptions = () => {
           setDailyFacesUsed(data.daily_face_insertions_used || 0);
         }
         
+        // Check face pack expiry
+        if (data.face_pack_expires_at) {
+          const expiry = new Date(data.face_pack_expires_at);
+          if (expiry > new Date()) {
+            setFacePackExpiresAt(data.face_pack_expires_at);
+          } else {
+            setFacePackExpiresAt(null);
+          }
+        } else {
+          setFacePackExpiresAt(null);
+        }
+        
         if (tier === "free") {
           setMonthlyLimit(30);
         } else if (tier === "premium") {
@@ -147,6 +219,51 @@ const Subscriptions = () => {
     }
   };
 
+  const handleFacePackPurchase = async (packType: string, priceId: string) => {
+    try {
+      setPurchasingFacePack(true);
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        toast({
+          title: "Not authenticated",
+          description: "Please log in to purchase a face pack",
+          variant: "destructive",
+        });
+        navigate("/auth");
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke("purchase-face-pack", {
+        body: { priceId, packType },
+      });
+
+      if (error) throw error;
+
+      if (data?.url) {
+        const opened = window.open(data.url, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          window.location.href = data.url;
+        } else {
+          toast({
+            title: "Checkout opened",
+            description: "Complete your purchase in the new tab",
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Face pack purchase error:", error);
+      toast({
+        title: "Purchase error",
+        description: "Failed to start checkout process. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setPurchasingFacePack(false);
+    }
+  };
+
   const plans = [
     {
       tier: "free",
@@ -156,7 +273,7 @@ const Subscriptions = () => {
       features: SUBSCRIPTION_TIERS.free.features,
       boltOns: [
         "Cinematic videos: £2.99 each",
-        "Extra face insertions: £0.99 each",
+        "Face insertions: £0.49 each or buy a pass",
       ],
       note: "Log dreams daily for 3+ days to earn 1 free face insertion per day",
     },
@@ -723,6 +840,89 @@ const Subscriptions = () => {
             </div>
           </Card>
 
+          {/* Face Packs Section - Only for Free/Premium users */}
+          {currentTier !== "ultra" && (
+            <Card className="mt-8 p-6 bg-gradient-to-br from-accent/5 to-secondary/5 border-accent/20">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-xl font-bold flex items-center gap-2">
+                    <Users className="h-5 w-5 text-accent" />
+                    Face Insertion Packs
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Add your face to dream images - buy single or unlimited passes
+                  </p>
+                </div>
+                {facePackTimeRemaining && (
+                  <Badge className="bg-green-500/20 text-green-400 border-green-500/30 flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {facePackTimeRemaining} remaining
+                  </Badge>
+                )}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-3 rounded-lg bg-card/50 border border-border">
+                  <p className="font-medium">Single</p>
+                  <p className="text-2xl font-bold text-accent">£{FACE_PACKS.single.price.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mb-2">1 insertion</p>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="w-full"
+                    disabled={purchasingFacePack}
+                    onClick={() => handleFacePackPurchase("single", FACE_PACKS.single.priceId)}
+                  >
+                    Buy
+                  </Button>
+                </div>
+                <div className="p-3 rounded-lg bg-card/50 border border-border">
+                  <p className="font-medium">Day Pass</p>
+                  <p className="text-2xl font-bold text-accent">£{FACE_PACKS.day.price.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mb-2">24 hours unlimited</p>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="w-full"
+                    disabled={purchasingFacePack}
+                    onClick={() => handleFacePackPurchase("day", FACE_PACKS.day.priceId)}
+                  >
+                    Buy
+                  </Button>
+                </div>
+                <div className="p-3 rounded-lg bg-secondary/10 border border-secondary/30 relative">
+                  <Badge className="absolute -top-2 -right-2 bg-secondary text-xs">Popular</Badge>
+                  <p className="font-medium">Week Pass</p>
+                  <p className="text-2xl font-bold text-accent">£{FACE_PACKS.week.price.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mb-2">7 days unlimited</p>
+                  <Button 
+                    size="sm" 
+                    variant="secondary" 
+                    className="w-full"
+                    disabled={purchasingFacePack}
+                    onClick={() => handleFacePackPurchase("week", FACE_PACKS.week.priceId)}
+                  >
+                    Buy
+                  </Button>
+                </div>
+                <div className="p-3 rounded-lg bg-accent/10 border border-accent/30 relative">
+                  <Badge className="absolute -top-2 -right-2 bg-accent text-xs">Best Value</Badge>
+                  <p className="font-medium">Month Pass</p>
+                  <p className="text-2xl font-bold text-accent">£{FACE_PACKS.month.price.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mb-2">30 days unlimited</p>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="w-full border-accent/50 hover:bg-accent/10"
+                    disabled={purchasingFacePack}
+                    onClick={() => handleFacePackPurchase("month", FACE_PACKS.month.priceId)}
+                  >
+                    Buy
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+
           <Card className="mt-8 p-6 bg-card/80 backdrop-blur-sm border-border">
             <h3 className="text-xl font-bold mb-4">Pay-Per-Use Pricing</h3>
             <p className="text-sm text-muted-foreground mb-4">All videos are cinematic quality with real motion (Replicate AI)</p>
@@ -732,8 +932,8 @@ const Subscriptions = () => {
                   <User className="h-4 w-4 text-primary" />
                   <p className="font-medium">Face Insertion</p>
                 </div>
-                <p className="text-2xl font-bold">£{BOLT_ONS.faceInsertion.price.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">Free tier only</p>
+                <p className="text-2xl font-bold">£{BOLT_ONS.faceInsertionSingle.price.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Free/Premium only</p>
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
