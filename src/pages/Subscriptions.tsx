@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -25,6 +25,7 @@ const Subscriptions = () => {
   const [monthlyUsed, setMonthlyUsed] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(50);
   const [coachUsed, setCoachUsed] = useState(0);
+  const [dailyFacesUsed, setDailyFacesUsed] = useState(0);
   const [managingPortal, setManagingPortal] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [subscriptionEndDate, setSubscriptionEndDate] = useState<string | null>(null);
@@ -112,7 +113,7 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used")
+        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date")
         .eq("id", user.id)
         .single();
 
@@ -121,6 +122,15 @@ const Subscriptions = () => {
         setCurrentTier(tier);
         setMonthlyUsed(data.monthly_generations_used || 0);
         setCoachUsed(data.monthly_coach_analyses_used || 0);
+        
+        // Check if daily face insertions should reset (new day)
+        const today = new Date().toISOString().split('T')[0];
+        const lastInsertDate = data.last_face_insertion_date;
+        if (lastInsertDate !== today) {
+          setDailyFacesUsed(0);
+        } else {
+          setDailyFacesUsed(data.daily_face_insertions_used || 0);
+        }
         
         if (tier === "free") {
           setMonthlyLimit(30);
@@ -427,6 +437,35 @@ const Subscriptions = () => {
                     )}
                   </p>
                 </div>
+
+                {/* Face Insertions - Premium users */}
+                {currentTier === "premium" && (
+                  <div>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      Faces Today
+                    </p>
+                    <p className="text-2xl font-bold">
+                      {Math.max(0, 3 - dailyFacesUsed)} / 3
+                      <span className="text-base font-normal text-muted-foreground ml-2">remaining</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">Resets at midnight</p>
+                  </div>
+                )}
+
+                {/* Face Insertions - Ultra users */}
+                {currentTier === "ultra" && (
+                  <div>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      Face Insertions
+                    </p>
+                    <p className="text-2xl font-bold">
+                      ∞
+                      <span className="text-base font-normal text-muted-foreground ml-2">unlimited</span>
+                    </p>
+                  </div>
+                )}
               </div>
               
               {isAtLimit && (
