@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { Plus, X, Check, Users, Crop } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Plus, X, Check, Users, Crop, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,6 +66,9 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
   const [faces, setFaces] = useState<Face[]>([]);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   
   // Crop state
   const [showCropDialog, setShowCropDialog] = useState(false);
@@ -74,9 +77,40 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
 
+  const checkScrollButtons = useCallback(() => {
+    if (scrollRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
+      setCanScrollLeft(scrollLeft > 0);
+      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 5);
+    }
+  }, []);
+
+  const scroll = (direction: "left" | "right") => {
+    if (scrollRef.current) {
+      const scrollAmount = 200;
+      scrollRef.current.scrollBy({
+        left: direction === "left" ? -scrollAmount : scrollAmount,
+        behavior: "smooth",
+      });
+    }
+  };
+
   useEffect(() => {
     fetchFaces();
   }, []);
+
+  useEffect(() => {
+    checkScrollButtons();
+    const scrollEl = scrollRef.current;
+    if (scrollEl) {
+      scrollEl.addEventListener("scroll", checkScrollButtons);
+      window.addEventListener("resize", checkScrollButtons);
+      return () => {
+        scrollEl.removeEventListener("scroll", checkScrollButtons);
+        window.removeEventListener("resize", checkScrollButtons);
+      };
+    }
+  }, [faces, checkScrollButtons]);
 
   const fetchFaces = async () => {
     try {
@@ -249,78 +283,116 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
   return (
     <>
       <div className="space-y-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-primary scrollbar-track-muted">
-          {/* Upload new face button */}
-          <label htmlFor="face-upload" className="cursor-pointer">
-            <input
-              id="face-upload"
-              type="file"
-              accept="image/*"
-              onChange={handleFileSelect}
-              disabled={uploading}
-              className="hidden"
-            />
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="flex-shrink-0 w-16 h-16 rounded-full bg-primary/20 border-2 border-dashed border-primary flex items-center justify-center hover:bg-primary/30 transition-colors"
-            >
-              {uploading ? (
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-              ) : (
-                <Crop className="w-6 h-6 text-primary" />
-              )}
-            </motion.div>
-          </label>
-          <p className="text-xs text-muted-foreground text-center mt-2">
-            Upload a photo and manually crop the face you want
-          </p>
-
-          {/* Existing faces */}
+        {/* Scroll container with Apple-style arrows */}
+        <div className="relative">
+          {/* Left scroll arrow */}
           <AnimatePresence>
-            {faces.map((face) => (
-              <motion.div
-                key={face.id}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                className="relative flex-shrink-0 group"
+            {canScrollLeft && (
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => scroll("left")}
+                className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-background/80 backdrop-blur-sm border border-border/50 flex items-center justify-center shadow-lg hover:bg-background transition-colors"
               >
-                <motion.button
-                  onClick={() => toggleFaceSelection(face.id)}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className={`relative w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
-                    selectedFaces.includes(face.id)
-                      ? "border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.6)]"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <img
-                    src={face.face_image_url}
-                    alt={face.face_name || "Face"}
-                    className="w-full h-full object-cover"
-                  />
-                  {selectedFaces.includes(face.id) && (
-                    <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
-                      <div className="bg-purple-500 rounded-full w-7 h-7 flex items-center justify-center">
-                        <span className="text-white font-bold text-sm">
-                          {selectedFaces.indexOf(face.id) + 1}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </motion.button>
-                <button
-                  onClick={() => removeFace(face.id, face.face_image_url)}
-                  className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </motion.div>
-            ))}
+                <ChevronLeft className="w-4 h-4 text-foreground" />
+              </motion.button>
+            )}
           </AnimatePresence>
+
+          {/* Right scroll arrow */}
+          <AnimatePresence>
+            {canScrollRight && (
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => scroll("right")}
+                className="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-background/80 backdrop-blur-sm border border-border/50 flex items-center justify-center shadow-lg hover:bg-background transition-colors"
+              >
+                <ChevronRight className="w-4 h-4 text-foreground" />
+              </motion.button>
+            )}
+          </AnimatePresence>
+
+          {/* Scrollable face list */}
+          <div 
+            ref={scrollRef}
+            className="flex items-center gap-3 overflow-x-auto pb-2 px-1 scrollbar-hide"
+          >
+            {/* Upload new face button */}
+            <label htmlFor="face-upload" className="cursor-pointer flex-shrink-0">
+              <input
+                id="face-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleFileSelect}
+                disabled={uploading}
+                className="hidden"
+              />
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="w-16 h-16 rounded-full bg-primary/20 border-2 border-dashed border-primary flex items-center justify-center hover:bg-primary/30 transition-colors"
+              >
+                {uploading ? (
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                ) : (
+                  <Crop className="w-6 h-6 text-primary" />
+                )}
+              </motion.div>
+            </label>
+
+            {/* Existing faces */}
+            <AnimatePresence>
+              {faces.map((face) => (
+                <motion.div
+                  key={face.id}
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  className="relative flex-shrink-0 group"
+                >
+                  <motion.button
+                    onClick={() => toggleFaceSelection(face.id)}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className={`relative w-16 h-16 rounded-full overflow-hidden border-[3px] transition-all ${
+                      selectedFaces.includes(face.id)
+                        ? "border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.6)]"
+                        : "border-border hover:border-primary/50"
+                    }`}
+                  >
+                    <img
+                      src={face.face_image_url}
+                      alt={face.face_name || "Face"}
+                      className="w-full h-full object-cover"
+                    />
+                    {selectedFaces.includes(face.id) && (
+                      <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
+                        <div className="bg-purple-500 rounded-full w-7 h-7 flex items-center justify-center">
+                          <span className="text-white font-bold text-sm">
+                            {selectedFaces.indexOf(face.id) + 1}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </motion.button>
+                  <button
+                    onClick={() => removeFace(face.id, face.face_image_url)}
+                    className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
         </div>
+
+        <p className="text-xs text-muted-foreground">
+          Upload a photo and manually crop the face you want
+        </p>
 
         {selectedFaces.length > 0 && (
           <div className="text-xs text-muted-foreground space-y-1">

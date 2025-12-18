@@ -67,7 +67,7 @@ All colors MUST be HSL.
 }
 
 @layer utilities {
-  /* Hide scrollbar for horizontal scroll areas */
+  /* Hide scrollbar completely */
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -75,4 +75,61 @@ All colors MUST be HSL.
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Apple-style thin scrollbar - globally applied */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(271 100% 68% / 0.3) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: hsl(271 100% 68% / 0.2);
+  border-radius: 10px;
+  transition: background 0.3s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: hsl(271 100% 68% / 0.5);
+}
+
+/* Hide scrollbar when not hovering (Apple style) */
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background: hsl(271 100% 68% / 0.25);
+}
+
+*:hover::-webkit-scrollbar-thumb:hover {
+  background: hsl(271 100% 68% / 0.5);
+}
+
+/* Horizontal scroll areas with gradient fade edges */
+.scroll-fade-horizontal {
+  position: relative;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 20px,
+    black calc(100% - 20px),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 20px,
+    black calc(100% - 20px),
+    transparent
+  );
 }
