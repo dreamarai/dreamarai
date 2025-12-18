@@ -13,7 +13,7 @@ import { BannerAd } from "@/components/BannerAd";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift, Loader2 } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,6 +78,7 @@ const DreamJournal = () => {
   const [hasPaidFace, setHasPaidFace] = useState(false);
   const [showBuyExtraDream, setShowBuyExtraDream] = useState(false);
   const [showBuyMoreFaces, setShowBuyMoreFaces] = useState(false);
+  const [isCreatingFaceCheckout, setIsCreatingFaceCheckout] = useState(false);
   const [streakData, setStreakData] = useState({
     streakCount: 0,
     streakFaceInsertions: 0,
@@ -194,7 +195,11 @@ const DreamJournal = () => {
   };
 
   const handleBuyMoreFaces = async () => {
+    if (isCreatingFaceCheckout) return;
+
     try {
+      setIsCreatingFaceCheckout(true);
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         navigate("/auth");
@@ -213,39 +218,49 @@ const DreamJournal = () => {
             description: "You can now add faces to your dreams",
           });
         }
-      } else {
-        // Web Stripe checkout
-        const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
-          body: { 
-            priceId: BOLT_ONS.faceInsertion.priceId,
-            dreamId: "pending",
-            boltOnType: "face_insertion",
-          },
-        });
-
-        if (error) throw error;
-
-        if (data?.url) {
-          // Store current state and redirect to Stripe
-          sessionStorage.setItem("pendingDream", JSON.stringify({
-            description,
-            emotion,
-            imageStyle,
-            selectedFaces,
-          }));
-          // Open Stripe checkout in same window
-          window.location.href = data.url;
-        } else {
-          throw new Error("No checkout URL returned");
-        }
+        return;
       }
+
+      // Web Stripe checkout
+      const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+        body: {
+          priceId: BOLT_ONS.faceInsertion.priceId,
+          dreamId: "pending",
+          boltOnType: "face_insertion",
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.url) throw new Error("No checkout URL returned");
+
+      // Store current state so we can restore after returning from Stripe
+      sessionStorage.setItem(
+        "pendingDream",
+        JSON.stringify({ description, emotion, imageStyle, selectedFaces })
+      );
+
+      // Prefer opening in a new tab so the app doesn't look "stuck" while Stripe loads
+      const opened = window.open(data.url, "_blank", "noopener,noreferrer");
+      if (!opened) {
+        // Popup blocked: fall back to same-tab navigation
+        window.location.href = data.url;
+        return;
+      }
+
+      setShowBuyMoreFaces(false);
+      toast({
+        title: "Checkout opened",
+        description: "Stripe checkout opened in a new tab. Complete payment to unlock more faces.",
+      });
     } catch (error) {
       console.error("Payment error:", error);
       toast({
         title: "Purchase failed",
-        description: "Could not complete purchase",
+        description: "Could not open Stripe checkout",
         variant: "destructive",
       });
+    } finally {
+      setIsCreatingFaceCheckout(false);
     }
   };
 
@@ -986,10 +1001,20 @@ const DreamJournal = () => {
             <div className="flex flex-col gap-2">
               <Button 
                 onClick={handleBuyMoreFaces}
+                disabled={isCreatingFaceCheckout}
                 className="w-full bg-primary hover:bg-primary/90"
               >
-                <Users className="mr-2 h-4 w-4" />
-                Buy Face Insertion - £0.99
+                {isCreatingFaceCheckout ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Opening checkout...
+                  </>
+                ) : (
+                  <>
+                    <Users className="mr-2 h-4 w-4" />
+                    Buy Face Insertion - £0.99
+                  </>
+                )}
               </Button>
               <Button 
                 variant="outline" 
