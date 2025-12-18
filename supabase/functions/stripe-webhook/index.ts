@@ -28,7 +28,7 @@ const PRICE_TO_TIER: Record<string, "premium" | "ultra"> = {
 // Image pack price IDs to image counts
 const IMAGE_PACK_PRICES: Record<string, number> = {
   "price_1SdKMyApqtTDRZX8A0hPfhQh": 1,  // Single image
-  "price_1SdKNAApqtTDRZX84aSDNB3s": 10, // Impulse Pack
+  "price_1SdKNAApqtTDRZX84aSDNB3s": 10, // Essential Pack
   "price_1SdKNLApqtTDRZX8li6GKwmD": 25, // Value Pack
   "price_1SdKNuApqtTDRZX8bXhucxiv": 60, // Power Pack
 };

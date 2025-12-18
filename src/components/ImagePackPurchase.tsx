@@ -21,10 +21,10 @@ interface ImagePackPurchaseProps {
 }
 
 type PurchaseMode = "single" | "bundle";
-type BundleOption = "impulse" | "value" | "power";
+type BundleOption = "essential" | "value" | "power";
 
 const bundleOptions: { key: BundleOption; sliderValue: number }[] = [
-  { key: "impulse", sliderValue: 0 },
+  { key: "essential", sliderValue: 0 },
   { key: "value", sliderValue: 1 },
   { key: "power", sliderValue: 2 },
 ];
@@ -33,7 +33,7 @@ export function ImagePackPurchase({ open, onOpenChange, userTier, onPurchaseSucc
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
   const [purchaseMode, setPurchaseMode] = useState<PurchaseMode>("bundle");
-  const [bundleSliderValue, setBundleSliderValue] = useState([0]); // Default to Impulse Pack
+  const [bundleSliderValue, setBundleSliderValue] = useState([0]); // Default to Essential Pack
   const [purchasing, setPurchasing] = useState(false);
 
   const selectedBundle = bundleOptions[bundleSliderValue[0]];

@@ -823,7 +823,7 @@ const Subscriptions = () => {
               </div>
               <div className="p-3 rounded-lg bg-secondary/10 border border-secondary/30 relative">
                 <Badge className="absolute -top-2 -right-2 bg-secondary text-xs">Popular</Badge>
-                <p className="font-medium">Impulse Pack</p>
+                <p className="font-medium">Essential Pack</p>
                 <p className="text-2xl font-bold text-primary">£0.99</p>
                 <p className="text-xs text-muted-foreground mb-2">10 images</p>
                 <Button 
