@@ -36,6 +36,11 @@ serve(async (req) => {
     { auth: { persistSession: false } }
   );
 
+  // Test user ID that should always be forced to free tier (for testing)
+  const FORCE_FREE_USER_IDS = [
+    "6d65368e-c787-4870-8e5c-62aac92fb60c", // Testing account
+  ];
+
   try {
     logStep("Function started");
 
@@ -53,6 +58,34 @@ serve(async (req) => {
     const user = userData.user;
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { userId: user.id, email: user.email });
+
+    // Force free tier for test users (skip Stripe check entirely)
+    if (FORCE_FREE_USER_IDS.includes(user.id)) {
+      logStep("Force free tier for test user", { userId: user.id });
+      
+      await supabaseClient
+        .from("profiles")
+        .update({ 
+          subscription_tier: "free",
+          has_ads: true,
+          subscription_end_date: null,
+          scheduled_tier: null,
+        })
+        .eq("id", user.id);
+
+      return new Response(JSON.stringify({ 
+        subscribed: false, 
+        subscription_tier: "free",
+        subscription_end: null,
+        cancel_at_period_end: false,
+        scheduled_tier: null,
+        synced: true,
+        forced_free: true,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
