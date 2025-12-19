@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { toast } from "sonner";
@@ -94,6 +94,26 @@ const Settings = () => {
                   <Zap className={`h-8 w-8 ${tierColor}`} />
                 </div>
               </Card>
+
+              {/* Extra Images Purchased - show if user has any */}
+              {(profile.extra_images || 0) > 0 && (
+                <Card className="p-4 bg-card/80 backdrop-blur-sm border-border mb-4 shadow-deep">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-primary/20">
+                        <Image className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Bonus Dreams</p>
+                        <p className="text-xs text-muted-foreground">Purchased dream images</p>
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="text-lg px-3 py-1">
+                      {profile.extra_images}
+                    </Badge>
+                  </div>
+                </Card>
+              )}
 
               {/* Dream Streak - Free Users Only */}
               {isFreeUser && (
