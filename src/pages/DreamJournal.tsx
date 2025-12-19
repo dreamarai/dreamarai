@@ -19,8 +19,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeFunctionWithRetry } from "@/lib/invokeWithRetry";
+import { navigateToExternal } from "@/lib/navigateToExternal";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct } from "@/lib/iap";
@@ -355,9 +355,8 @@ const DreamJournal = () => {
 
       setShowBuyMoreFaces(false);
       setSelectedFacePack("");
-
-      // Use same-tab navigation to avoid popup blockers / stuck new-tab states
-      window.location.assign(data.url);
+      // Use top-level navigation (better inside iframe previews)
+      navigateToExternal(data.url);
       return;
     } catch (error) {
       console.error("Payment error:", error);
