@@ -11,6 +11,7 @@ import { VideoAdOverlay } from "@/components/VideoAdOverlay";
 import { DreamStreak } from "@/components/DreamStreak";
 import { BannerAd } from "@/components/BannerAd";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
+import { ExternalCheckoutFallbackDialog } from "@/components/ExternalCheckoutFallbackDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Wand2, Image, Palette, Users, Zap, Flame, Gift, Loader2 } from "lucide-react";
@@ -89,6 +90,8 @@ const DreamJournal = () => {
   const [showBuyMoreFaces, setShowBuyMoreFaces] = useState(false);
   const [isCreatingFaceCheckout, setIsCreatingFaceCheckout] = useState(false);
   const [selectedFacePack, setSelectedFacePack] = useState<string>("");
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const [checkoutHelpOpen, setCheckoutHelpOpen] = useState(false);
   const [streakData, setStreakData] = useState({
     streakCount: 0,
     streakFaceInsertions: 0,
@@ -293,18 +296,17 @@ const DreamJournal = () => {
         JSON.stringify({ description, emotion, imageStyle, selectedFaces })
       );
 
-      // Prefer opening in a new tab so the app doesn't look "stuck" while Stripe loads
-      const opened = window.open(data.url, "_blank", "noopener,noreferrer");
-      if (!opened) {
-        // Popup blocked: fall back to same-tab navigation
-        window.location.href = data.url;
-        return;
-      }
+      // Always show a manual fallback (helps when Stripe gets stuck on iOS / in-app browsers)
+      setCheckoutUrl(data.url);
+      setCheckoutHelpOpen(true);
+
+      // Attempt automatic navigation
+      navigateToExternal(data.url);
 
       setShowBuyMoreFaces(false);
       toast({
-        title: "Checkout opened",
-        description: "Stripe checkout opened in a new tab. Complete payment to unlock more faces.",
+        title: "Redirecting to checkout",
+        description: "If the Stripe page gets stuck loading, use the link in the dialog to open it again.",
       });
     } catch (error) {
       console.error("Payment error:", error);
@@ -353,9 +355,14 @@ const DreamJournal = () => {
         JSON.stringify({ description, emotion, imageStyle, selectedFaces })
       );
 
+      // Always show a manual fallback (helps when Stripe gets stuck on iOS / in-app browsers)
+      setCheckoutUrl(data.url);
+      setCheckoutHelpOpen(true);
+
       setShowBuyMoreFaces(false);
       setSelectedFacePack("");
-      // Use top-level navigation (better inside iframe previews)
+
+      // Attempt automatic navigation
       navigateToExternal(data.url);
       return;
     } catch (error) {
@@ -989,6 +996,14 @@ const DreamJournal = () => {
         </motion.div>
       </div>
     </div>
+
+      <ExternalCheckoutFallbackDialog
+        open={checkoutHelpOpen}
+        url={checkoutUrl}
+        onOpenChange={setCheckoutHelpOpen}
+        title="Checkout link"
+        description="If the Stripe page is stuck loading on iPhone, tap Open checkout or copy the link and open it in Safari."
+      />
 
       {/* Image Pack Purchase Modal */}
       <ImagePackPurchase

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeFunctionWithRetry } from "@/lib/invokeWithRetry";
 import { navigateToExternal } from "@/lib/navigateToExternal";
+import { ExternalCheckoutFallbackDialog } from "@/components/ExternalCheckoutFallbackDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +40,8 @@ const Subscriptions = () => {
   const [facePackExpiresAt, setFacePackExpiresAt] = useState<string | null>(null);
   const [facePackTimeRemaining, setFacePackTimeRemaining] = useState<string | null>(null);
   const [purchasingFacePack, setPurchasingFacePack] = useState(false);
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const [checkoutHelpOpen, setCheckoutHelpOpen] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -226,9 +229,9 @@ const Subscriptions = () => {
   const handleFacePackPurchase = async (packType: string, priceId: string) => {
     try {
       setPurchasingFacePack(true);
-      
+
       const { data: { session } } = await supabase.auth.getSession();
-      
+
       if (!session) {
         toast({
           title: "Not authenticated",
@@ -245,10 +248,14 @@ const Subscriptions = () => {
         { retries: 2, initialDelayMs: 600 }
       );
 
-       if (data?.url) {
-         // Use top-level navigation (better inside iframe previews)
-         navigateToExternal(data.url);
-       }
+      if (data?.url) {
+        // Always show a manual fallback (helps when Stripe gets stuck on iOS / in-app browsers)
+        setCheckoutUrl(data.url);
+        setCheckoutHelpOpen(true);
+
+        // Attempt automatic navigation
+        navigateToExternal(data.url);
+      }
     } catch (error) {
       console.error("Face pack purchase error:", error);
       toast({
@@ -460,6 +467,14 @@ const Subscriptions = () => {
 
   return (
     <div className="min-h-screen bg-gradient-nebula p-4">
+      <ExternalCheckoutFallbackDialog
+        open={checkoutHelpOpen}
+        url={checkoutUrl}
+        onOpenChange={setCheckoutHelpOpen}
+        title="Checkout link"
+        description="If the Stripe page is stuck loading on iPhone, tap Open checkout or copy the link and open it in Safari."
+      />
+
       <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
