@@ -100,6 +100,26 @@ const DreamJournal = () => {
   useEffect(() => {
     checkUserTier();
     
+    // Restore pending dream data from sessionStorage (after returning from Stripe)
+    const pendingDream = sessionStorage.getItem("pendingDream");
+    if (pendingDream) {
+      try {
+        const data = JSON.parse(pendingDream);
+        if (data.description) setDescription(data.description);
+        if (data.emotion !== undefined) setEmotion(data.emotion);
+        if (data.imageStyle) setImageStyle(data.imageStyle);
+        if (data.selectedFaces) setSelectedFaces(data.selectedFaces);
+        sessionStorage.removeItem("pendingDream");
+        toast({
+          title: "Dream restored",
+          description: "Your dream data has been restored. Continue where you left off!",
+        });
+      } catch (e) {
+        console.error("Failed to restore pending dream:", e);
+        sessionStorage.removeItem("pendingDream");
+      }
+    }
+    
     // Check for face payment success from URL
     const facePaid = searchParams.get("face_paid");
     if (facePaid === "true") {
@@ -1011,6 +1031,7 @@ const DreamJournal = () => {
         onOpenChange={setShowBuyExtraDream}
         userTier={userTier}
         onPurchaseSuccess={() => checkUserTier()}
+        pendingDreamData={{ description, emotion, imageStyle, selectedFaces }}
       />
 
       {/* Buy More Faces Modal for Free/Premium Users */}

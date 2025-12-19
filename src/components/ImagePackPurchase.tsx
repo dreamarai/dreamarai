@@ -18,6 +18,12 @@ interface ImagePackPurchaseProps {
   onOpenChange: (open: boolean) => void;
   userTier: "free" | "premium" | "ultra";
   onPurchaseSuccess?: () => void;
+  pendingDreamData?: {
+    description?: string;
+    emotion?: number;
+    imageStyle?: string;
+    selectedFaces?: string[];
+  };
 }
 
 type PurchaseMode = "single" | "bundle";
@@ -29,7 +35,7 @@ const bundleOptions: { key: BundleOption; sliderValue: number }[] = [
   { key: "power", sliderValue: 2 },
 ];
 
-export function ImagePackPurchase({ open, onOpenChange, userTier, onPurchaseSuccess }: ImagePackPurchaseProps) {
+export function ImagePackPurchase({ open, onOpenChange, userTier, onPurchaseSuccess, pendingDreamData }: ImagePackPurchaseProps) {
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
   const [purchaseMode, setPurchaseMode] = useState<PurchaseMode>("bundle");
@@ -79,6 +85,11 @@ export function ImagePackPurchase({ open, onOpenChange, userTier, onPurchaseSucc
         if (error) throw error;
 
         if (data?.url) {
+          // Save pending dream data before redirecting to Stripe
+          if (pendingDreamData) {
+            sessionStorage.setItem("pendingDream", JSON.stringify(pendingDreamData));
+          }
+          
           const opened = window.open(data.url, "_blank", "noopener,noreferrer");
           if (!opened) {
             // Popup blocked: fall back to same-tab navigation
