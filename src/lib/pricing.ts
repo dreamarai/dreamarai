@@ -156,7 +156,7 @@ export const BOLT_ONS = {
     tier: "ultra",
   },
   faceInsertionSingle: {
-    name: "Single Face Insertion",
+    name: "1 Face Credit",
     description: "Insert your face into this dream image",
     price: 0.49,
     priceId: STRIPE_PRICES.FACE_INSERTION_SINGLE,
@@ -174,8 +174,8 @@ export const BOLT_ONS = {
 // Face pack configurations
 export const FACE_PACKS = {
   single: {
-    name: "Single",
-    description: "One face insertion",
+    name: "1 Face Credit",
+    description: "One face insertion credit",
     price: 0.49,
     priceId: STRIPE_PRICES.FACE_INSERTION_SINGLE,
     duration: null,
