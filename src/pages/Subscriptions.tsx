@@ -24,6 +24,7 @@ const Subscriptions = () => {
   const [loading, setLoading] = useState(true);
   const [monthlyUsed, setMonthlyUsed] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(50);
+  const [extraImages, setExtraImages] = useState(0);
   const [coachUsed, setCoachUsed] = useState(0);
   const [dailyFacesUsed, setDailyFacesUsed] = useState(0);
   const [managingPortal, setManagingPortal] = useState(false);
@@ -173,7 +174,7 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at")
+        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at, extra_images")
         .eq("id", user.id)
         .single();
 
@@ -182,6 +183,7 @@ const Subscriptions = () => {
         setCurrentTier(tier);
         setMonthlyUsed(data.monthly_generations_used || 0);
         setCoachUsed(data.monthly_coach_analyses_used || 0);
+        setExtraImages(data.extra_images || 0);
         
         // Check if daily face insertions should reset (new day)
         const today = new Date().toISOString().split('T')[0];
@@ -537,7 +539,20 @@ const Subscriptions = () => {
                   </p>
                 </div>
 
-                {/* Dream Coach Usage */}
+                {/* Extra Purchased Images */}
+                {extraImages > 0 && (
+                  <div>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" />
+                      Bonus Images
+                    </p>
+                    <p className="text-2xl font-bold text-primary">
+                      {extraImages}
+                      <span className="text-base font-normal text-muted-foreground ml-2">purchased</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">Never expire</p>
+                  </div>
+                )}
                 <div>
                   <p className="text-sm text-muted-foreground">Dream Coach</p>
                   <p className="text-2xl font-bold">
