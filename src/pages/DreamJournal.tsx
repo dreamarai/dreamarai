@@ -130,8 +130,26 @@ const DreamJournal = () => {
 
   const handleImagePackSuccess = async (imageCount: number) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      // Try to refresh the session first in case it expired during checkout
+      const { data: sessionData, error: sessionError } = await supabase.auth.refreshSession();
+      
+      let user = sessionData?.user;
+      
+      // If refresh failed, try getting current user
+      if (!user || sessionError) {
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
+        user = currentUser;
+      }
+      
+      if (!user) {
+        // Session completely lost - the webhook should handle this
+        toast({
+          title: "Payment received!",
+          description: "Your images will be credited shortly. Please log in again to see them.",
+          duration: 8000,
+        });
+        return;
+      }
 
       // Fetch current extra images and add the purchased amount
       const { data: profile } = await supabase
@@ -155,6 +173,12 @@ const DreamJournal = () => {
       });
     } catch (error) {
       console.error("Error updating image count:", error);
+      // Still show a success message since payment went through
+      toast({
+        title: "Payment received!",
+        description: "Your images will be credited shortly via our system.",
+        duration: 8000,
+      });
     }
   };
 
