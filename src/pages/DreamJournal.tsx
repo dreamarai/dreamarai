@@ -18,6 +18,7 @@ import { MetallicRecordButton } from "@/components/MetallicRecordButton";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeFunctionWithRetry } from "@/lib/invokeWithRetry";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
@@ -332,15 +333,18 @@ const DreamJournal = () => {
         return;
       }
 
-      // Web Stripe checkout for face pack
-      const { data, error } = await supabase.functions.invoke("purchase-face-pack", {
-        body: {
-          priceId: pack.priceId,
-          packType: packKey,
+      // Web Stripe checkout for face pack (retry on transient preview/network failures)
+      const data = await invokeFunctionWithRetry<{ url: string }>(
+        "purchase-face-pack",
+        {
+          body: {
+            priceId: pack.priceId,
+            packType: packKey,
+          },
         },
-      });
+        { retries: 2, initialDelayMs: 600 }
+      );
 
-      if (error) throw error;
       if (!data?.url) throw new Error("No checkout URL returned");
 
       // Store current state so we can restore after returning from Stripe
@@ -349,19 +353,12 @@ const DreamJournal = () => {
         JSON.stringify({ description, emotion, imageStyle, selectedFaces })
       );
 
-      // Open in new tab
-      const opened = window.open(data.url, "_blank", "noopener,noreferrer");
-      if (!opened) {
-        window.location.href = data.url;
-        return;
-      }
-
       setShowBuyMoreFaces(false);
       setSelectedFacePack("");
-      toast({
-        title: "Checkout opened",
-        description: `${pack.name} checkout opened in a new tab.`,
-      });
+
+      // Use same-tab navigation to avoid popup blockers / stuck new-tab states
+      window.location.assign(data.url);
+      return;
     } catch (error) {
       console.error("Payment error:", error);
       toast({
