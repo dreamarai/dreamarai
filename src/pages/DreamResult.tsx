@@ -100,6 +100,37 @@ const DreamResult = () => {
     if (dreamData?.videoUrl) {
       setGeneratedVideoUrl(dreamData.videoUrl);
     }
+    
+    // Check for payment success from watermark removal
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('payment_success') === 'true') {
+      // Restore pending dream data and save without watermark
+      const pendingDreamStr = sessionStorage.getItem('pendingDream');
+      if (pendingDreamStr) {
+        const pendingDream = JSON.parse(pendingDreamStr);
+        sessionStorage.removeItem('pendingDream');
+        
+        // Update dream data with unwatermarked version
+        if (pendingDream.editedTitle) setEditedTitle(pendingDream.editedTitle);
+        if (pendingDream.currentTags) setCurrentTags(pendingDream.currentTags);
+        if (pendingDream.isPublic !== undefined) setIsPublic(pendingDream.isPublic);
+        
+        // Update dreamData to use original (unwatermarked) image
+        dreamData.imageUrl = pendingDream.imageUrl;
+        dreamData.hasWatermark = false;
+        
+        toast({
+          title: "Payment successful!",
+          description: "Your dream will be saved without watermark.",
+        });
+        
+        // Auto-save the dream
+        setTimeout(() => handleSave(), 500);
+      }
+      
+      // Clean up URL
+      window.history.replaceState({}, '', window.location.pathname);
+    }
   }, []);
 
   const detectCountry = async () => {
@@ -801,67 +832,70 @@ const DreamResult = () => {
         return;
       }
 
-      // Check if user has extra_images credits to use for watermark removal
+      // Check user's subscription tier
       const { data: profile } = await supabase
         .from("profiles")
-        .select("extra_images, subscription_tier")
+        .select("subscription_tier")
         .eq("id", user.id)
         .single();
 
       const tier = profile?.subscription_tier || "free";
-      const extraImages = profile?.extra_images || 0;
 
-      // If user is premium/ultra, they shouldn't have watermarks anyway
+      // If user is premium/ultra, they shouldn't have watermarks anyway - just save
       if (tier !== "free") {
-        // Use the original unwatermarked image
         dreamData.imageUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
         dreamData.hasWatermark = false;
         await handleSave();
         return;
       }
 
-      // Free user - check if they have credits
-      if (extraImages > 0) {
-        // Deduct 1 credit and save without watermark
-        const { error: updateError } = await supabase
-          .from("profiles")
-          .update({ extra_images: extraImages - 1 })
-          .eq("id", user.id);
-
-        if (updateError) throw updateError;
-
-        // Use the original unwatermarked image
+      // Free user - needs to pay for watermark removal
+      if (isNative) {
+        // Use IAP for native
+        await purchaseProduct('com.dreamarai.watermark.removal');
+        toast({
+          title: "Purchase successful!",
+          description: "Watermark removed from this dream",
+        });
+        // Update dream data to use original image
         dreamData.imageUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
         dreamData.hasWatermark = false;
-
-        toast({
-          title: "Watermark removed!",
-          description: `Used 1 bonus dream credit. ${extraImages - 1} remaining.`,
-        });
-
         await handleSave();
       } else {
-        // No credits - redirect to purchase
-        if (isNative) {
-          await purchaseProduct('com.dreamarai.watermark.removal');
+        // Use Stripe for web - single image price (£0.24) for watermark removal
+        // Store dream data first so we can restore after payment
+        sessionStorage.setItem('pendingDream', JSON.stringify({
+          ...dreamData,
+          imageUrl: dreamData.imageUrlOriginal || dreamData.imageUrl,
+          hasWatermark: false,
+          editedTitle,
+          currentTags,
+          isPublic,
+        }));
+
+        const { data, error } = await supabase.functions.invoke('create-payment', {
+          body: {
+            priceId: 'price_1SdKMyApqtTDRZX8A0hPfhQh', // £0.24 single image price
+            successUrl: `${window.location.origin}/dream-result?payment_success=true`,
+            cancelUrl: `${window.location.origin}/dream-result?payment_canceled=true`,
+            paymentType: 'watermark_removal',
+          }
+        });
+
+        if (error) throw error;
+        if (data?.url) {
+          window.open(data.url, '_blank');
           toast({
-            title: "Purchase successful!",
-            description: "Watermark removed from this dream",
+            title: "Complete payment",
+            description: "A payment window has opened. Complete the £0.24 payment to remove the watermark.",
           });
-          await handleSave();
-        } else {
-          toast({
-            title: "No bonus dreams available",
-            description: "Purchase more credits to remove watermarks",
-          });
-          navigate("/subscriptions");
         }
       }
     } catch (error) {
       console.error("Watermark removal error:", error);
       toast({
         title: "Error",
-        description: "Could not remove watermark",
+        description: "Could not process watermark removal",
         variant: "destructive",
       });
     }
