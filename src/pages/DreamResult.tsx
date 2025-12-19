@@ -791,22 +791,77 @@ const DreamResult = () => {
 
   const handleWatermarkRemoval = async () => {
     try {
-      if (isNative) {
-        await purchaseProduct('com.dreamarai.watermark.removal');
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
         toast({
-          title: "Purchase successful!",
-          description: "Watermark removed from this dream",
+          title: "Error",
+          description: "You must be logged in",
+          variant: "destructive",
         });
+        return;
+      }
+
+      // Check if user has extra_images credits to use for watermark removal
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("extra_images, subscription_tier")
+        .eq("id", user.id)
+        .single();
+
+      const tier = profile?.subscription_tier || "free";
+      const extraImages = profile?.extra_images || 0;
+
+      // If user is premium/ultra, they shouldn't have watermarks anyway
+      if (tier !== "free") {
+        // Use the original unwatermarked image
+        dreamData.imageUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+        dreamData.hasWatermark = false;
+        await handleSave();
+        return;
+      }
+
+      // Free user - check if they have credits
+      if (extraImages > 0) {
+        // Deduct 1 credit and save without watermark
+        const { error: updateError } = await supabase
+          .from("profiles")
+          .update({ extra_images: extraImages - 1 })
+          .eq("id", user.id);
+
+        if (updateError) throw updateError;
+
+        // Use the original unwatermarked image
+        dreamData.imageUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+        dreamData.hasWatermark = false;
+
+        toast({
+          title: "Watermark removed!",
+          description: `Used 1 bonus dream credit. ${extraImages - 1} remaining.`,
+        });
+
         await handleSave();
       } else {
-        await handleSave();
-        navigate("/subscriptions");
+        // No credits - redirect to purchase
+        if (isNative) {
+          await purchaseProduct('com.dreamarai.watermark.removal');
+          toast({
+            title: "Purchase successful!",
+            description: "Watermark removed from this dream",
+          });
+          await handleSave();
+        } else {
+          toast({
+            title: "No bonus dreams available",
+            description: "Purchase more credits to remove watermarks",
+          });
+          navigate("/subscriptions");
+        }
       }
     } catch (error) {
-      console.error("Purchase error:", error);
+      console.error("Watermark removal error:", error);
       toast({
-        title: "Purchase failed",
-        description: "Could not complete watermark removal",
+        title: "Error",
+        description: "Could not remove watermark",
         variant: "destructive",
       });
     }
