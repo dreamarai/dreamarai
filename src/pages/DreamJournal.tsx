@@ -1080,7 +1080,7 @@ const DreamJournal = () => {
               ) : (
                 <>
                   <Users className="mr-2 h-4 w-4" />
-                  Buy Single Face - £{FACE_PACKS.single.price.toFixed(2)}
+                  1 Face Credit - £{FACE_PACKS.single.price.toFixed(2)}
                 </>
               )}
             </Button>
