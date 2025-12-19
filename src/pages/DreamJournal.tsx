@@ -13,7 +13,8 @@ import { BannerAd } from "@/components/BannerAd";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Wand2, Mic, StopCircle, Image, Palette, Users, Zap, Flame, Gift, Loader2 } from "lucide-react";
+import { ArrowLeft, Sparkles, Wand2, Image, Palette, Users, Zap, Flame, Gift, Loader2 } from "lucide-react";
+import { MetallicRecordButton } from "@/components/MetallicRecordButton";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -805,46 +806,14 @@ const DreamJournal = () => {
             </div>
 
             <div className="space-y-6">
-              <div className="flex flex-col items-center gap-6">
-                <div className="relative">
-                  {/* Outer pulsating glow rings */}
-                  <div className="absolute inset-0 rounded-full bg-primary/30 animate-[pulse_2s_ease-in-out_infinite] blur-2xl scale-150" />
-                  <div className="absolute inset-0 rounded-full bg-primary/20 animate-[pulse_2.5s_ease-in-out_infinite] blur-xl scale-125" />
-                  
-                  {/* Button container with 3D effect */}
-                  <div className="relative">
-                    <Button
-                      type="button"
-                      size="lg"
-                      onClick={isRecording ? stopRecording : startRecording}
-                      disabled={isTranscribing}
-                      className={`
-                        relative w-44 h-44 rounded-full transition-all duration-300 ease-out
-                        shadow-[0_8px_0_hsl(var(--primary)/0.5),0_15px_30px_hsl(var(--primary)/0.4)]
-                        active:shadow-[0_4px_0_hsl(var(--primary)/0.5),0_8px_15px_hsl(var(--primary)/0.4)]
-                        active:translate-y-1
-                        ${isRecording 
-                          ? "bg-gradient-to-br from-destructive via-destructive to-destructive/80 shadow-[0_8px_0_hsl(0_75%_45%),0_15px_40px_rgba(239,68,68,0.6)] hover:shadow-[0_10px_0_hsl(0_75%_45%),0_20px_50px_rgba(239,68,68,0.7)]" 
-                          : "bg-gradient-to-br from-primary via-primary to-primary/80 hover:shadow-[0_10px_0_hsl(var(--primary)/0.6),0_20px_40px_hsl(var(--primary)/0.5)] hover:scale-105"
-                        }
-                        ${isTranscribing ? "opacity-50 cursor-not-allowed" : ""}
-                        before:absolute before:inset-0 before:rounded-full before:bg-gradient-to-t before:from-transparent before:to-white/20
-                      `}
-                    >
-                      <span className="relative z-10 drop-shadow-lg">
-                        {isRecording ? (
-                          <StopCircle className="w-20 h-20 animate-pulse" />
-                        ) : isTranscribing ? (
-                          <Mic className="w-20 h-20 animate-pulse" />
-                        ) : (
-                          <Mic className="w-20 h-20" />
-                        )}
-                      </span>
-                    </Button>
-                  </div>
-                </div>
+              <div className="flex flex-col items-center gap-6 pb-4">
+                <MetallicRecordButton
+                  isRecording={isRecording}
+                  isTranscribing={isTranscribing}
+                  onClick={isRecording ? stopRecording : startRecording}
+                />
                 
-                <p className="text-sm font-medium text-muted-foreground">
+                <p className="text-sm font-medium text-muted-foreground mt-8">
                   {isRecording 
                     ? "Recording... Tap to stop" 
                     : isTranscribing 
