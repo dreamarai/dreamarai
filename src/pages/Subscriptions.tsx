@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeFunctionWithRetry } from "@/lib/invokeWithRetry";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -237,22 +238,15 @@ const Subscriptions = () => {
         return;
       }
 
-      const { data, error } = await supabase.functions.invoke("purchase-face-pack", {
-        body: { priceId, packType },
-      });
-
-      if (error) throw error;
+      const data = await invokeFunctionWithRetry<{ url: string }>(
+        "purchase-face-pack",
+        { body: { priceId, packType } },
+        { retries: 2, initialDelayMs: 600 }
+      );
 
       if (data?.url) {
-        const opened = window.open(data.url, "_blank", "noopener,noreferrer");
-        if (!opened) {
-          window.location.href = data.url;
-        } else {
-          toast({
-            title: "Checkout opened",
-            description: "Complete your purchase in the new tab",
-          });
-        }
+        // Same-tab navigation is more reliable than popups in some browsers
+        window.location.assign(data.url);
       }
     } catch (error) {
       console.error("Face pack purchase error:", error);
