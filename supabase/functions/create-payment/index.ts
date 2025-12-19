@@ -24,9 +24,8 @@ serve(async (req) => {
     const user = data.user;
     if (!user?.email) throw new Error("User not authenticated or email not available");
 
-    const { priceId, dreamId } = await req.json();
+    const { priceId, dreamId, successUrl, cancelUrl, paymentType } = await req.json();
     if (!priceId) throw new Error("Price ID is required");
-    if (!dreamId) throw new Error("Dream ID is required");
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", { 
       apiVersion: "2025-08-27.basil" 
@@ -38,6 +37,16 @@ serve(async (req) => {
       customerId = customers.data[0].id;
     }
 
+    const origin = req.headers.get("origin") || "https://dreamarai.com";
+    
+    // Build success/cancel URLs based on context
+    const finalSuccessUrl = successUrl || (dreamId 
+      ? `${origin}/dream/${dreamId}?watermark_removed=true`
+      : `${origin}/dream-result?payment_success=true`);
+    const finalCancelUrl = cancelUrl || (dreamId
+      ? `${origin}/dream/${dreamId}?payment_canceled=true`
+      : `${origin}/dream-result?payment_canceled=true`);
+
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
@@ -48,11 +57,12 @@ serve(async (req) => {
         },
       ],
       mode: "payment",
-      success_url: `${req.headers.get("origin")}/dreams/${dreamId}?watermark_removed=true`,
-      cancel_url: `${req.headers.get("origin")}/dreams/${dreamId}?payment_canceled=true`,
+      success_url: finalSuccessUrl,
+      cancel_url: finalCancelUrl,
       metadata: {
-        dreamId: dreamId,
+        dreamId: dreamId || '',
         userId: user.id,
+        paymentType: paymentType || 'watermark_removal',
       },
     });
 
