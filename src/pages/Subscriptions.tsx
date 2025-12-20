@@ -95,6 +95,35 @@ const Subscriptions = () => {
   }, [facePackExpiresAt]);
 
   const handleFacePackPurchaseSuccess = async (packType: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (user) {
+      // Update profile based on pack type since webhook may be delayed
+      if (packType === "single") {
+        // Single face insertion - unlock feature and give 1 credit
+        await supabase
+          .from("profiles")
+          .update({ 
+            face_feature_unlocked: true,
+            streak_face_insertions: 1
+          })
+          .eq("id", user.id);
+      } else {
+        // Time-limited face pack - set expiry
+        const durationHours = packType === "day" ? 24 : packType === "week" ? 168 : 720;
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + durationHours);
+        
+        await supabase
+          .from("profiles")
+          .update({ 
+            face_pack_expires_at: expiresAt.toISOString(),
+            face_feature_unlocked: true
+          })
+          .eq("id", user.id);
+      }
+    }
+    
     triggerPurchaseConfetti();
     
     toast({
