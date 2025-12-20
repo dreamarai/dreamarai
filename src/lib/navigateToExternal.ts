@@ -1,18 +1,28 @@
 export function navigateToExternal(url: string) {
-  // In the editor, the app runs inside an iframe; navigating the top window is more reliable.
+  // Stripe Checkout cannot load inside an iframe (X-Frame-Options), so prefer opening a new tab/window.
+  // This also avoids sandboxed iframe navigation restrictions in the Lovable preview.
+  try {
+    const opened = window.open(url, "_blank");
+    if (opened) return;
+  } catch {
+    // ignore and fall back
+  }
+
+  // Fallback: attempt top-level navigation (may be blocked in sandboxed iframes)
   try {
     if (window.top && window.top !== window) {
       window.top.location.assign(url);
       return;
     }
   } catch {
-    // ignore cross-origin / sandbox issues and fall back
+    // ignore and fall back
   }
 
+  // Last resort: navigate the current window (may fail in iframes but better than nothing)
   try {
     window.location.assign(url);
   } catch {
-    // Last resort
-    window.open(url, "_blank", "noopener,noreferrer");
+    // no-op
   }
 }
+
