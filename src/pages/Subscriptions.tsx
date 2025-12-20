@@ -14,6 +14,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { SUBSCRIPTION_TIERS, BOLT_ONS, IMAGE_PACKS, FACE_PACKS } from "@/lib/pricing";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
+import { FacePackCountdown } from "@/components/FacePackCountdown";
 import { triggerPurchaseConfetti } from "@/lib/confetti";
 
 type BillingPeriod = "annual" | "monthly";
@@ -38,7 +39,6 @@ const Subscriptions = () => {
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("annual");
   const [showImagePackModal, setShowImagePackModal] = useState(false);
   const [facePackExpiresAt, setFacePackExpiresAt] = useState<string | null>(null);
-  const [facePackTimeRemaining, setFacePackTimeRemaining] = useState<string | null>(null);
   const [purchasingFacePack, setPurchasingFacePack] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [checkoutHelpOpen, setCheckoutHelpOpen] = useState(false);
@@ -57,42 +57,6 @@ const Subscriptions = () => {
     }
   }, [searchParams]);
 
-  // Update face pack countdown timer
-  useEffect(() => {
-    if (!facePackExpiresAt) {
-      setFacePackTimeRemaining(null);
-      return;
-    }
-    
-    const updateCountdown = () => {
-      const now = new Date();
-      const expiry = new Date(facePackExpiresAt);
-      const diff = expiry.getTime() - now.getTime();
-      
-      if (diff <= 0) {
-        setFacePackTimeRemaining(null);
-        setFacePackExpiresAt(null);
-        return;
-      }
-      
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      
-      if (days > 0) {
-        setFacePackTimeRemaining(`${days}d ${hours}h ${minutes}m`);
-      } else if (hours > 0) {
-        setFacePackTimeRemaining(`${hours}h ${minutes}m`);
-      } else {
-        setFacePackTimeRemaining(`${minutes}m`);
-      }
-    };
-    
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 60000); // Update every minute
-    
-    return () => clearInterval(interval);
-  }, [facePackExpiresAt]);
 
   const handleFacePackPurchaseSuccess = async (packType: string) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -956,12 +920,7 @@ const Subscriptions = () => {
                     Add your face to dream images - buy single or unlimited passes
                   </p>
                 </div>
-                {facePackTimeRemaining && (
-                  <Badge className="bg-green-500/20 text-green-400 border-green-500/30 flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {facePackTimeRemaining} remaining
-                  </Badge>
-                )}
+                <FacePackCountdown expiresAt={facePackExpiresAt} variant="badge" />
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="p-3 rounded-lg bg-card/50 border border-border">

@@ -10,6 +10,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
+import { FacePackCountdown } from "@/components/FacePackCountdown";
 import { toast } from "sonner";
 import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
 
@@ -115,7 +116,13 @@ const Settings = () => {
                 </Card>
               )}
 
-              {/* Dream Streak - Free Users Only */}
+              {/* Face Pack Countdown */}
+              {profile.face_pack_expires_at && (
+                <FacePackCountdown 
+                  expiresAt={profile.face_pack_expires_at} 
+                  className="mb-4"
+                />
+              )}
               {isFreeUser && (
                 <div className="mb-4">
                   <DreamStreak
