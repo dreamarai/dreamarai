@@ -256,6 +256,9 @@ const Subscriptions = () => {
   };
 
   const handleFacePackPurchase = async (packType: string, priceId: string) => {
+    // Open a new tab immediately (user gesture) to avoid popup blockers after async work.
+    const popup = !isNative ? window.open("about:blank", "_blank", "noopener,noreferrer") : null;
+
     try {
       setPurchasingFacePack(true);
 
@@ -268,6 +271,7 @@ const Subscriptions = () => {
           variant: "destructive",
         });
         navigate("/auth");
+        popup?.close();
         return;
       }
 
@@ -282,10 +286,17 @@ const Subscriptions = () => {
         setCheckoutUrl(data.url);
         setCheckoutHelpOpen(true);
 
-        // Attempt automatic navigation
-        navigateToExternal(data.url);
+        // Prefer the pre-opened tab; fall back to navigation helpers.
+        if (popup && !popup.closed) {
+          popup.location.href = data.url;
+        } else {
+          navigateToExternal(data.url);
+        }
+      } else {
+        popup?.close();
       }
     } catch (error) {
+      popup?.close();
       console.error("Face pack purchase error:", error);
       toast({
         title: "Purchase error",
@@ -427,8 +438,11 @@ const Subscriptions = () => {
   };
 
   const handleStripeCheckout = async (priceId: string) => {
+    // Open a new tab immediately (user gesture) to avoid popup blockers after async work.
+    const popup = window.open("about:blank", "_blank", "noopener,noreferrer");
+
     const { data: { session } } = await supabase.auth.getSession();
-    
+
     if (!session) {
       toast({
         title: "Not authenticated",
@@ -436,6 +450,7 @@ const Subscriptions = () => {
         variant: "destructive",
       });
       navigate("/auth");
+      popup?.close();
       return;
     }
 
@@ -443,10 +458,19 @@ const Subscriptions = () => {
       body: { priceId },
     });
 
-    if (error) throw error;
+    if (error) {
+      popup?.close();
+      throw error;
+    }
 
     if (data?.url) {
-      window.open(data.url, "_blank");
+      if (popup && !popup.closed) {
+        popup.location.href = data.url;
+      } else {
+        navigateToExternal(data.url);
+      }
+    } else {
+      popup?.close();
     }
   };
 
