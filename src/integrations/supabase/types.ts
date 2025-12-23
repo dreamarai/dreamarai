@@ -233,6 +233,44 @@ export type Database = {
         }
         Relationships: []
       }
+      dream_shares: {
+        Row: {
+          bonus_awarded: boolean
+          bonus_images_awarded: number | null
+          dream_id: string | null
+          id: string
+          platform: string
+          shared_at: string
+          user_id: string
+        }
+        Insert: {
+          bonus_awarded?: boolean
+          bonus_images_awarded?: number | null
+          dream_id?: string | null
+          id?: string
+          platform: string
+          shared_at?: string
+          user_id: string
+        }
+        Update: {
+          bonus_awarded?: boolean
+          bonus_images_awarded?: number | null
+          dream_id?: string | null
+          id?: string
+          platform?: string
+          shared_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_shares_dream_id_fkey"
+            columns: ["dream_id"]
+            isOneToOne: false
+            referencedRelation: "dreams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dream_trends: {
         Row: {
           count: number | null
@@ -384,6 +422,8 @@ export type Database = {
           monthly_face_insertions_used: number | null
           monthly_generations_used: number | null
           monthly_reset_date: string | null
+          monthly_share_bonus_images: number | null
+          monthly_shares_count: number | null
           monthly_videos_used: number | null
           notification_time: string | null
           scheduled_tier: string | null
@@ -418,6 +458,8 @@ export type Database = {
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
           monthly_reset_date?: string | null
+          monthly_share_bonus_images?: number | null
+          monthly_shares_count?: number | null
           monthly_videos_used?: number | null
           notification_time?: string | null
           scheduled_tier?: string | null
@@ -452,6 +494,8 @@ export type Database = {
           monthly_face_insertions_used?: number | null
           monthly_generations_used?: number | null
           monthly_reset_date?: string | null
+          monthly_share_bonus_images?: number | null
+          monthly_shares_count?: number | null
           monthly_videos_used?: number | null
           notification_time?: string | null
           scheduled_tier?: string | null
