@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { triggerPurchaseConfetti } from "@/lib/confetti";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { Media } from "@capacitor-community/media";
+import { useShareBonus } from "@/hooks/useShareBonus";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +42,7 @@ const DreamDetail = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
+  const { shareWithBonus } = useShareBonus();
   const [dream, setDream] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -103,6 +105,30 @@ const DreamDetail = () => {
     
     setTimeout(checkVideo, 10000); // Start checking after 10 seconds
   };
+
+  // Helper function to share with bonus tracking
+  const handleShareWithBonus = useCallback(async (
+    fileUri: string,
+    title: string,
+    text: string,
+    dialogTitle: string,
+    platform: string
+  ) => {
+    if (!dream?.id) return;
+    
+    const result = await shareWithBonus(
+      dream.id,
+      {
+        files: [fileUri],
+        title,
+        text,
+        dialogTitle,
+      },
+      platform
+    );
+    
+    return result;
+  }, [dream?.id, shareWithBonus]);
 
   useEffect(() => {
     fetchDream();
@@ -1096,19 +1122,23 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                await Share.share({
-                                  files: [fileUri.uri],
-                                  title: dream.title,
-                                  text: shareText,
-                                  dialogTitle: "Share your dream",
-                                });
-                              } catch (error) {
-                                console.error("Share error:", error);
-                                toast({
-                                  title: "Share failed",
-                                  description: "Could not share file",
-                                  variant: "destructive",
-                                });
+                                // Use shareWithBonus to track and award bonus images
+                                await handleShareWithBonus(
+                                  fileUri.uri,
+                                  dream.title,
+                                  shareText,
+                                  "Share your dream",
+                                  "native"
+                                );
+                              } catch (error: any) {
+                                if (error.message !== 'Share canceled') {
+                                  console.error("Share error:", error);
+                                  toast({
+                                    title: "Share failed",
+                                    description: "Could not share file",
+                                    variant: "destructive",
+                                  });
+                                }
                               }
                             } else if (navigator.share) {
                               try {
@@ -1167,18 +1197,22 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                await Share.share({
-                                  files: [fileUri.uri],
-                                  title: dream.title,
-                                  text: shareText,
-                                  dialogTitle: "Share to WhatsApp",
-                                });
-                              } catch (error) {
-                                console.error("WhatsApp share error:", error);
-                                toast({
-                                  title: "Share failed",
-                                  variant: "destructive",
-                                });
+                                // Use shareWithBonus to track and award bonus images
+                                await handleShareWithBonus(
+                                  fileUri.uri,
+                                  dream.title,
+                                  shareText,
+                                  "Share to WhatsApp",
+                                  "whatsapp"
+                                );
+                              } catch (error: any) {
+                                if (error.message !== 'Share canceled') {
+                                  console.error("WhatsApp share error:", error);
+                                  toast({
+                                    title: "Share failed",
+                                    variant: "destructive",
+                                  });
+                                }
                               }
                             } else {
                               const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
@@ -1219,18 +1253,22 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                await Share.share({
-                                  files: [fileUri.uri],
-                                  title: dream.title,
-                                  text: shareText,
-                                  dialogTitle: "Share to Facebook",
-                                });
-                              } catch (error) {
-                                console.error("Facebook share error:", error);
-                                toast({
-                                  title: "Share failed",
-                                  variant: "destructive",
-                                });
+                                // Use shareWithBonus to track and award bonus images
+                                await handleShareWithBonus(
+                                  fileUri.uri,
+                                  dream.title,
+                                  shareText,
+                                  "Share to Facebook",
+                                  "facebook"
+                                );
+                              } catch (error: any) {
+                                if (error.message !== 'Share canceled') {
+                                  console.error("Facebook share error:", error);
+                                  toast({
+                                    title: "Share failed",
+                                    variant: "destructive",
+                                  });
+                                }
                               }
                             } else {
                               const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
@@ -1271,18 +1309,22 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                await Share.share({
-                                  files: [fileUri.uri],
-                                  title: dream.title,
-                                  text: shareText,
-                                  dialogTitle: "Share to X",
-                                });
-                              } catch (error) {
-                                console.error("Twitter share error:", error);
-                                toast({
-                                  title: "Share failed",
-                                  variant: "destructive",
-                                });
+                                // Use shareWithBonus to track and award bonus images
+                                await handleShareWithBonus(
+                                  fileUri.uri,
+                                  dream.title,
+                                  shareText,
+                                  "Share to X",
+                                  "twitter"
+                                );
+                              } catch (error: any) {
+                                if (error.message !== 'Share canceled') {
+                                  console.error("Twitter share error:", error);
+                                  toast({
+                                    title: "Share failed",
+                                    variant: "destructive",
+                                  });
+                                }
                               }
                             } else {
                               const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
@@ -1322,17 +1364,22 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                await Share.share({
-                                  files: [fileUri.uri],
-                                  title: dream.title,
-                                  dialogTitle: "Share to Instagram",
-                                });
-                              } catch (error) {
-                                console.error("Instagram share error:", error);
-                                toast({
-                                  title: "Share failed",
-                                  variant: "destructive",
-                                });
+                                // Use shareWithBonus to track and award bonus images
+                                await handleShareWithBonus(
+                                  fileUri.uri,
+                                  dream.title,
+                                  "",
+                                  "Share to Instagram",
+                                  "instagram"
+                                );
+                              } catch (error: any) {
+                                if (error.message !== 'Share canceled') {
+                                  console.error("Instagram share error:", error);
+                                  toast({
+                                    title: "Share failed",
+                                    variant: "destructive",
+                                  });
+                                }
                               }
                             } else {
                               const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
@@ -1369,11 +1416,14 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                await Share.share({
-                                  files: [fileUri.uri],
-                                  title: "Share to Stories",
-                                  dialogTitle: "Share to Instagram/TikTok Stories",
-                                });
+                                // Use shareWithBonus to track and award bonus images
+                                await handleShareWithBonus(
+                                  fileUri.uri,
+                                  "Share to Stories",
+                                  "",
+                                  "Share to Instagram/TikTok Stories",
+                                  "stories"
+                                );
                               } else {
                                 const storiesBlob = await createStoriesImage(sourceUrl!, dream.title);
                                 
