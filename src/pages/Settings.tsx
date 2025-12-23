@@ -7,18 +7,20 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
 import { toast } from "sonner";
 import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
+import { useShareBonus } from "@/hooks/useShareBonus";
 
 const Settings = () => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [defaultPublic, setDefaultPublic] = useState(false);
+  const { BONUS_IMAGES_PER_SHARE, MAX_BONUS_SHARES_PER_MONTH } = useShareBonus();
 
   useEffect(() => {
     fetchProfile();
@@ -123,6 +125,45 @@ const Settings = () => {
                   className="mb-4"
                 />
               )}
+              {/* Share Bonus Section - Free tier only */}
+              {isFreeUser && (
+                <Card className="p-4 bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/30 mb-4 shadow-deep">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-green-500/20 rounded-full">
+                      <Gift className="h-5 w-5 text-green-400" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-green-400 flex items-center gap-2">
+                        Earn Free Images
+                        <Badge variant="outline" className="text-green-400 border-green-500/30 bg-green-500/10 text-xs">
+                          Share Bonus
+                        </Badge>
+                      </p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Share dreams to earn <span className="font-medium text-green-400">{BONUS_IMAGES_PER_SHARE} bonus images</span> per share
+                      </p>
+                      <div className="mt-2 flex items-center gap-4 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <Share2 className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">
+                            <span className="font-medium text-foreground">{profile.monthly_shares_count || 0}</span>
+                            <span className="text-muted-foreground"> / {MAX_BONUS_SHARES_PER_MONTH} shares</span>
+                          </span>
+                        </div>
+                        {(profile.monthly_share_bonus_images || 0) > 0 && (
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="h-4 w-4 text-green-400" />
+                            <span className="text-sm font-medium text-green-400">
+                              +{profile.monthly_share_bonus_images} earned
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              )}
+
               {isFreeUser && (
                 <div className="mb-4">
                   <DreamStreak
