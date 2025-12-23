@@ -5,7 +5,7 @@ import { Share, ShareResult } from "@capacitor/share";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 
 const BONUS_IMAGES_PER_SHARE = 2;
-const MAX_BONUS_SHARES_PER_MONTH = 5; // Max 10 bonus images per month
+const MAX_BONUS_SHARES_PER_MONTH = 10; // Max 20 bonus images per month (doubles monthly limit)
 
 interface ShareBonusResult {
   shared: boolean;
