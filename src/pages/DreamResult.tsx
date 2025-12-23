@@ -28,6 +28,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
 import { InterstitialAd } from "@/components/InterstitialAd";
 import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
+import { useShareBonus } from "@/hooks/useShareBonus";
 import {
   calculateWordCount,
   estimateDreamDuration,
@@ -47,6 +48,7 @@ const DreamResult = () => {
   const { isNative, isIOS } = usePlatform();
   const { scheduleContinueDreamNotification, showStreakMilestoneNotification, showFreeFaceEarnedNotification, settings } = useNotifications();
   const { trackShare, trackVideoGenerated, trackDreamCreated } = useDreamAnalytics();
+  const { shareWithBonus } = useShareBonus();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
   const [currentTags, setCurrentTags] = useState<string[]>([]);
@@ -542,12 +544,22 @@ const DreamResult = () => {
       try {
         const fileUri = await getImageFileForShare();
         if (fileUri) {
-          await Share.share({
-            title: editedTitle || dreamData.title,
-            text: getShareText(),
-            files: [fileUri],
-            dialogTitle: 'Share your dream',
-          });
+          // Use shareWithBonus to track the share and award bonus images
+          // Note: Dream hasn't been saved yet from this page, so dreamId is undefined
+          const result = await shareWithBonus(
+            undefined, // Dream not saved yet
+            {
+              title: editedTitle || dreamData.title,
+              text: getShareText(),
+              files: [fileUri],
+              dialogTitle: 'Share your dream',
+            },
+            "native"
+          );
+          
+          if (result.shared) {
+            trackShare(undefined, result.platform || "native");
+          }
         }
       } catch (error: any) {
         if (error.message !== 'Share canceled') {
@@ -571,6 +583,10 @@ const DreamResult = () => {
           text: getShareText(),
           files: [file],
         });
+        
+        // For web, we can't detect platform or success as reliably, 
+        // but we still track the share attempt
+        trackShare(undefined, "web");
       } catch (error) {
         console.log("Share cancelled or failed:", error);
       }

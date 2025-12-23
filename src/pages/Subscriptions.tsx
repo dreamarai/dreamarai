@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image, Users, Clock } from "lucide-react";
+import { ArrowLeft, Check, Crown, Sparkles, Zap, Video, User, Settings2, ExternalLink, AlertCircle, Calendar, Star, Image, Users, Clock, Share2, Gift } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
@@ -16,6 +16,7 @@ import { SUBSCRIPTION_TIERS, BOLT_ONS, IMAGE_PACKS, FACE_PACKS } from "@/lib/pri
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
 import { triggerPurchaseConfetti } from "@/lib/confetti";
+import { useShareBonus } from "@/hooks/useShareBonus";
 
 type BillingPeriod = "annual" | "monthly";
 
@@ -29,6 +30,8 @@ const Subscriptions = () => {
   const [monthlyUsed, setMonthlyUsed] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(50);
   const [extraImages, setExtraImages] = useState(0);
+  const [shareBonusImages, setShareBonusImages] = useState(0);
+  const [sharesThisMonth, setSharesThisMonth] = useState(0);
   const [coachUsed, setCoachUsed] = useState(0);
   const [dailyFacesUsed, setDailyFacesUsed] = useState(0);
   const [managingPortal, setManagingPortal] = useState(false);
@@ -42,6 +45,8 @@ const Subscriptions = () => {
   const [purchasingFacePack, setPurchasingFacePack] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [checkoutHelpOpen, setCheckoutHelpOpen] = useState(false);
+  
+  const { getShareStats, BONUS_IMAGES_PER_SHARE, MAX_BONUS_SHARES_PER_MONTH } = useShareBonus();
 
   useEffect(() => {
     fetchProfile();
@@ -172,7 +177,7 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at, extra_images")
+        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at, extra_images, monthly_share_bonus_images, monthly_shares_count")
         .eq("id", user.id)
         .single();
 
@@ -182,6 +187,8 @@ const Subscriptions = () => {
         setMonthlyUsed(data.monthly_generations_used || 0);
         setCoachUsed(data.monthly_coach_analyses_used || 0);
         setExtraImages(data.extra_images || 0);
+        setShareBonusImages(data.monthly_share_bonus_images || 0);
+        setSharesThisMonth(data.monthly_shares_count || 0);
         
         // Check if daily face insertions should reset (new day)
         const today = new Date().toISOString().split('T')[0];
@@ -663,7 +670,66 @@ const Subscriptions = () => {
             )}
           </Card>
 
-          {/* Manage Subscription - Premium/Ultra only */}
+          {/* Share Bonus Section - Free tier only */}
+          {currentTier === "free" && (
+            <Card className="mb-6 p-4 bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/30">
+              <div className="flex items-start justify-between flex-wrap gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 bg-green-500/20 rounded-full">
+                    <Gift className="h-5 w-5 text-green-400" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-green-400 flex items-center gap-2">
+                      Earn Free Images by Sharing!
+                      <Badge variant="outline" className="text-green-400 border-green-500/30 bg-green-500/10 text-xs">
+                        Free Tier Bonus
+                      </Badge>
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Share your dreams to WhatsApp, Instagram, X, or other apps and earn <span className="font-medium text-green-400">{BONUS_IMAGES_PER_SHARE} bonus images</span> per successful share.
+                    </p>
+                    <div className="mt-3 flex items-center gap-4 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Share2 className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">
+                          <span className="font-medium text-foreground">{sharesThisMonth}</span>
+                          <span className="text-muted-foreground"> / {MAX_BONUS_SHARES_PER_MONTH} shares this month</span>
+                        </span>
+                      </div>
+                      {shareBonusImages > 0 && (
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="h-4 w-4 text-green-400" />
+                          <span className="text-sm font-medium text-green-400">
+                            +{shareBonusImages} bonus images earned!
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {sharesThisMonth < MAX_BONUS_SHARES_PER_MONTH && (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        You can earn up to <span className="font-medium">{(MAX_BONUS_SHARES_PER_MONTH - sharesThisMonth) * BONUS_IMAGES_PER_SHARE} more images</span> this month
+                      </p>
+                    )}
+                    {sharesThisMonth >= MAX_BONUS_SHARES_PER_MONTH && (
+                      <p className="text-xs text-yellow-400 mt-2">
+                        ✓ You've reached the maximum shares for this month. Resets on your billing anniversary.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate("/dreams")}
+                  className="border-green-500/50 hover:bg-green-500/10 text-green-400"
+                >
+                  <Share2 className="h-4 w-4 mr-2" />
+                  Share a Dream
+                </Button>
+              </div>
+            </Card>
+          )}
+
+
           {currentTier !== "free" && (
             <Card className="mb-6 p-4 bg-gradient-to-r from-primary/10 to-accent/10 border-primary/30">
               <div className="flex items-center justify-between flex-wrap gap-4">
