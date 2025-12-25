@@ -54,7 +54,6 @@ export const SUBSCRIPTION_TIERS = {
       coachAnalysesPerMonth: 3,
       hasAds: true,
       hasDashboard: false,
-      priorityProcessing: false,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_FREE,
     videoPrice: 2.99,
@@ -69,14 +68,12 @@ export const SUBSCRIPTION_TIERS = {
     annualPriceId: STRIPE_PRICES.PREMIUM_ANNUAL,
     annualSavings: 9.98,
     features: [
-      "100 images per month",
-      "High definition imaging",
+      "100 HD images per month",
       "No watermarks",
       "No ads",
       "Unlimited Dream Coach",
       "3 free face insertions/day",
       "Mood tracking dashboard",
-      "Faster processing",
     ],
     limits: {
       imagesPerMonth: 100,
@@ -86,7 +83,6 @@ export const SUBSCRIPTION_TIERS = {
       coachAnalysesPerMonth: 999999,
       hasAds: false,
       hasDashboard: true,
-      priorityProcessing: true,
       hdImaging: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_PREMIUM,
@@ -102,8 +98,8 @@ export const SUBSCRIPTION_TIERS = {
     annualPriceId: STRIPE_PRICES.ULTRA_ANNUAL,
     annualSavings: 19.98,
     features: [
-      "Unlimited images",
-      "High definition imaging",
+      "Unlimited HD images",
+      "No watermarks",
       "Unlimited Dream Coach",
       "Unlimited face insertions",
       "2 free cinematic videos/month",
@@ -121,7 +117,6 @@ export const SUBSCRIPTION_TIERS = {
       coachAnalysesPerMonth: 999999,
       hasAds: false,
       hasDashboard: true,
-      priorityProcessing: true,
       hdImaging: true,
       premiumVideoQuality: true,
     },
@@ -208,19 +203,19 @@ export const FACE_PACKS = {
   },
 };
 
-// Image pack configurations
+// Image pack configurations - All purchased images are HD quality
 export const IMAGE_PACKS = {
   single: {
-    name: "Single Image",
-    description: "1 additional dream image",
+    name: "Single HD Image",
+    description: "1 HD dream image",
     images: 1,
     price: 0.24,
     priceId: STRIPE_PRICES.IMAGE_SINGLE,
     iapProductId: "com.dreamarai.image.single",
   },
   essential: {
-    name: "Essential Pack",
-    description: "10 dream images",
+    name: "Essential HD Pack",
+    description: "10 HD dream images",
     images: 10,
     price: 0.99,
     priceId: STRIPE_PRICES.IMAGE_PACK_10,
@@ -228,16 +223,16 @@ export const IMAGE_PACKS = {
     popular: true,
   },
   value: {
-    name: "Value Pack",
-    description: "25 dream images",
+    name: "Value HD Pack",
+    description: "25 HD dream images",
     images: 25,
     price: 1.99,
     priceId: STRIPE_PRICES.IMAGE_PACK_25,
     iapProductId: "com.dreamarai.image.pack.25",
   },
   power: {
-    name: "Power Pack",
-    description: "60 dream images",
+    name: "Power HD Pack",
+    description: "60 HD dream images",
     images: 60,
     price: 3.99,
     priceId: STRIPE_PRICES.IMAGE_PACK_60,

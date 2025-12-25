@@ -347,10 +347,23 @@ REMINDER: The face(s) in the output must match the reference photo(s) exactly. F
     
     console.log("Lovable AI prompt:", fullPrompt.substring(0, 300) + "...");
     
-    // Use the newer model for better face likeness when faces are provided
-    const imageModel = canUseFace && faceUrls && faceUrls.length > 0
-      ? "google/gemini-3-pro-image-preview"  // Better for face reference/likeness
-      : "google/gemini-2.5-flash-image-preview";
+    // Tiered image model selection:
+    // - Free tier (no face): flash-lite (faster, cheaper)
+    // - Free tier (with face): pro (requires payment or streak)
+    // - Premium/Ultra: flash for regular, pro for faces
+    // - Purchased images (extra_images): flash (HD quality)
+    let imageModel: string;
+    
+    if (canUseFace && faceUrls && faceUrls.length > 0) {
+      // Face insertion always uses pro model for best likeness
+      imageModel = "google/gemini-3-pro-image-preview";
+    } else if (tier === "free" && !useExtraImage) {
+      // Free tier without purchased images uses flash-lite (faster, cheaper)
+      imageModel = "google/gemini-2.5-flash-lite-image-preview";
+    } else {
+      // Premium/Ultra OR using purchased images: flash (HD quality)
+      imageModel = "google/gemini-2.5-flash-image-preview";
+    }
     
     console.log("Using Lovable AI model:", imageModel);
     
