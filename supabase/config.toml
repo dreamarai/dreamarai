@@ -91,6 +91,9 @@ verify_jwt = true
 [functions.purchase-face-pack]
 verify_jwt = true
 
+[functions.send-password-reset]
+verify_jwt = false
+
 [realtime]
 enabled = true
 ip_version = "ipv4"
