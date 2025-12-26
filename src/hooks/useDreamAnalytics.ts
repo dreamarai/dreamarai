@@ -1,6 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePlatform } from './usePlatform';
+import { captureError, addBreadcrumb } from '@/lib/sentry';
 
 type EventType = 
   | 'dream_created'
@@ -14,7 +15,14 @@ type EventType =
   | 'feedback_submitted'
   | 'pattern_detected'
   | 'recap_generated'
-  | 'recap_viewed';
+  | 'recap_viewed'
+  | 'screen_view'
+  | 'app_opened'
+  | 'app_backgrounded'
+  | 'error_occurred'
+  | 'purchase_started'
+  | 'purchase_completed'
+  | 'purchase_failed';
 
 interface EventData {
   [key: string]: string | number | boolean | null | undefined;
@@ -57,6 +65,8 @@ export const useDreamAnalytics = () => {
         device_type: getDeviceType(),
         app_version: import.meta.env.VITE_APP_VERSION || '1.0.0'
       });
+      // Add breadcrumb for Sentry
+      addBreadcrumb('analytics', eventType, { dreamId, ...eventData });
     } catch (error) {
       console.error('Analytics tracking error:', error);
     }
@@ -91,6 +101,30 @@ export const useDreamAnalytics = () => {
     return trackEvent('feedback_submitted', dreamId, { rating, feedbackType: type });
   }, [trackEvent]);
 
+  const trackScreenView = useCallback((screenName: string, params?: EventData) => {
+    addBreadcrumb('navigation', `Viewed ${screenName}`, params);
+    return trackEvent('screen_view', undefined, { screenName, ...params });
+  }, [trackEvent]);
+
+  const trackAppLifecycle = useCallback((event: 'app_opened' | 'app_backgrounded') => {
+    return trackEvent(event);
+  }, [trackEvent]);
+
+  const trackError = useCallback((errorMessage: string, errorStack?: string, context?: EventData) => {
+    // Also send to Sentry
+    captureError(new Error(errorMessage), { stack: errorStack, ...context });
+    return trackEvent('error_occurred', undefined, { errorMessage, errorStack, ...context });
+  }, [trackEvent]);
+
+  const trackPurchase = useCallback((
+    status: 'started' | 'completed' | 'failed',
+    productId: string,
+    errorMessage?: string
+  ) => {
+    const eventType = `purchase_${status}` as EventType;
+    return trackEvent(eventType, undefined, { productId, errorMessage });
+  }, [trackEvent]);
+
   return {
     trackEvent,
     trackDreamCreated,
@@ -98,6 +132,10 @@ export const useDreamAnalytics = () => {
     trackVideoGenerated,
     trackCoachAnalysis,
     trackShare,
-    trackFeedback
+    trackFeedback,
+    trackScreenView,
+    trackAppLifecycle,
+    trackError,
+    trackPurchase
   };
 };
