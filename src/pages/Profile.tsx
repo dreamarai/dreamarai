@@ -17,6 +17,8 @@ const Profile = () => {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [sex, setSex] = useState("");
   const [ethnicity, setEthnicity] = useState("");
+  const [hairColor, setHairColor] = useState("");
+  const [hairLength, setHairLength] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -42,7 +44,7 @@ const Profile = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("first_name, last_name, date_of_birth, sex, ethnicity, avatar_url")
+        .select("first_name, last_name, date_of_birth, sex, ethnicity, hair_color, hair_length, avatar_url")
         .eq("id", user.id)
         .single();
 
@@ -52,6 +54,8 @@ const Profile = () => {
         setDateOfBirth(data.date_of_birth || "");
         setSex(data.sex || "");
         setEthnicity(data.ethnicity || "");
+        setHairColor(data.hair_color || "");
+        setHairLength(data.hair_length || "");
         setAvatarUrl(data.avatar_url);
       }
     } catch (error: any) {
@@ -149,7 +153,9 @@ const Profile = () => {
           last_name: lastName,
           date_of_birth: dateOfBirth || null,
           sex: sex || null,
-          ethnicity: ethnicity || null
+          ethnicity: ethnicity || null,
+          hair_color: hairColor || null,
+          hair_length: hairLength || null
         })
         .eq("id", user.id);
 
@@ -327,6 +333,41 @@ const Profile = () => {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="hairColor">Hair Color</Label>
+                  <Select value={hairColor} onValueChange={setHairColor}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="Select hair color" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="black">Black</SelectItem>
+                      <SelectItem value="brown">Brown</SelectItem>
+                      <SelectItem value="blonde">Blonde</SelectItem>
+                      <SelectItem value="red">Red / Auburn</SelectItem>
+                      <SelectItem value="gray">Gray / White</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="hairLength">Hair Length</Label>
+                  <Select value={hairLength} onValueChange={setHairLength}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="Select hair length" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="bald">Bald / Shaved</SelectItem>
+                      <SelectItem value="short">Short</SelectItem>
+                      <SelectItem value="medium">Medium</SelectItem>
+                      <SelectItem value="long">Long</SelectItem>
+                      <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
               <Button
