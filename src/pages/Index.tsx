@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp, Brain, Film, Lock } from "lucide-react";
 import { HomeDashboard } from "@/components/dashboard/HomeDashboard";
+import { ProfileCompletionBanner } from "@/components/ProfileCompletionBanner";
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
 import { shouldShowAds } from "@/lib/pricing";
@@ -352,6 +353,11 @@ const Index = () => {
           <HomeDashboard subscriptionTier={subscriptionTier} />
         </motion.div>
       </div>
+
+      {/* Profile Completion Banner */}
+      {session?.user?.id && (
+        <ProfileCompletionBanner userId={session.user.id} />
+      )}
     </div>
   );
 };
