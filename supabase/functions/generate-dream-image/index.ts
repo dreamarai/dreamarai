@@ -149,7 +149,7 @@ serve(async (req) => {
 
     const tier = profile.subscription_tier || "free";
     const extraImages = (profile.extra_images as number) || 0;
-    
+
     // Define limits per tier (MONTHLY)
     const limits: Record<string, number> = {
       free: 20, // Reduced from 30 to lower costs
@@ -157,8 +157,23 @@ serve(async (req) => {
       ultra: 999999, // Unlimited (fair use)
     };
 
-    const monthlyUsed = profile.monthly_generations_used || 0;
     const monthlyLimit = limits[tier];
+
+    // Historical note: older versions accidentally incremented monthly_generations_used
+    // even when consuming purchased extra_images. To ensure purchased images are always
+    // honored, cap monthly usage at the tier limit for limit checks.
+    const rawMonthlyUsed = (profile.monthly_generations_used as number) || 0;
+    const monthlyUsed = tier === "ultra" ? rawMonthlyUsed : Math.min(rawMonthlyUsed, monthlyLimit);
+
+    if (tier !== "ultra" && rawMonthlyUsed > monthlyLimit) {
+      // Normalize for future requests (do not touch extra_images)
+      await supabase
+        .from("profiles")
+        .update({ monthly_generations_used: monthlyLimit })
+        .eq("id", userId);
+      console.log("Normalized monthly_generations_used to tier limit");
+    }
+
     const totalAvailable = monthlyLimit + extraImages;
 
     // Check generation limits (except for ultra)
@@ -491,15 +506,17 @@ REMINDER: The face(s) in the output must match the reference photo(s) exactly. F
         .eq("id", userId);
       console.log("Deducted 1 from extra_images");
     } else {
+      // Keep monthly counter capped at the tier limit
+      const nextMonthlyUsed = tier === "ultra" ? rawMonthlyUsed + 1 : Math.min(monthlyLimit, monthlyUsed + 1);
       await supabase
         .from("profiles")
         .update({
-          monthly_generations_used: (profile.monthly_generations_used || 0) + 1,
+          monthly_generations_used: nextMonthlyUsed,
         })
         .eq("id", userId);
     }
 
-    const newMonthlyUsed = useExtraImage ? monthlyUsed : monthlyUsed + 1;
+    const newMonthlyUsed = useExtraImage ? monthlyUsed : Math.min(monthlyLimit, monthlyUsed + 1);
     const newExtraImages = useExtraImage ? extraImages - 1 : extraImages;
     const generationsRemaining = Math.max(0, (monthlyLimit - newMonthlyUsed) + newExtraImages);
 
