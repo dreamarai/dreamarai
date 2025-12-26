@@ -67,9 +67,12 @@ const Auth = () => {
 
     try {
       if (mode === "forgot") {
-        // Use Supabase's built-in password reset
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
+        // Use custom edge function for styled email (iOS dark mode compatible)
+        const { error } = await supabase.functions.invoke("send-password-reset", {
+          body: {
+            email,
+            redirectUrl: `${window.location.origin}/reset-password`,
+          },
         });
 
         if (error) throw error;
