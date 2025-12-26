@@ -249,7 +249,7 @@ const Profile = () => {
                 Click to upload profile photo
               </p>
               <p className="text-xs text-muted-foreground/70 text-center">
-                Profile photos help enhance dream imagery
+                For display only — use Face Selector for dream imagery
               </p>
             </div>
 
