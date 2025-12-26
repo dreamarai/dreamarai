@@ -1151,21 +1151,39 @@ const DreamJournal = () => {
                 <span className="w-full border-t border-border" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">or go unlimited</span>
+                <span className="bg-card px-2 text-muted-foreground">or subscribe for more</span>
               </div>
             </div>
 
-            <Button 
-              variant="secondary"
-              onClick={() => {
-                setShowBuyMoreFaces(false);
-                navigate("/subscriptions?plan=ultra");
-              }}
-              className="w-full"
-            >
-              <Sparkles className="mr-2 h-4 w-4" />
-              Upgrade to Ultra - £{SUBSCRIPTION_TIERS.ultra.monthlyPrice}/month
-            </Button>
+            {/* Subscription options */}
+            <div className="space-y-2">
+              {userTier === "free" && (
+                <Button 
+                  variant="outline"
+                  onClick={() => {
+                    setShowBuyMoreFaces(false);
+                    navigate("/subscriptions?plan=premium");
+                  }}
+                  className="w-full border-primary/50 hover:bg-primary/10"
+                >
+                  <Users className="mr-2 h-4 w-4 text-primary" />
+                  <span className="flex-1 text-left">Premium - 3 free faces/day</span>
+                  <span className="text-muted-foreground text-sm">£{SUBSCRIPTION_TIERS.premium.monthlyPrice}/mo</span>
+                </Button>
+              )}
+              <Button 
+                variant="secondary"
+                onClick={() => {
+                  setShowBuyMoreFaces(false);
+                  navigate("/subscriptions?plan=ultra");
+                }}
+                className="w-full bg-gradient-to-r from-primary/20 to-accent/20 hover:from-primary/30 hover:to-accent/30 border border-primary/30"
+              >
+                <Sparkles className="mr-2 h-4 w-4 text-primary" />
+                <span className="flex-1 text-left">Ultra - Unlimited faces</span>
+                <span className="text-muted-foreground text-sm">£{SUBSCRIPTION_TIERS.ultra.monthlyPrice}/mo</span>
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
