@@ -68,7 +68,7 @@ serve(async (req: Request): Promise<Response> => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "dreamarai <onboarding@resend.dev>",
+        from: "dreamarai <no-reply@dreamarai.com>",
         to: [email],
         subject: "Reset Your dreamarai Password",
         html: `
@@ -77,16 +77,25 @@ serve(async (req: Request): Promise<Response> => {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <style>
+    :root { color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) {
+      .dark-text { color: #ffffff !important; }
+      .dark-link { color: #a78bfa !important; }
+    }
+  </style>
 </head>
 <body style="margin: 0; padding: 0; background-color: #0f0a1f; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #0f0a1f;">
     <tr>
       <td align="center" style="padding: 40px 20px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 480px; background: linear-gradient(135deg, #1a1225 0%, #0f0a1f 100%); border-radius: 16px; border: 1px solid rgba(139, 92, 246, 0.3); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 480px; background-color: #1a1225; border-radius: 16px; border: 1px solid #6d28d9;">
           <tr>
             <td style="padding: 40px 32px; text-align: center;">
               <!-- Logo/Brand -->
-              <h1 style="margin: 0 0 8px 0; font-size: 32px; font-weight: bold; background: linear-gradient(135deg, #8b5cf6, #a78bfa, #c4b5fd); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+              <h1 style="margin: 0 0 8px 0; font-size: 32px; font-weight: bold; color: #a78bfa;">
                 dreamarai
               </h1>
               <p style="margin: 0 0 32px 0; color: #9ca3af; font-size: 14px;">
@@ -94,7 +103,7 @@ serve(async (req: Request): Promise<Response> => {
               </p>
 
               <!-- Icon -->
-              <div style="width: 64px; height: 64px; margin: 0 auto 24px auto; background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+              <div style="width: 64px; height: 64px; margin: 0 auto 24px auto; background-color: #8b5cf6; border-radius: 50%; line-height: 64px; text-align: center;">
                 <span style="font-size: 28px;">🔐</span>
               </div>
 
@@ -103,43 +112,43 @@ serve(async (req: Request): Promise<Response> => {
                 Reset Your Password
               </h2>
               
-               <!-- Description -->
-               <p style="margin: 0 0 24px 0; color: #9ca3af; font-size: 15px; line-height: 1.6;">
-                 We received a request to reset your password. Click the button below to create a new password.
-               </p>
+              <!-- Description -->
+              <p style="margin: 0 0 24px 0; color: #d1d5db; font-size: 15px; line-height: 1.6;">
+                We received a request to reset your password. Click the button below to create a new password.
+              </p>
 
-               <!-- CTA Button (email-client safe) -->
-               <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
-                 <tr>
-                   <td bgcolor="#8b5cf6" style="border-radius: 12px;">
-                     <a href="${resetLink}" target="_blank" style="display: inline-block; padding: 16px 34px; font-size: 16px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 12px;">
-                       Reset Password
-                     </a>
-                   </td>
-                 </tr>
-               </table>
+              <!-- CTA Button -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
+                <tr>
+                  <td bgcolor="#8b5cf6" style="border-radius: 12px; background-color: #8b5cf6;">
+                    <a href="${resetLink}" target="_blank" style="display: inline-block; padding: 16px 34px; font-size: 16px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 12px; background-color: #8b5cf6;">
+                      Reset Password
+                    </a>
+                  </td>
+                </tr>
+              </table>
 
-               <!-- Fallback plain link (some clients strip buttons/styles) -->
-               <div style="margin: 20px 0 0 0; padding: 14px 16px; background-color: rgba(255, 255, 255, 0.06); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 12px; text-align: left;">
-                 <p style="margin: 0 0 8px 0; color: #d1d5db; font-size: 13px; line-height: 1.5;">
-                   If you don’t see the button, use this link:
-                 </p>
-                 <a href="${resetLink}" target="_blank" style="color: #c4b5fd; text-decoration: underline; font-size: 13px; line-height: 1.5; word-break: break-all;">
-                   ${resetLink}
-                 </a>
-               </div>
+              <!-- Plain text link - ALWAYS visible -->
+              <p style="margin: 28px 0 0 0; color: #d1d5db; font-size: 14px; line-height: 1.5;">
+                Or copy and paste this link into your browser:
+              </p>
+              <p style="margin: 12px 0 0 0; padding: 12px; background-color: #2d2438; border-radius: 8px; word-break: break-all;">
+                <a href="${resetLink}" target="_blank" style="color: #c4b5fd; text-decoration: underline; font-size: 13px; line-height: 1.6;">
+                  ${resetLink}
+                </a>
+              </p>
 
-               <!-- Expiry note -->
-               <p style="margin: 24px 0 0 0; color: #6b7280; font-size: 13px;">
-                 This link expires in 1 hour for security reasons.
-               </p>
+              <!-- Expiry note -->
+              <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px;">
+                This link expires in 1 hour for security reasons.
+              </p>
             </td>
           </tr>
           
           <!-- Footer -->
           <tr>
-            <td style="padding: 24px 32px; border-top: 1px solid rgba(139, 92, 246, 0.2); text-align: center;">
-              <p style="margin: 0; color: #6b7280; font-size: 12px; line-height: 1.6;">
+            <td style="padding: 24px 32px; border-top: 1px solid #6d28d9; text-align: center;">
+              <p style="margin: 0; color: #9ca3af; font-size: 12px; line-height: 1.6;">
                 If you didn't request this password reset, you can safely ignore this email. Your password will remain unchanged.
               </p>
             </td>
@@ -147,7 +156,7 @@ serve(async (req: Request): Promise<Response> => {
         </table>
         
         <!-- Bottom branding -->
-        <p style="margin: 24px 0 0 0; color: #4b5563; font-size: 12px;">
+        <p style="margin: 24px 0 0 0; color: #6b7280; font-size: 12px;">
           © ${new Date().getFullYear()} dreamarai. All rights reserved.
         </p>
       </td>
@@ -155,7 +164,7 @@ serve(async (req: Request): Promise<Response> => {
   </table>
 </body>
 </html>
-      `,
+        `,
       }),
     });
 
