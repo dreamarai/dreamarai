@@ -208,10 +208,10 @@ const DreamJournal = () => {
     }
   };
 
-  const checkUserTier = async () => {
+  const checkUserTier = async (): Promise<{ hasActiveFacePack: boolean } | null> => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) return null;
 
       const { data: profile } = await supabase
         .from("profiles")
@@ -230,7 +230,7 @@ const DreamJournal = () => {
         setFaceFeatureUnlocked(Boolean(profile.face_feature_unlocked) || hasActivePack);
 
         // Check if daily face insertions should reset (new day)
-        const today = new Date().toISOString().split('T')[0];
+        const today = new Date().toISOString().split("T")[0];
         const lastInsertDate = profile.last_face_insertion_date;
 
         if (lastInsertDate !== today) {
@@ -246,9 +246,14 @@ const DreamJournal = () => {
           streakFaceInsertions: profile.streak_face_insertions || 0,
           lastDreamDate: profile.last_dream_date,
         });
+
+        return { hasActiveFacePack: hasActivePack };
       }
+
+      return { hasActiveFacePack: false };
     } catch (error) {
       console.error("Error checking user tier:", error);
+      return null;
     }
   };
 
@@ -395,12 +400,21 @@ const DreamJournal = () => {
       return;
     }
 
+    // If pack status hasn't propagated yet (e.g., returning from checkout), refresh once
+    if (checked && !hasActiveFacePack) {
+      const refreshed = await checkUserTier();
+      if (refreshed?.hasActiveFacePack) {
+        setInsertFace(true);
+        return;
+      }
+    }
+
     // Active face pack overrides purchase prompts
     if (hasActiveFacePack) {
       setInsertFace(checked);
       return;
     }
-    
+
     // Premium tier gets 3 free face insertions per day
     if (userTier === "premium") {
       if (premiumFaceInsertionsRemaining > 0) {
@@ -412,7 +426,7 @@ const DreamJournal = () => {
         return;
       }
     }
-    
+
     // If already paid for this session or feature unlocked
     if (hasPaidFace || faceFeatureUnlocked) {
       setInsertFace(checked);
@@ -424,7 +438,7 @@ const DreamJournal = () => {
       setInsertFace(checked);
       return;
     }
-    
+
     // Free tier needs to purchase - show the buy more faces modal with options
     if (checked) {
       setShowBuyMoreFaces(true);
