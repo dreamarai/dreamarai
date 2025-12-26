@@ -85,6 +85,7 @@ const DreamJournal = () => {
   const [selectedFaces, setSelectedFaces] = useState<string[]>([]);
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
+  const [facePackExpiresAt, setFacePackExpiresAt] = useState<string | null>(null);
   const [hasPaidFace, setHasPaidFace] = useState(false);
   const [showBuyExtraDream, setShowBuyExtraDream] = useState(false);
   const [showBuyMoreFaces, setShowBuyMoreFaces] = useState(false);
@@ -214,18 +215,24 @@ const DreamJournal = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier, face_feature_unlocked, dream_streak_count, streak_face_insertions, last_dream_date, daily_face_insertions_used, last_face_insertion_date")
+        .select(
+          "subscription_tier, face_feature_unlocked, face_pack_expires_at, dream_streak_count, streak_face_insertions, last_dream_date, daily_face_insertions_used, last_face_insertion_date"
+        )
         .eq("id", user.id)
         .single();
 
       if (profile) {
+        const expiresAt = profile.face_pack_expires_at;
+        const hasActivePack = !!expiresAt && new Date(expiresAt) > new Date();
+
         setUserTier(profile.subscription_tier || "free");
-        setFaceFeatureUnlocked(profile.face_feature_unlocked || false);
-        
+        setFacePackExpiresAt(hasActivePack ? expiresAt : null);
+        setFaceFeatureUnlocked(Boolean(profile.face_feature_unlocked) || hasActivePack);
+
         // Check if daily face insertions should reset (new day)
         const today = new Date().toISOString().split('T')[0];
         const lastInsertDate = profile.last_face_insertion_date;
-        
+
         if (lastInsertDate !== today) {
           // It's a new day, reset the count
           setDailyFaceInsertionsUsed(0);
@@ -233,7 +240,7 @@ const DreamJournal = () => {
           setDailyFaceInsertionsUsed(profile.daily_face_insertions_used || 0);
         }
         setLastFaceInsertionDate(lastInsertDate);
-        
+
         setStreakData({
           streakCount: profile.dream_streak_count || 0,
           streakFaceInsertions: profile.streak_face_insertions || 0,
@@ -379,10 +386,17 @@ const DreamJournal = () => {
 
   // Calculate Premium face insertions remaining (3 per day)
   const premiumFaceInsertionsRemaining = userTier === "premium" ? Math.max(0, 3 - dailyFaceInsertionsUsed) : 0;
+  const hasActiveFacePack = !!facePackExpiresAt && new Date(facePackExpiresAt) > new Date();
   
   const handleFaceToggle = async (checked: boolean) => {
     // Ultra tier gets unlimited free face insertions
     if (userTier === "ultra") {
+      setInsertFace(checked);
+      return;
+    }
+
+    // Active face pack overrides purchase prompts
+    if (hasActiveFacePack) {
       setInsertFace(checked);
       return;
     }
@@ -938,7 +952,7 @@ const DreamJournal = () => {
                               {streakData.streakFaceInsertions} free from streak!
                             </span>
                           )
-                          : hasPaidFace || faceFeatureUnlocked
+                          : hasActiveFacePack || hasPaidFace || faceFeatureUnlocked
                           ? "Include specific people"
                           : "£0.99 per image"}
                       </p>
@@ -950,7 +964,7 @@ const DreamJournal = () => {
                   />
                 </div>
                 
-                {insertFace && (userTier === "ultra" || userTier === "premium" || hasPaidFace || faceFeatureUnlocked || (userTier === "free" && streakData.streakFaceInsertions > 0)) && (
+                {insertFace && (userTier === "ultra" || userTier === "premium" || hasActiveFacePack || hasPaidFace || faceFeatureUnlocked || (userTier === "free" && streakData.streakFaceInsertions > 0)) && (
                   <div className="mt-4">
                     <FaceSelector 
                       selectedFaces={selectedFaces}
