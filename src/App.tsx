@@ -8,6 +8,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { initializeIAP } from "@/lib/iap";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import ResetPassword from "./pages/ResetPassword";
 import DreamJournal from "./pages/DreamJournal";
 import DreamResult from "./pages/DreamResult";
 import Dreams from "./pages/Dreams";
@@ -47,6 +48,7 @@ const App = () => {
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/journal" element={<DreamJournal />} />
           <Route path="/dream-result" element={<DreamResult />} />
           <Route path="/dreams" element={<Dreams />} />
