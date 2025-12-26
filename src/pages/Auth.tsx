@@ -5,14 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Session } from "@supabase/supabase-js";
 import { usePlatform } from "@/hooks/usePlatform";
 import { loginRevenueCat } from "@/lib/iap";
+import { Eye, EyeOff, UserPlus, LogIn } from "lucide-react";
+import PasswordStrengthMeter from "@/components/PasswordStrengthMeter";
 
 const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
@@ -23,7 +28,6 @@ const Auth = () => {
   useEffect(() => {
     let mounted = true;
 
-    // Check for existing session first
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
       if (mounted) {
         setSession(currentSession);
@@ -33,14 +37,11 @@ const Auth = () => {
       }
     });
 
-    // Set up auth state listener for changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, currentSession) => {
         if (mounted) {
           setSession(currentSession);
-          // Use setTimeout to avoid React Router deadlock
           if (currentSession && event === 'SIGNED_IN') {
-            // Link RevenueCat user on native platforms
             if (isNative) {
               setTimeout(() => {
                 loginRevenueCat(currentSession.user.id).catch(console.error);
@@ -56,7 +57,7 @@ const Auth = () => {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [navigate]);
+  }, [navigate, isNative]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,6 +65,13 @@ const Auth = () => {
 
     try {
       if (isSignUp) {
+        if (password !== confirmPassword) {
+          throw new Error("Passwords do not match");
+        }
+        if (password.length < 6) {
+          throw new Error("Password must be at least 6 characters");
+        }
+
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -102,11 +110,16 @@ const Auth = () => {
     }
   };
 
+  const toggleMode = () => {
+    setIsSignUp(!isSignUp);
+    setPassword("");
+    setConfirmPassword("");
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-nebula p-4 relative overflow-hidden">
-      {/* Animated starfield background */}
       <div className="absolute inset-0 bg-gradient-starfield animate-pulse" />
-      
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -114,14 +127,62 @@ const Auth = () => {
         className="w-full max-w-md relative z-10"
       >
         <div className="bg-card border border-border rounded-2xl p-8 shadow-deep backdrop-blur-sm">
-          <div className="text-center mb-8">
+          {/* Mode Toggle Tabs */}
+          <div className="flex mb-6 bg-muted rounded-lg p-1">
+            <button
+              type="button"
+              onClick={() => !loading && setIsSignUp(false)}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-md text-sm font-medium transition-all ${
+                !isSignUp
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <LogIn className="w-4 h-4" />
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => !loading && setIsSignUp(true)}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-md text-sm font-medium transition-all ${
+                isSignUp
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <UserPlus className="w-4 h-4" />
+              Sign Up
+            </button>
+          </div>
+
+          <div className="text-center mb-6">
             <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
               dreamarai
             </h1>
-            <p className="text-muted-foreground">
-              {isSignUp ? "Begin your dream journey" : "Welcome back, dreamer"}
-            </p>
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={isSignUp ? "signup" : "signin"}
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 10 }}
+                className="text-muted-foreground"
+              >
+                {isSignUp ? "Create your account to begin" : "Welcome back, dreamer"}
+              </motion.p>
+            </AnimatePresence>
           </div>
+
+          {isSignUp && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              className="mb-4 p-3 rounded-lg bg-primary/10 border border-primary/20"
+            >
+              <p className="text-sm text-primary text-center">
+                🌟 Join thousands of dreamers visualizing their dreams
+              </p>
+            </motion.div>
+          )}
 
           <form onSubmit={handleAuth} className="space-y-4">
             <div>
@@ -139,29 +200,77 @@ const Auth = () => {
 
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                className="mt-1"
-              />
+              <div className="relative mt-1">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {isSignUp && <PasswordStrengthMeter password={password} />}
             </div>
+
+            <AnimatePresence>
+              {isSignUp && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                >
+                  <Label htmlFor="confirmPassword">Confirm Password</Label>
+                  <div className="relative mt-1">
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      minLength={6}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {confirmPassword && password !== confirmPassword && (
+                    <p className="text-xs text-destructive mt-1">Passwords do not match</p>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <Button
               type="submit"
-              className="w-full bg-primary hover:bg-primary/90 shadow-glow"
-              disabled={loading}
+              className={`w-full shadow-glow ${
+                isSignUp
+                  ? "bg-primary hover:bg-primary/90"
+                  : "bg-primary hover:bg-primary/90"
+              }`}
+              disabled={loading || (isSignUp && password !== confirmPassword)}
             >
-              {loading ? "Loading..." : isSignUp ? "Sign Up" : "Sign In"}
+              {loading ? "Loading..." : isSignUp ? "Create Account" : "Sign In"}
             </Button>
 
             <button
               type="button"
-              onClick={() => setIsSignUp(!isSignUp)}
+              onClick={toggleMode}
               className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               {isSignUp
