@@ -138,7 +138,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date, extra_images")
+      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, date_of_birth, hair_color, hair_length, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date, extra_images")
       .eq("id", userId)
       .single();
 
@@ -246,17 +246,45 @@ serve(async (req) => {
 
     const tagString = tags && tags.length > 0 ? `Include these elements: ${tags.join(", ")}. ` : "";
     
-    // Build person description from profile if no face images
+    // Build person description from profile if no face images (lite personalization)
     let personDescription = "";
-    if (profile.sex || profile.ethnicity) {
+    if (profile.sex || profile.ethnicity || profile.date_of_birth || profile.hair_color || profile.hair_length) {
       const sexDesc = profile.sex && profile.sex !== "prefer_not_to_say" ? profile.sex : "";
       const ethnicityDesc = profile.ethnicity && profile.ethnicity !== "prefer_not_to_say" 
         ? profile.ethnicity.replace(/_/g, " ") 
         : "";
       
-      if (sexDesc || ethnicityDesc) {
-        const personTraits = [sexDesc, ethnicityDesc].filter(Boolean).join(" ");
-        personDescription = `If a person appears in this dream, depict them as a ${personTraits} individual. `;
+      // Calculate age from date of birth
+      let ageDesc = "";
+      if (profile.date_of_birth) {
+        const birthDate = new Date(profile.date_of_birth);
+        const today = new Date();
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const monthDiff = today.getMonth() - birthDate.getMonth();
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+          age--;
+        }
+        if (age > 0 && age < 120) {
+          ageDesc = `${age}-year-old`;
+        }
+      }
+      
+      // Build hair description
+      let hairDesc = "";
+      const hairColor = profile.hair_color && profile.hair_color !== "prefer_not_to_say" ? profile.hair_color : "";
+      const hairLength = profile.hair_length && profile.hair_length !== "prefer_not_to_say" ? profile.hair_length : "";
+      if (hairColor || hairLength) {
+        const hairParts = [hairLength, hairColor].filter(Boolean);
+        if (hairParts.length > 0) {
+          hairDesc = `with ${hairParts.join(" ")} hair`;
+        }
+      }
+      
+      // Combine all traits
+      const personTraits = [ageDesc, sexDesc, ethnicityDesc].filter(Boolean).join(" ");
+      if (personTraits || hairDesc) {
+        const fullDesc = [personTraits, hairDesc].filter(Boolean).join(" ");
+        personDescription = `If a person appears in this dream, depict them as a ${fullDesc} individual. `;
       }
     }
 

@@ -413,6 +413,8 @@ export type Database = {
           face_pack_expires_at: string | null
           first_name: string | null
           free_videos_remaining: number | null
+          hair_color: string | null
+          hair_length: string | null
           has_ads: boolean | null
           id: string
           last_dream_date: string | null
@@ -449,6 +451,8 @@ export type Database = {
           face_pack_expires_at?: string | null
           first_name?: string | null
           free_videos_remaining?: number | null
+          hair_color?: string | null
+          hair_length?: string | null
           has_ads?: boolean | null
           id: string
           last_dream_date?: string | null
@@ -485,6 +489,8 @@ export type Database = {
           face_pack_expires_at?: string | null
           first_name?: string | null
           free_videos_remaining?: number | null
+          hair_color?: string | null
+          hair_length?: string | null
           has_ads?: boolean | null
           id?: string
           last_dream_date?: string | null
