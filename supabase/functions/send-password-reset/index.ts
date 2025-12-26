@@ -108,16 +108,26 @@ serve(async (req: Request): Promise<Response> => {
                  We received a request to reset your password. Click the button below to create a new password.
                </p>
 
-               <!-- CTA Button -->
-               <a href="${resetLink}" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 16px; box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);">
-                 Reset Password
-               </a>
+               <!-- CTA Button (email-client safe) -->
+               <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
+                 <tr>
+                   <td bgcolor="#8b5cf6" style="border-radius: 12px;">
+                     <a href="${resetLink}" target="_blank" style="display: inline-block; padding: 16px 34px; font-size: 16px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 12px;">
+                       Reset Password
+                     </a>
+                   </td>
+                 </tr>
+               </table>
 
-               <!-- Fallback plain link (some email clients strip buttons) -->
-               <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.6; word-break: break-all;">
-                 If the button doesn’t work, copy and paste this link into your browser:<br />
-                 <a href="${resetLink}" style="color: #a78bfa; text-decoration: underline;">${resetLink}</a>
-               </p>
+               <!-- Fallback plain link (some clients strip buttons/styles) -->
+               <div style="margin: 20px 0 0 0; padding: 14px 16px; background-color: rgba(255, 255, 255, 0.06); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 12px; text-align: left;">
+                 <p style="margin: 0 0 8px 0; color: #d1d5db; font-size: 13px; line-height: 1.5;">
+                   If you don’t see the button, use this link:
+                 </p>
+                 <a href="${resetLink}" target="_blank" style="color: #c4b5fd; text-decoration: underline; font-size: 13px; line-height: 1.5; word-break: break-all;">
+                   ${resetLink}
+                 </a>
+               </div>
 
                <!-- Expiry note -->
                <p style="margin: 24px 0 0 0; color: #6b7280; font-size: 13px;">
