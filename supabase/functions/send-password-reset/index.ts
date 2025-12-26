@@ -103,20 +103,26 @@ serve(async (req: Request): Promise<Response> => {
                 Reset Your Password
               </h2>
               
-              <!-- Description -->
-              <p style="margin: 0 0 32px 0; color: #9ca3af; font-size: 15px; line-height: 1.6;">
-                We received a request to reset your password. Click the button below to create a new password.
-              </p>
+               <!-- Description -->
+               <p style="margin: 0 0 24px 0; color: #9ca3af; font-size: 15px; line-height: 1.6;">
+                 We received a request to reset your password. Click the button below to create a new password.
+               </p>
 
-              <!-- CTA Button -->
-              <a href="${resetLink}" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 16px; box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);">
-                Reset Password
-              </a>
+               <!-- CTA Button -->
+               <a href="${resetLink}" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 16px; box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);">
+                 Reset Password
+               </a>
 
-              <!-- Expiry note -->
-              <p style="margin: 32px 0 0 0; color: #6b7280; font-size: 13px;">
-                This link expires in 1 hour for security reasons.
-              </p>
+               <!-- Fallback plain link (some email clients strip buttons) -->
+               <p style="margin: 24px 0 0 0; color: #9ca3af; font-size: 13px; line-height: 1.6; word-break: break-all;">
+                 If the button doesn’t work, copy and paste this link into your browser:<br />
+                 <a href="${resetLink}" style="color: #a78bfa; text-decoration: underline;">${resetLink}</a>
+               </p>
+
+               <!-- Expiry note -->
+               <p style="margin: 24px 0 0 0; color: #6b7280; font-size: 13px;">
+                 This link expires in 1 hour for security reasons.
+               </p>
             </td>
           </tr>
           
