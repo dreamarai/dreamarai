@@ -35,6 +35,7 @@ interface Dream {
   emotion: string | null;
   tags: string[] | null;
   created_at: string;
+  ai_image_url: string | null;
 }
 
 interface DreamAnalysis {
@@ -139,7 +140,7 @@ const DreamCoach = () => {
       // Fetch recent dreams
       const { data: dreamsData } = await supabase
         .from("dreams")
-        .select("id, title, description, emotion, tags, created_at")
+        .select("id, title, description, emotion, tags, created_at, ai_image_url")
         .eq("user_id", currentSession.user.id)
         .order("created_at", { ascending: false })
         .limit(10);
@@ -427,13 +428,28 @@ const DreamCoach = () => {
             className="mb-6"
           >
             <Card className="p-4 bg-card/80 backdrop-blur-sm border-border/50">
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
+              <div className="flex items-start gap-4">
+                {/* Dream Image */}
+                {selectedDream.ai_image_url ? (
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-xl overflow-hidden border border-border/50">
+                    <img 
+                      src={selectedDream.ai_image_url} 
+                      alt={selectedDream.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-xl bg-muted/30 border border-border/50 flex items-center justify-center">
+                    <Moon className="h-8 w-8 text-muted-foreground/50" />
+                  </div>
+                )}
+                
+                <div className="flex-1 min-w-0">
                   <h2 className="text-lg font-semibold">{selectedDream.title}</h2>
                   <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
                     {selectedDream.description}
                   </p>
-                  <div className="flex gap-2 mt-2">
+                  <div className="flex flex-wrap gap-2 mt-2">
                     {selectedDream.emotion && (
                       <span className="text-xs px-2 py-1 bg-primary/20 rounded-full">
                         {selectedDream.emotion}
