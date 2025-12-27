@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
@@ -20,6 +20,7 @@ const Settings = () => {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [defaultPublic, setDefaultPublic] = useState(false);
+  const [researchConsent, setResearchConsent] = useState(true);
   const { BONUS_IMAGES_PER_SHARE, MAX_BONUS_SHARES_PER_MONTH } = useShareBonus();
 
   useEffect(() => {
@@ -43,6 +44,7 @@ const Settings = () => {
 
       if (data) {
         setProfile(data);
+        setResearchConsent(data.research_consent ?? true);
       }
     } catch (error) {
       console.error("Error fetching profile:", error);
@@ -257,6 +259,48 @@ const Settings = () => {
                   onCheckedChange={(checked) => {
                     setDefaultPublic(checked);
                     toast.success(checked ? "Dreams now public by default" : "Dreams now private by default");
+                  }}
+                />
+              </div>
+
+              <div className={`flex items-center justify-between p-4 rounded-xl transition-all duration-300 ${
+                researchConsent 
+                  ? "bg-secondary/20 border border-secondary/30" 
+                  : "bg-muted/30 border border-transparent"
+              }`}>
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg transition-colors ${
+                    researchConsent ? "bg-secondary/30" : "bg-muted"
+                  }`}>
+                    <FlaskConical className={`h-5 w-5 ${researchConsent ? "text-secondary" : "text-muted-foreground"}`} />
+                  </div>
+                  <div>
+                    <p className={`font-medium transition-colors ${
+                      researchConsent ? "text-secondary" : "text-muted-foreground"
+                    }`}>
+                      Contribute to Dream Research
+                    </p>
+                    <p className="text-xs text-muted-foreground max-w-[200px]">
+                      {researchConsent 
+                        ? "Anonymized data helps sleep science" 
+                        : "Not contributing to research"}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={researchConsent}
+                  onCheckedChange={async (checked) => {
+                    setResearchConsent(checked);
+                    const { data: { user } } = await supabase.auth.getUser();
+                    if (user) {
+                      await supabase
+                        .from("profiles")
+                        .update({ research_consent: checked })
+                        .eq("id", user.id);
+                    }
+                    toast.success(checked 
+                      ? "Thanks! Your anonymized dreams help advance sleep science" 
+                      : "Research contribution disabled");
                   }}
                 />
               </div>

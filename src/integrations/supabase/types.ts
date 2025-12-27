@@ -428,6 +428,7 @@ export type Database = {
           monthly_shares_count: number | null
           monthly_videos_used: number | null
           notification_time: string | null
+          research_consent: boolean | null
           scheduled_tier: string | null
           sex: string | null
           streak_face_insertions: number | null
@@ -466,6 +467,7 @@ export type Database = {
           monthly_shares_count?: number | null
           monthly_videos_used?: number | null
           notification_time?: string | null
+          research_consent?: boolean | null
           scheduled_tier?: string | null
           sex?: string | null
           streak_face_insertions?: number | null
@@ -504,6 +506,7 @@ export type Database = {
           monthly_shares_count?: number | null
           monthly_videos_used?: number | null
           notification_time?: string | null
+          research_consent?: boolean | null
           scheduled_tier?: string | null
           sex?: string | null
           streak_face_insertions?: number | null
