@@ -68,10 +68,12 @@ const Auth = () => {
     try {
       if (mode === "forgot") {
         // Use custom edge function for styled email (iOS dark mode compatible)
+        // Always use production domain for password reset links
+        const productionUrl = "https://dreamarai.com";
         const { error } = await supabase.functions.invoke("send-password-reset", {
           body: {
             email,
-            redirectUrl: `${window.location.origin}/reset-password`,
+            redirectUrl: `${productionUrl}/reset-password`,
           },
         });
 
