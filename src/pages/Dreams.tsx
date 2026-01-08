@@ -9,8 +9,10 @@ import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { BannerAd } from "@/components/BannerAd";
 import { motion } from "framer-motion";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Plus, Film, Play, Crown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
+import { format } from "date-fns";
 
 interface Dream {
   id: string;
@@ -25,6 +27,16 @@ interface Dream {
   likes_count?: number;
 }
 
+interface WeeklyRecap {
+  id: string;
+  video_url: string | null;
+  audio_url: string | null;
+  narrative: string | null;
+  status: string;
+  week_start: string;
+  created_at: string;
+}
+
 const DREAMS_PER_PAGE = 18;
 
 const Dreams = () => {
@@ -36,6 +48,8 @@ const Dreams = () => {
   const [dateFilter, setDateFilter] = useState<DateFilter>({ startDate: null, endDate: null, preset: null });
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
+  const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
+  const [dreamsWithVideos, setDreamsWithVideos] = useState<Dream[]>([]);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -55,6 +69,8 @@ const Dreams = () => {
   useEffect(() => {
     fetchDreams();
     fetchUserTier();
+    fetchWeeklyRecaps();
+    fetchDreamsWithVideos();
   }, []);
 
   const fetchUserTier = async () => {
@@ -68,6 +84,46 @@ const Dreams = () => {
       if (profile) {
         setSubscriptionTier(profile.subscription_tier || 'free');
       }
+    }
+  };
+
+  const fetchWeeklyRecaps = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("weekly_recaps")
+        .select("*")
+        .eq("user_id", user.id)
+        .eq("status", "completed")
+        .order("week_start", { ascending: false })
+        .limit(10);
+
+      if (error) throw error;
+      setWeeklyRecaps((data as WeeklyRecap[]) || []);
+    } catch (error) {
+      console.error("Error fetching weekly recaps:", error);
+    }
+  };
+
+  const fetchDreamsWithVideos = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("dreams")
+        .select("id, title, description, emotion, tags, has_watermark, created_at, ai_video_url, ai_image_url")
+        .eq("user_id", user.id)
+        .not("ai_video_url", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (error) throw error;
+      setDreamsWithVideos((data as Dream[]) || []);
+    } catch (error) {
+      console.error("Error fetching dreams with videos:", error);
     }
   };
 
@@ -290,6 +346,97 @@ const Dreams = () => {
           </div>
 
           <h1 className="text-4xl font-bold mb-4">My Dream Journal</h1>
+
+          {/* Videos & Recaps Section */}
+          {(weeklyRecaps.length > 0 || dreamsWithVideos.length > 0) && (
+            <section className="mb-8">
+              <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                <Film className="h-5 w-5 text-primary" />
+                My Videos & Recaps
+                {subscriptionTier === "ultra" && (
+                  <span className="flex items-center gap-1 text-amber-400 text-xs ml-2">
+                    <Crown className="h-3 w-3" />
+                    Ultra
+                  </span>
+                )}
+              </h2>
+              <HorizontalScroll className="pb-2">
+                <div className="flex gap-3">
+                  {/* Weekly Recaps */}
+                  {weeklyRecaps.map((recap) => (
+                    <motion.div
+                      key={recap.id}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="flex-shrink-0 w-40 cursor-pointer group"
+                      onClick={() => navigate("/dreamflix")}
+                    >
+                      <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
+                        <div className="relative aspect-video flex items-center justify-center">
+                          <Film className="h-8 w-8 text-primary/50" />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                              <Play className="h-4 w-4 text-white fill-white" />
+                            </div>
+                          </div>
+                          <div className="absolute top-1 left-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                            Recap
+                          </div>
+                        </div>
+                        <div className="p-2">
+                          <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                          <p className="text-[10px] text-white/50">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  ))}
+                  {/* Dreams with Videos */}
+                  {dreamsWithVideos.map((dream) => (
+                    <motion.div
+                      key={dream.id}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="flex-shrink-0 w-40 cursor-pointer group"
+                      onClick={() => navigate(`/dream/${dream.id}`)}
+                    >
+                      <Card className="bg-white/5 border-white/10 overflow-hidden hover:border-primary/50 transition-colors">
+                        <div className="relative aspect-video">
+                          {dream.ai_image_url ? (
+                            <img 
+                              src={dream.ai_image_url} 
+                              alt={dream.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                              <span className="text-2xl">🌙</span>
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                              <Play className="h-4 w-4 text-white fill-white" />
+                            </div>
+                          </div>
+                          <div className="absolute top-1 right-1 bg-accent/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                            Video
+                          </div>
+                          {dream.has_watermark && (
+                            <div className="absolute bottom-1 right-1 bg-black/60 px-1 py-0.5 rounded text-[8px] text-white/60">
+                              Free
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-2">
+                          <h4 className="font-medium text-xs truncate">{dream.title}</h4>
+                          <p className="text-[10px] text-white/50">{format(new Date(dream.created_at), "MMM d, yyyy")}</p>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  ))}
+                </div>
+              </HorizontalScroll>
+            </section>
+          )}
 
           {/* Banner ad for free users - under header before dreams */}
           {subscriptionTier === "free" && (
