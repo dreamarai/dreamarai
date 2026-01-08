@@ -6,34 +6,39 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-type FaceRef = { url: string; name?: string | null };
+type FaceRef = { id: string; url: string; name?: string | null };
 
-type AiDecision = { hasFace: boolean };
+type AiDecision = { hasFace: boolean; matchedFaceIndex?: number };
 
 async function aiDetectFaceMatch(params: {
   lovableApiKey: string;
   dreamImageUrl: string;
   faceRefs: FaceRef[];
-}): Promise<boolean> {
+}): Promise<{ hasFace: boolean; matchedFaceId?: string }> {
   const { lovableApiKey, dreamImageUrl, faceRefs } = params;
 
   // Guardrails: if we don't have at least 1 reference face, we can't decide.
-  if (!faceRefs.length) return false;
+  if (!faceRefs.length) return { hasFace: false };
 
+  const refsToCheck = faceRefs.slice(0, 3);
+  
   const prompt = `You are verifying whether a dream image contains the same person as any of the reference face photos.
 
+There are ${refsToCheck.length} reference face image(s) provided (numbered 1 to ${refsToCheck.length} in order), followed by the dream image.
+
 Return ONLY valid JSON (no markdown), in this exact shape:
-{"hasFace": boolean}
+{"hasFace": boolean, "matchedFaceIndex": number | null}
 
 Rules:
 - hasFace = true ONLY if you are confident the dream image contains a person matching ANY reference face.
-- If no person is visible or you are unsure, return false.
+- matchedFaceIndex = the 1-based index of the matched reference face (1, 2, or 3), or null if no match.
+- If no person is visible or you are unsure, return {"hasFace": false, "matchedFaceIndex": null}.
 - Ignore watermark text and artistic stylization; focus on identity consistency.`;
 
   const content: any[] = [{ type: "text", text: prompt }];
 
   // Attach reference face images first
-  for (const ref of faceRefs.slice(0, 3)) {
+  for (const ref of refsToCheck) {
     content.push({ type: "image_url", image_url: { url: ref.url } });
   }
 
@@ -57,7 +62,7 @@ Rules:
   if (!res.ok) {
     const t = await res.text().catch(() => "");
     console.error("AI face-match error:", res.status, t);
-    return false;
+    return { hasFace: false };
   }
 
   const data = await res.json();
@@ -65,10 +70,16 @@ Rules:
 
   try {
     const parsed: AiDecision = JSON.parse(text);
-    return !!parsed?.hasFace;
+    if (parsed?.hasFace && parsed.matchedFaceIndex != null) {
+      const idx = parsed.matchedFaceIndex - 1; // Convert 1-based to 0-based
+      if (idx >= 0 && idx < refsToCheck.length) {
+        return { hasFace: true, matchedFaceId: refsToCheck[idx].id };
+      }
+    }
+    return { hasFace: !!parsed?.hasFace };
   } catch (e) {
     console.error("AI response parse error:", e, text);
-    return false;
+    return { hasFace: false };
   }
 }
 
@@ -107,14 +118,14 @@ serve(async (req) => {
     // Fetch reference faces
     const { data: faces, error: facesError } = await supabase
       .from("user_faces")
-      .select("face_image_url, face_name")
+      .select("id, face_image_url, face_name")
       .eq("user_id", user.id);
 
     if (facesError) throw facesError;
 
     const faceRefs: FaceRef[] = (faces ?? [])
-      .map((f: any) => ({ url: f.face_image_url as string, name: f.face_name as string | null }))
-      .filter((f) => !!f.url);
+      .map((f: any) => ({ id: f.id as string, url: f.face_image_url as string, name: f.face_name as string | null }))
+      .filter((f) => !!f.url && !!f.id);
 
     if (!faceRefs.length) {
       return json({ updated: 0, scanned: 0, message: "No saved faces found." });
@@ -144,22 +155,24 @@ serve(async (req) => {
       const results = await Promise.all(
         batch.map(async (d: any) => {
           const dreamImageUrl = (d.ai_image_url_original || d.ai_image_url) as string;
-          const hasFace = await aiDetectFaceMatch({ lovableApiKey, dreamImageUrl, faceRefs });
+          const result = await aiDetectFaceMatch({ lovableApiKey, dreamImageUrl, faceRefs });
           scanned += 1;
-          return { id: d.id as string, hasFace };
+          return { id: d.id as string, hasFace: result.hasFace, matchedFaceId: result.matchedFaceId };
         })
       );
 
-      const idsToUpdate = results.filter((r) => r.hasFace).map((r) => r.id);
-      if (idsToUpdate.length) {
-        const { error: updErr } = await supabase
-          .from("dreams")
-          .update({ has_face: true })
-          .in("id", idsToUpdate)
-          .eq("user_id", user.id);
+      // Update each dream individually to set the correct face_id
+      for (const r of results) {
+        if (r.hasFace) {
+          const { error: updErr } = await supabase
+            .from("dreams")
+            .update({ has_face: true, face_id: r.matchedFaceId || null })
+            .eq("id", r.id)
+            .eq("user_id", user.id);
 
-        if (updErr) throw updErr;
-        updated += idsToUpdate.length;
+          if (updErr) throw updErr;
+          updated += 1;
+        }
       }
     }
 

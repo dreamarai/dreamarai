@@ -28,6 +28,7 @@ interface Dream {
   emotion: string | null;
   created_at: string;
   has_face?: boolean | null;
+  face_id?: string | null;
 }
 
 interface UserFace {
@@ -140,10 +141,10 @@ const Dreamflix = () => {
         return;
       }
 
-      // Fetch initial page of dreams
+      // Fetch initial page of dreams (include face_id for character grouping)
       const { data: dreamsData, error } = await supabase
         .from("dreams")
-        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at, has_face")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at, has_face, face_id")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .range(0, DREAMS_PER_PAGE - 1);
@@ -196,7 +197,7 @@ const Dreamflix = () => {
       const startIndex = dreams.length;
       const { data: moreDreams, error } = await supabase
         .from("dreams")
-        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at, has_face")
+        .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at, has_face, face_id")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .range(startIndex, startIndex + DREAMS_PER_PAGE - 1);
@@ -226,8 +227,16 @@ const Dreamflix = () => {
     // Extract and group by tags
     const tagGroups: Record<string, { dreams: Dream[]; thumbnail: string | null }> = {};
 
-    // Dreams marked as having the user's face inserted
-    const dreamsWithFace = dreamsList.filter((dream) => !!dream.has_face);
+    // Group dreams by face_id for accurate per-face counting
+    const dreamsByFaceId: Record<string, Dream[]> = {};
+    dreamsList.forEach((dream) => {
+      if (dream.face_id) {
+        if (!dreamsByFaceId[dream.face_id]) {
+          dreamsByFaceId[dream.face_id] = [];
+        }
+        dreamsByFaceId[dream.face_id].push(dream);
+      }
+    });
 
     dreamsList.forEach((dream) => {
       const tags = dream.tags || [];
@@ -264,14 +273,17 @@ const Dreamflix = () => {
       color: arcColors[index % arcColors.length],
     }));
 
-    // Create characters from user's saved faces - link to dreams where face was used
-    const charactersArray: RecurringElement[] = faces.map((face) => ({
-      key: face.id,
-      name: face.face_name || "You",
-      count: dreamsWithFace.length,
-      dreams: dreamsWithFace,
-      thumbnail: face.face_image_url,
-    }));
+    // Create characters from user's saved faces - link to dreams where that specific face was used
+    const charactersArray: RecurringElement[] = faces.map((face) => {
+      const faceDreams = dreamsByFaceId[face.id] || [];
+      return {
+        key: face.id,
+        name: face.face_name || "You",
+        count: faceDreams.length,
+        dreams: faceDreams,
+        thumbnail: face.face_image_url,
+      };
+    });
 
     // Create worlds from ALL tags (including those with 1 dream)
     const worldsArray: RecurringElement[] = Object.entries(tagGroups)
