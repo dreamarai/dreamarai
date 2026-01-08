@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Film, Moon, Play, ChevronLeft, ChevronRight } from "lucide-react";
+import { Film, Moon, Play, Loader2, Sparkles, Crown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
-import { format, startOfWeek, endOfWeek, subWeeks, isSameWeek, isAfter } from "date-fns";
+import { format, startOfWeek, endOfWeek, subWeeks, isSameWeek } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 interface Dream {
   id: string;
@@ -38,6 +41,8 @@ interface WeeklyDreamTimelineProps {
   weeklyRecaps: WeeklyRecap[];
   onWatchRecap: (recap: WeeklyRecap) => void;
   onWatchDream: (dream: Dream) => void;
+  onRecapGenerated?: (recap: WeeklyRecap) => void;
+  isUltra?: boolean;
   weeksToShow?: number;
 }
 
@@ -46,8 +51,99 @@ export const WeeklyDreamTimeline = ({
   weeklyRecaps,
   onWatchRecap,
   onWatchDream,
+  onRecapGenerated,
+  isUltra = false,
   weeksToShow = 12,
 }: WeeklyDreamTimelineProps) => {
+  const [generatingWeek, setGeneratingWeek] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const handleGenerateRecap = async (weekStart: Date, dreamCount: number) => {
+    if (!isUltra) {
+      toast({
+        title: "Ultra Feature",
+        description: "Weekly recap videos are available for Ultra subscribers.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (dreamCount < 3) {
+      toast({
+        title: "Not enough dreams",
+        description: "You need at least 3 dreams with images this week to generate a recap.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const weekStartStr = format(weekStart, "yyyy-MM-dd");
+    setGeneratingWeek(weekStartStr);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      toast({
+        title: "Generating recap...",
+        description: `Creating your movie for week of ${format(weekStart, "MMM d")}. This takes 1-2 minutes.`,
+      });
+
+      const { data, error } = await supabase.functions.invoke("generate-weekly-recap", {
+        body: { userId: user.id, weekStart: weekStartStr },
+      });
+
+      if (error) throw error;
+
+      // Poll for completion
+      const pollInterval = setInterval(async () => {
+        const { data: recaps } = await supabase
+          .from("weekly_recaps")
+          .select("*")
+          .eq("user_id", user.id)
+          .eq("week_start", weekStartStr)
+          .single();
+
+        if (recaps?.status === "completed") {
+          clearInterval(pollInterval);
+          setGeneratingWeek(null);
+          toast({
+            title: "Recap ready! 🎬",
+            description: `Your movie for week of ${format(weekStart, "MMM d")} is ready to watch.`,
+          });
+          onRecapGenerated?.(recaps);
+        } else if (recaps?.status === "failed" || recaps?.status === "insufficient_dreams") {
+          clearInterval(pollInterval);
+          setGeneratingWeek(null);
+          toast({
+            title: "Generation failed",
+            description: recaps?.narrative || "Unable to generate recap. Please try again.",
+            variant: "destructive",
+          });
+        }
+      }, 5000);
+
+      // Timeout after 3 minutes
+      setTimeout(() => {
+        if (generatingWeek === weekStartStr) {
+          setGeneratingWeek(null);
+          toast({
+            title: "Still processing",
+            description: "Your recap is taking longer than expected. Check back shortly.",
+          });
+        }
+      }, 180000);
+    } catch (error) {
+      console.error("Error generating recap:", error);
+      setGeneratingWeek(null);
+      toast({
+        title: "Error",
+        description: "Failed to start recap generation. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Build week-by-week data going back from current week
   const weeks: WeekData[] = [];
   const today = new Date();
@@ -62,10 +158,10 @@ export const WeeklyDreamTimeline = ({
       return isSameWeek(dreamDate, weekStart, { weekStartsOn: 1 });
     });
 
-    // Find recap for this week
+    // Find recap for this week (any status)
     const weekRecap = weeklyRecaps.find((recap) => {
       const recapWeekStart = new Date(recap.week_start);
-      return isSameWeek(recapWeekStart, weekStart, { weekStartsOn: 1 }) && recap.status === "completed";
+      return isSameWeek(recapWeekStart, weekStart, { weekStartsOn: 1 });
     });
 
     weeks.push({
@@ -83,7 +179,15 @@ export const WeeklyDreamTimeline = ({
           <Film className="h-5 w-5 text-primary" />
           Weekly Dream Timeline
         </h2>
-        <p className="text-sm text-white/50">Last {weeksToShow} weeks</p>
+        <div className="flex items-center gap-2 text-sm text-white/50">
+          {isUltra && (
+            <span className="flex items-center gap-1 text-amber-400 text-xs">
+              <Crown className="h-3 w-3" />
+              Ultra
+            </span>
+          )}
+          <span>Last {weeksToShow} weeks</span>
+        </div>
       </div>
 
       <HorizontalScroll className="pb-4">
@@ -91,8 +195,11 @@ export const WeeklyDreamTimeline = ({
           {weeks.map((week, index) => {
             const isCurrentWeek = index === 0;
             const hasDreams = week.dreams.length > 0;
-            const hasRecap = !!week.recap;
+            const hasCompletedRecap = week.recap?.status === "completed";
+            const isGenerating = generatingWeek === format(week.weekStart, "yyyy-MM-dd") || week.recap?.status === "processing";
             const thumbnail = week.dreams.find((d) => d.ai_image_url)?.ai_image_url;
+            const dreamsWithImages = week.dreams.filter((d) => d.ai_image_url).length;
+            const canGenerate = isUltra && dreamsWithImages >= 3 && !hasCompletedRecap && !isGenerating;
 
             return (
               <motion.div
@@ -100,7 +207,7 @@ export const WeeklyDreamTimeline = ({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.03 }}
-                className="flex-shrink-0 w-44"
+                className="flex-shrink-0 w-48"
               >
                 <Card
                   className={`
@@ -111,7 +218,7 @@ export const WeeklyDreamTimeline = ({
                 >
                   {/* Week Visual */}
                   <div className="relative aspect-video">
-                    {hasRecap ? (
+                    {hasCompletedRecap ? (
                       <div
                         className="w-full h-full cursor-pointer group"
                         onClick={() => week.recap && onWatchRecap(week.recap)}
@@ -130,12 +237,18 @@ export const WeeklyDreamTimeline = ({
                             <Play className="h-5 w-5 text-white fill-white" />
                           </div>
                         </div>
-                        <div className="absolute top-2 left-2 bg-primary/90 px-2 py-0.5 rounded text-xs font-medium">
+                        <div className="absolute top-2 left-2 bg-primary/90 px-2 py-0.5 rounded text-xs font-medium flex items-center gap-1">
+                          <Film className="h-3 w-3" />
                           Recap
                         </div>
                       </div>
+                    ) : isGenerating ? (
+                      <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex flex-col items-center justify-center">
+                        <Loader2 className="h-8 w-8 text-primary animate-spin mb-2" />
+                        <span className="text-xs text-white/60">Generating...</span>
+                      </div>
                     ) : hasDreams ? (
-                      <div className="w-full h-full">
+                      <div className="w-full h-full relative group">
                         {thumbnail ? (
                           <img
                             src={thumbnail}
@@ -145,6 +258,21 @@ export const WeeklyDreamTimeline = ({
                         ) : (
                           <div className="w-full h-full bg-gradient-to-br from-accent/20 to-primary/20 flex items-center justify-center">
                             <Moon className="h-8 w-8 text-white/30" />
+                          </div>
+                        )}
+                        {/* Generate button overlay */}
+                        {canGenerate && (
+                          <div
+                            className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            onClick={() => handleGenerateRecap(week.weekStart, dreamsWithImages)}
+                          >
+                            <Sparkles className="h-6 w-6 text-primary mb-1" />
+                            <span className="text-xs text-white font-medium">Generate Recap</span>
+                          </div>
+                        )}
+                        {!isUltra && dreamsWithImages >= 3 && (
+                          <div className="absolute top-2 right-2 bg-amber-500/80 p-1 rounded">
+                            <Crown className="h-3 w-3 text-white" />
                           </div>
                         )}
                       </div>
@@ -171,11 +299,14 @@ export const WeeklyDreamTimeline = ({
                     <p className="text-xs text-white/50">
                       {format(week.weekStart, "MMM d")} – {format(week.weekEnd, "MMM d")}
                     </p>
-                    <p className="text-xs text-white/70">
+                    <p className="text-xs">
                       {hasDreams ? (
                         <span className="text-primary">{week.dreams.length} dream{week.dreams.length !== 1 ? "s" : ""}</span>
                       ) : (
                         <span className="text-white/40">No dreams logged</span>
+                      )}
+                      {hasDreams && !hasCompletedRecap && dreamsWithImages >= 3 && (
+                        <span className="text-white/40"> • Ready for recap</span>
                       )}
                     </p>
                   </div>

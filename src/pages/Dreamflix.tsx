@@ -528,6 +528,8 @@ const Dreamflix = () => {
               weeklyRecaps={weeklyRecaps}
               onWatchRecap={(recap) => setSelectedWeeklyRecap(recap)}
               onWatchDream={(dream) => setSelectedRecap(dream)}
+              onRecapGenerated={(recap) => setWeeklyRecaps((prev) => [recap, ...prev.filter((r) => r.id !== recap.id)])}
+              isUltra={subscriptionTier === "ultra"}
               weeksToShow={12}
             />
 
