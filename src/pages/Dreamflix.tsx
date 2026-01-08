@@ -16,6 +16,7 @@ import { WatchRecap } from "@/components/dreamflix/WatchRecap";
 import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
 import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
 import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
+import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
 import logo from "@/assets/logo.png";
 
 interface Dream {
@@ -521,6 +522,15 @@ const Dreamflix = () => {
 
           {/* Hub Content */}
           <TabsContent value="hub" className="mt-6 space-y-10 pb-20">
+            {/* Weekly Dream Timeline */}
+            <WeeklyDreamTimeline
+              dreams={dreams}
+              weeklyRecaps={weeklyRecaps}
+              onWatchRecap={(recap) => setSelectedWeeklyRecap(recap)}
+              onWatchDream={(dream) => setSelectedRecap(dream)}
+              weeksToShow={12}
+            />
+
             {/* Continue Watching */}
             <ContinueWatching 
               dreams={dreams}
