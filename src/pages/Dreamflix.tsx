@@ -273,17 +273,21 @@ const Dreamflix = () => {
       color: arcColors[index % arcColors.length],
     }));
 
-    // Create characters from user's saved faces - link to dreams where that specific face was used
-    const charactersArray: RecurringElement[] = faces.map((face) => {
-      const faceDreams = dreamsByFaceId[face.id] || [];
-      return {
-        key: face.id,
-        name: face.face_name || "You",
-        count: faceDreams.length,
-        dreams: faceDreams,
-        thumbnail: face.face_image_url,
-      };
-    });
+    // Create characters from user's saved faces - only show faces that appear in dreams, limit to top 5
+    const charactersArray: RecurringElement[] = faces
+      .map((face) => {
+        const faceDreams = dreamsByFaceId[face.id] || [];
+        return {
+          key: face.id,
+          name: face.face_name || "You",
+          count: faceDreams.length,
+          dreams: faceDreams,
+          thumbnail: face.face_image_url,
+        };
+      })
+      .filter((char) => char.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
 
     // Create worlds from ALL tags (including those with 1 dream)
     const worldsArray: RecurringElement[] = Object.entries(tagGroups)
