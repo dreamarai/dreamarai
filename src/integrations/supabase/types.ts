@@ -311,6 +311,7 @@ export type Database = {
           emotion: string | null
           emotional_intensity: number | null
           estimated_duration_minutes: number | null
+          face_id: string | null
           generation_count: number | null
           has_face: boolean | null
           has_watermark: boolean | null
@@ -344,6 +345,7 @@ export type Database = {
           emotion?: string | null
           emotional_intensity?: number | null
           estimated_duration_minutes?: number | null
+          face_id?: string | null
           generation_count?: number | null
           has_face?: boolean | null
           has_watermark?: boolean | null
@@ -377,6 +379,7 @@ export type Database = {
           emotion?: string | null
           emotional_intensity?: number | null
           estimated_duration_minutes?: number | null
+          face_id?: string | null
           generation_count?: number | null
           has_face?: boolean | null
           has_watermark?: boolean | null
@@ -398,7 +401,15 @@ export type Database = {
           vividness?: number | null
           word_count?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "dreams_face_id_fkey"
+            columns: ["face_id"]
+            isOneToOne: false
+            referencedRelation: "user_faces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
