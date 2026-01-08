@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Globe, Compass, Film, Check, X, Loader2, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -32,6 +33,7 @@ interface RecurringWorldsProps {
 }
 
 export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsProps) => {
+  const navigate = useNavigate();
   const [selectedDreams, setSelectedDreams] = useState<Record<string, Set<string>>>({});
   const [selectingWorld, setSelectingWorld] = useState<string | null>(null);
   const [generatingWorld, setGeneratingWorld] = useState<string | null>(null);
@@ -287,7 +289,7 @@ export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsP
                         if (isSelecting) {
                           toggleDreamSelection(world.name, dream.id);
                         } else {
-                          window.location.href = `/dream/${dream.id}`;
+                          navigate(`/dream/${dream.id}`);
                         }
                       }}
                       whileHover={{ scale: isSelecting ? 1 : 1.02 }}

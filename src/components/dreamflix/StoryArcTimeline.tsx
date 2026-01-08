@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, ChevronDown, ChevronUp, Calendar, Film, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -32,6 +33,7 @@ interface StoryArcTimelineProps {
 }
 
 export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: StoryArcTimelineProps) => {
+  const navigate = useNavigate();
   const [expandedArc, setExpandedArc] = useState<string | null>(storyArcs[0]?.id || null);
   const [selectedArcForVideo, setSelectedArcForVideo] = useState<StoryArc | null>(null);
 
@@ -116,7 +118,7 @@ export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: Story
                       <div 
                         key={dream.id}
                         className="flex gap-4 group cursor-pointer hover:bg-white/5 rounded-lg p-3 -m-3 transition-colors"
-                        onClick={() => window.location.href = `/dream/${dream.id}`}
+                        onClick={() => navigate(`/dream/${dream.id}`)}
                       >
                         {/* Timeline connector */}
                         <div className="flex flex-col items-center">
@@ -178,7 +180,7 @@ export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: Story
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.05 }}
                 className="relative cursor-pointer hover:bg-white/5 rounded-lg p-2 -ml-2 transition-colors"
-                onClick={() => window.location.href = `/dream/${dream.id}`}
+                onClick={() => navigate(`/dream/${dream.id}`)}
               >
                 <div className="absolute -left-10 w-4 h-4 rounded-full bg-primary border-2 border-black" />
                 <p className="text-sm font-medium">{dream.title}</p>
