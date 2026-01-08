@@ -290,16 +290,73 @@ const Dreamflix = () => {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    // Create worlds from ALL tags (including those with 1 dream)
-    const worldsArray: RecurringElement[] = Object.entries(tagGroups)
+    // Create worlds by grouping similar tags into broader genre-like categories
+    const genreMapping: Record<string, string[]> = {
+      "Adventure & Exploration": ["adventure", "exploration", "journey", "travel", "quest", "expedition", "discovery", "wandering", "searching", "exploring"],
+      "Fantasy & Magic": ["fantasy", "magic", "magical", "supernatural", "mythical", "enchanted", "wizard", "witch", "dragon", "fairy", "unicorn", "spell", "mystical"],
+      "Nature & Outdoors": ["nature", "forest", "ocean", "beach", "mountain", "water", "river", "lake", "sea", "garden", "tree", "animal", "wildlife", "outdoor", "sky", "clouds", "rain", "storm", "snow", "sun", "moon", "stars"],
+      "Urban & City Life": ["city", "urban", "building", "street", "downtown", "apartment", "office", "work", "traffic", "subway", "metropolitan"],
+      "Home & Family": ["home", "house", "family", "parent", "mother", "father", "child", "children", "sibling", "relative", "domestic", "bedroom", "kitchen", "living room"],
+      "Action & Conflict": ["chase", "running", "escape", "fight", "battle", "war", "conflict", "danger", "threat", "attack", "defend", "survival", "action"],
+      "Romance & Relationships": ["love", "romance", "romantic", "relationship", "dating", "marriage", "partner", "friend", "friendship", "social", "ex", "crush"],
+      "Fear & Nightmares": ["fear", "scary", "nightmare", "horror", "dark", "death", "falling", "drowning", "monster", "demon", "ghost", "haunted", "terrifying", "anxiety", "panic"],
+      "Flying & Freedom": ["flying", "flight", "floating", "soaring", "levitating", "wings", "freedom", "liberation", "weightless"],
+      "School & Learning": ["school", "college", "university", "classroom", "teacher", "student", "exam", "test", "study", "learning", "education"],
+      "Transformation & Change": ["transformation", "change", "metamorphosis", "becoming", "evolving", "shifting", "morphing", "different", "new"],
+      "Mystery & Unknown": ["mystery", "unknown", "strange", "weird", "bizarre", "surreal", "confused", "lost", "puzzle", "secret", "hidden"],
+    };
+
+    // Create a map to group dreams by genre
+    const genreGroups: Record<string, { dreams: Set<string>; dreamsList: Dream[]; thumbnail: string | null }> = {};
+    
+    // Initialize genre groups
+    Object.keys(genreMapping).forEach(genre => {
+      genreGroups[genre] = { dreams: new Set(), dreamsList: [], thumbnail: null };
+    });
+    genreGroups["Other Dreams"] = { dreams: new Set(), dreamsList: [], thumbnail: null };
+
+    // Assign each dream to genres based on tags
+    dreamsList.forEach((dream) => {
+      const tags = dream.tags || [];
+      let assigned = false;
+      
+      tags.forEach((tag) => {
+        const tagLower = tag.toLowerCase();
+        for (const [genre, keywords] of Object.entries(genreMapping)) {
+          if (keywords.some(keyword => tagLower.includes(keyword) || keyword.includes(tagLower))) {
+            if (!genreGroups[genre].dreams.has(dream.id)) {
+              genreGroups[genre].dreams.add(dream.id);
+              genreGroups[genre].dreamsList.push(dream);
+              if (!genreGroups[genre].thumbnail && dream.ai_image_url) {
+                genreGroups[genre].thumbnail = dream.ai_image_url;
+              }
+            }
+            assigned = true;
+          }
+        }
+      });
+      
+      // If no genre matched, add to "Other Dreams"
+      if (!assigned && !genreGroups["Other Dreams"].dreams.has(dream.id)) {
+        genreGroups["Other Dreams"].dreams.add(dream.id);
+        genreGroups["Other Dreams"].dreamsList.push(dream);
+        if (!genreGroups["Other Dreams"].thumbnail && dream.ai_image_url) {
+          genreGroups["Other Dreams"].thumbnail = dream.ai_image_url;
+        }
+      }
+    });
+
+    // Convert to array and filter out empty genres
+    const worldsArray: RecurringElement[] = Object.entries(genreGroups)
+      .filter(([_, data]) => data.dreamsList.length > 0)
       .map(([name, data]) => ({
-        name: name.charAt(0).toUpperCase() + name.slice(1),
-        count: data.dreams.length,
-        dreams: data.dreams,
+        name,
+        count: data.dreamsList.length,
+        dreams: data.dreamsList,
         thumbnail: data.thumbnail,
       }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 12);
+      .slice(0, 8);
 
     setStoryArcs(arcs);
     setCharacters(charactersArray);
