@@ -158,10 +158,12 @@ export const WeeklyDreamTimeline = ({
       return isSameWeek(dreamDate, weekStart, { weekStartsOn: 1 });
     });
 
-    // Find recap for this week (any status)
+    // Find recap for this week (any status) - use exact date string comparison
+    const weekStartStr = format(weekStart, "yyyy-MM-dd");
     const weekRecap = weeklyRecaps.find((recap) => {
-      const recapWeekStart = new Date(recap.week_start);
-      return isSameWeek(recapWeekStart, weekStart, { weekStartsOn: 1 });
+      // Compare as strings to avoid timezone issues
+      const recapWeekStartStr = recap.week_start.split("T")[0];
+      return recapWeekStartStr === weekStartStr;
     });
 
     weeks.push({
