@@ -1,6 +1,12 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Globe, Compass } from "lucide-react";
+import { Globe, Compass, Film, Check, X, Loader2, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { getVideoPriceForTier } from "@/lib/pricing";
 
 interface Dream {
   id: string;
@@ -22,9 +28,144 @@ interface RecurringElement {
 
 interface RecurringWorldsProps {
   worlds: RecurringElement[];
+  userTier?: string;
 }
 
-export const RecurringWorlds = ({ worlds }: RecurringWorldsProps) => {
+export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsProps) => {
+  const [selectedDreams, setSelectedDreams] = useState<Record<string, Set<string>>>({});
+  const [selectingWorld, setSelectingWorld] = useState<string | null>(null);
+  const [generatingWorld, setGeneratingWorld] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const toggleDreamSelection = (worldName: string, dreamId: string) => {
+    setSelectedDreams((prev) => {
+      const worldSet = new Set(prev[worldName] || []);
+      if (worldSet.has(dreamId)) {
+        worldSet.delete(dreamId);
+      } else {
+        worldSet.add(dreamId);
+      }
+      return { ...prev, [worldName]: worldSet };
+    });
+  };
+
+  const startSelection = (worldName: string) => {
+    setSelectingWorld(worldName);
+    setSelectedDreams((prev) => ({ ...prev, [worldName]: new Set() }));
+  };
+
+  const cancelSelection = () => {
+    if (selectingWorld) {
+      setSelectedDreams((prev) => {
+        const newState = { ...prev };
+        delete newState[selectingWorld];
+        return newState;
+      });
+    }
+    setSelectingWorld(null);
+  };
+
+  const handleStitchDreams = async (worldName: string) => {
+    const dreamIds = Array.from(selectedDreams[worldName] || []);
+    if (dreamIds.length < 2) {
+      toast({
+        title: "Select at least 2 dreams",
+        description: "Choose 2 or more dreams to stitch together.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const world = worlds.find((w) => w.name === worldName);
+    const selectedDreamObjects = world?.dreams.filter((d) => dreamIds.includes(d.id)) || [];
+    const dreamsWithImages = selectedDreamObjects.filter((d) => d.ai_image_url);
+
+    if (dreamsWithImages.length === 0) {
+      toast({
+        title: "No images available",
+        description: "At least one selected dream needs an image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setGeneratingWorld(worldName);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({ title: "Not authenticated", variant: "destructive" });
+        return;
+      }
+
+      // Check free video credits for Ultra users
+      if (userTier === "ultra") {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("free_videos_remaining")
+          .eq("id", user.id)
+          .single();
+
+        if (profile && (profile.free_videos_remaining ?? 0) > 0) {
+          await supabase
+            .from("profiles")
+            .update({ free_videos_remaining: (profile.free_videos_remaining ?? 0) - 1 })
+            .eq("id", user.id);
+
+          toast({
+            title: "Using free video credit",
+            description: `Stitching ${dreamIds.length} dreams from "${worldName}"...`,
+          });
+        } else {
+          // Would need payment - redirect to purchase
+          const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+            body: { boltOnType: "video", dreamId: dreamIds[0] },
+          });
+          if (error) throw error;
+          if (data?.url) {
+            window.open(data.url, "_blank");
+            setGeneratingWorld(null);
+            setSelectingWorld(null);
+            return;
+          }
+        }
+      }
+
+      // Generate the stitched video
+      const { data, error } = await supabase.functions.invoke("generate-story-arc-video", {
+        body: {
+          userId: user.id,
+          dreamIds,
+          arcName: `The ${worldName}`,
+          duration: 10,
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Video created! 🎬",
+        description: `Your "${worldName}" world video is ready.`,
+      });
+
+      setSelectingWorld(null);
+      setSelectedDreams((prev) => {
+        const newState = { ...prev };
+        delete newState[worldName];
+        return newState;
+      });
+    } catch (error) {
+      console.error("Stitch error:", error);
+      toast({
+        title: "Failed to create video",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingWorld(null);
+    }
+  };
+
   if (worlds.length === 0) {
     return (
       <div className="text-center py-16">
@@ -38,8 +179,10 @@ export const RecurringWorlds = ({ worlds }: RecurringWorldsProps) => {
     );
   }
 
+  const { price } = getVideoPriceForTier(userTier);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold flex items-center gap-3">
           <Globe className="h-7 w-7 text-accent" />
@@ -49,83 +192,167 @@ export const RecurringWorlds = ({ worlds }: RecurringWorldsProps) => {
       </div>
 
       <p className="text-white/70">
-        These dreamscapes appear across multiple dreams. They form the backdrop of your subconscious adventures.
+        These dreamscapes appear across multiple dreams. Select dreams within a world to stitch them into a cinematic video.
       </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {worlds.map((world, index) => (
-          <motion.div
+      {/* Netflix-style rows for each world */}
+      {worlds.map((world, index) => {
+        const isSelecting = selectingWorld === world.name;
+        const isGenerating = generatingWorld === world.name;
+        const selectedCount = selectedDreams[world.name]?.size || 0;
+
+        return (
+          <motion.section
             key={world.name}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
+            transition={{ delay: index * 0.05 }}
+            className="space-y-3"
           >
-            <Card className="bg-white/5 border-white/10 overflow-hidden hover:border-accent/50 transition-colors group cursor-pointer">
-              {/* World Image */}
-              <div className="relative h-48">
-                {world.thumbnail ? (
-                  <img 
-                    src={world.thumbnail} 
-                    alt={world.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-accent/20 to-secondary/20 flex items-center justify-center">
-                    <span className="text-6xl">🌍</span>
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                
-                {/* World Name Overlay */}
-                <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <h3 className="font-bold text-2xl mb-1">The {world.name}</h3>
-                  <p className="text-white/70">Visited {world.count} times</p>
+            {/* World Header */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg overflow-hidden bg-white/10">
+                  {world.thumbnail ? (
+                    <img src={world.thumbnail} alt={world.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-lg">🌍</div>
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-semibold text-lg">The {world.name}</h3>
+                  <p className="text-xs text-white/50">{world.count} dream{world.count !== 1 ? "s" : ""}</p>
                 </div>
               </div>
 
-              {/* Connected Dreams */}
-              <div className="p-4 border-t border-white/10">
-                <p className="text-xs text-white/50 mb-3">Dreams in this world:</p>
-                <div className="space-y-2">
-                  {world.dreams.slice(0, 3).map((dream) => (
-                    <div 
-                      key={dream.id}
-                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.location.href = `/dream/${dream.id}`;
-                      }}
+              <div className="flex items-center gap-2">
+                {isSelecting ? (
+                  <>
+                    <span className="text-xs text-primary mr-2">{selectedCount} selected</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={cancelSelection}
+                      className="text-white/60 hover:text-white"
                     >
-                      <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0">
-                        {dream.ai_image_url ? (
-                          <img 
-                            src={dream.ai_image_url} 
-                            alt={dream.title}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-white/10 flex items-center justify-center">
-                            🌙
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{dream.title}</p>
-                        <p className="text-xs text-white/50">{dream.emotion || "Neutral"}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {world.dreams.length > 3 && (
-                  <p className="text-xs text-white/40 mt-2 text-center">
-                    + {world.dreams.length - 3} more dreams
-                  </p>
+                      <X className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleStitchDreams(world.name)}
+                      disabled={selectedCount < 2 || isGenerating}
+                      className="bg-primary hover:bg-primary/90 gap-2"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Creating...
+                        </>
+                      ) : (
+                        <>
+                          <Film className="h-4 w-4" />
+                          Stitch Video
+                        </>
+                      )}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => startSelection(world.name)}
+                    className="border-accent/30 text-accent hover:bg-accent/10 gap-2"
+                  >
+                    <Film className="h-4 w-4" />
+                    Select & Stitch
+                  </Button>
                 )}
               </div>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
+            </div>
+
+            {/* Horizontal scroll of dreams */}
+            <HorizontalScroll className="pb-2">
+              <div className="flex gap-3">
+                {world.dreams.map((dream) => {
+                  const isSelected = selectedDreams[world.name]?.has(dream.id);
+
+                  return (
+                    <motion.div
+                      key={dream.id}
+                      className={`
+                        flex-shrink-0 w-44 cursor-pointer group relative
+                        ${isSelecting ? "cursor-pointer" : ""}
+                      `}
+                      onClick={() => {
+                        if (isSelecting) {
+                          toggleDreamSelection(world.name, dream.id);
+                        } else {
+                          window.location.href = `/dream/${dream.id}`;
+                        }
+                      }}
+                      whileHover={{ scale: isSelecting ? 1 : 1.02 }}
+                    >
+                      <Card className={`
+                        bg-white/5 border-white/10 overflow-hidden transition-all
+                        ${isSelected ? "border-primary ring-2 ring-primary/50" : "hover:border-white/30"}
+                      `}>
+                        {/* Thumbnail */}
+                        <div className="relative aspect-video">
+                          {dream.ai_image_url ? (
+                            <img
+                              src={dream.ai_image_url}
+                              alt={dream.title}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-accent/20 to-primary/20 flex items-center justify-center">
+                              <span className="text-3xl opacity-50">🌙</span>
+                            </div>
+                          )}
+
+                          {/* Video indicator */}
+                          {dream.ai_video_url && (
+                            <div className="absolute top-2 left-2 bg-black/60 rounded-full p-1">
+                              <Play className="h-3 w-3 text-white fill-white" />
+                            </div>
+                          )}
+
+                          {/* Selection checkbox */}
+                          {isSelecting && (
+                            <div className={`
+                              absolute top-2 right-2 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all
+                              ${isSelected 
+                                ? "bg-primary border-primary" 
+                                : "bg-black/40 border-white/50 group-hover:border-white"}
+                            `}>
+                              {isSelected && <Check className="h-4 w-4 text-white" />}
+                            </div>
+                          )}
+
+                          {/* Hover overlay */}
+                          {!isSelecting && (
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                                <Play className="h-4 w-4 text-white fill-white" />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Dream info */}
+                        <div className="p-3">
+                          <h4 className="font-medium text-sm truncate">{dream.title}</h4>
+                          <p className="text-xs text-white/50">{dream.emotion || "Neutral"}</p>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </HorizontalScroll>
+          </motion.section>
+        );
+      })}
 
       {/* Insight Card */}
       <Card className="bg-gradient-to-r from-cyan-500/20 to-teal-500/20 border-cyan-500/30 p-6 mt-8">
@@ -137,8 +364,8 @@ export const RecurringWorlds = ({ worlds }: RecurringWorldsProps) => {
               {worlds.length > 0 && (
                 <>
                   You frequently visit <strong>The {worlds[0].name}</strong> in your dreams 
-                  ({worlds[0].count} times). Recurring locations often symbolize emotional states 
-                  or life situations. Consider what this place represents to you in waking life.
+                  ({worlds[0].count} times). Select dreams from any world and stitch them together 
+                  into a cinematic video to see your recurring dreamscapes come to life.
                 </>
               )}
             </p>

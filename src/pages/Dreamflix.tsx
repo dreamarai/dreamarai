@@ -773,7 +773,7 @@ const Dreamflix = () => {
 
           {/* Worlds Content */}
           <TabsContent value="worlds" className="mt-6 pb-20">
-            <RecurringWorlds worlds={worlds} />
+            <RecurringWorlds worlds={worlds} userTier={subscriptionTier} />
           </TabsContent>
         </Tabs>
 
