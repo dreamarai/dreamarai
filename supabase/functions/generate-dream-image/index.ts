@@ -465,11 +465,13 @@ REMINDER: The face(s) in the output must match the reference photo(s) exactly. F
             imageData = generatedImage;
             break; // Success, exit retry loop
           } else {
-            console.log("Lovable AI response had no image on attempt", attempt);
+            // Log the actual response to understand why no image
+            const textContent = lovableData.choices?.[0]?.message?.content || "No content";
+            console.log("Lovable AI response had no image on attempt", attempt, "- Response text:", textContent.substring(0, 200));
           }
         } else {
           const errText = await lovableResponse.text();
-          console.log("Lovable AI image generation failed on attempt", attempt, ":", lovableResponse.status, errText);
+          console.log("Lovable AI image generation failed on attempt", attempt, ":", lovableResponse.status, errText.substring(0, 300));
         }
       } catch (e) {
         console.error("Lovable AI error on attempt", attempt, ":", e);
