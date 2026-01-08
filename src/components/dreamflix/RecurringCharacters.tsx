@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Users, Eye, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -26,6 +27,8 @@ interface RecurringCharactersProps {
 }
 
 export const RecurringCharacters = ({ characters }: RecurringCharactersProps) => {
+  const navigate = useNavigate();
+
   if (characters.length === 0) {
     return (
       <div className="text-center py-16">
@@ -37,7 +40,7 @@ export const RecurringCharacters = ({ characters }: RecurringCharactersProps) =>
         <Button 
           variant="outline" 
           className="border-primary text-primary hover:bg-primary/10"
-          onClick={() => window.location.href = "/profile"}
+          onClick={() => navigate("/profile")}
         >
           <Users className="h-4 w-4 mr-2" />
           Add Your Face
@@ -98,7 +101,7 @@ export const RecurringCharacters = ({ characters }: RecurringCharactersProps) =>
                       className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0"
                       onClick={(e) => {
                         e.stopPropagation();
-                        window.location.href = `/dream/${dream.id}`;
+                        navigate(`/dream/${dream.id}`);
                       }}
                     >
                       {dream.ai_image_url ? (
