@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Film, Moon, Play, Loader2, Sparkles, Crown } from "lucide-react";
+import { Film, Moon, Play, Loader2, Sparkles, Crown, Check, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
@@ -56,7 +56,125 @@ export const WeeklyDreamTimeline = ({
   weeksToShow = 12,
 }: WeeklyDreamTimelineProps) => {
   const [generatingWeek, setGeneratingWeek] = useState<string | null>(null);
+  const [selectingWeek, setSelectingWeek] = useState<string | null>(null);
+  const [selectedDreams, setSelectedDreams] = useState<Set<string>>(new Set());
+  const [stitching, setStitching] = useState(false);
   const { toast } = useToast();
+
+  const toggleDreamSelection = (dreamId: string) => {
+    setSelectedDreams((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(dreamId)) {
+        newSet.delete(dreamId);
+      } else {
+        newSet.add(dreamId);
+      }
+      return newSet;
+    });
+  };
+
+  const startSelection = (weekKey: string) => {
+    setSelectingWeek(weekKey);
+    setSelectedDreams(new Set());
+  };
+
+  const cancelSelection = () => {
+    setSelectingWeek(null);
+    setSelectedDreams(new Set());
+  };
+
+  const handleStitchSelected = async () => {
+    if (selectedDreams.size < 2) {
+      toast({
+        title: "Select at least 2 dreams",
+        description: "Choose 2 or more dreams to stitch together.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const dreamIds = Array.from(selectedDreams);
+    const selectedDreamObjects = dreams.filter((d) => dreamIds.includes(d.id));
+    const dreamsWithImages = selectedDreamObjects.filter((d) => d.ai_image_url);
+
+    if (dreamsWithImages.length === 0) {
+      toast({
+        title: "No images available",
+        description: "At least one selected dream needs an image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setStitching(true);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({ title: "Not authenticated", variant: "destructive" });
+        return;
+      }
+
+      // Check free video credits for Ultra users
+      if (isUltra) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("free_videos_remaining")
+          .eq("id", user.id)
+          .single();
+
+        if (profile && (profile.free_videos_remaining ?? 0) > 0) {
+          await supabase
+            .from("profiles")
+            .update({ free_videos_remaining: (profile.free_videos_remaining ?? 0) - 1 })
+            .eq("id", user.id);
+
+          toast({
+            title: "Using free video credit",
+            description: `Stitching ${dreamIds.length} dreams together...`,
+          });
+        } else {
+          const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
+            body: { boltOnType: "video", dreamId: dreamIds[0] },
+          });
+          if (error) throw error;
+          if (data?.url) {
+            window.open(data.url, "_blank");
+            setStitching(false);
+            cancelSelection();
+            return;
+          }
+        }
+      }
+
+      const { data, error } = await supabase.functions.invoke("generate-story-arc-video", {
+        body: {
+          userId: user.id,
+          dreamIds,
+          arcName: `Dream Stitch`,
+          duration: 10,
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Video created! 🎬",
+        description: "Your stitched dream video is ready.",
+      });
+
+      cancelSelection();
+    } catch (error) {
+      console.error("Stitch error:", error);
+      toast({
+        title: "Failed to create video",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setStitching(false);
+    }
+  };
 
   const handleGenerateRecap = async (weekStart: Date, dreamCount: number) => {
     if (!isUltra) {
@@ -182,6 +300,37 @@ export const WeeklyDreamTimeline = ({
           Weekly Dream Timeline
         </h2>
         <div className="flex items-center gap-2 text-sm text-white/50">
+          {selectingWeek && (
+            <div className="flex items-center gap-2 mr-4">
+              <span className="text-primary">{selectedDreams.size} selected</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={cancelSelection}
+                className="text-white/60 hover:text-white h-7 px-2"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleStitchSelected}
+                disabled={selectedDreams.size < 2 || stitching}
+                className="bg-primary hover:bg-primary/90 h-7 gap-1"
+              >
+                {stitching ? (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  <>
+                    <Film className="h-3 w-3" />
+                    Stitch
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
           {isUltra && (
             <span className="flex items-center gap-1 text-amber-400 text-xs">
               <Crown className="h-3 w-3" />
@@ -198,10 +347,12 @@ export const WeeklyDreamTimeline = ({
             const isCurrentWeek = index === 0;
             const hasDreams = week.dreams.length > 0;
             const hasCompletedRecap = week.recap?.status === "completed";
-            const isGenerating = generatingWeek === format(week.weekStart, "yyyy-MM-dd") || week.recap?.status === "processing";
+            const weekKey = format(week.weekStart, "yyyy-MM-dd");
+            const isGenerating = generatingWeek === weekKey || week.recap?.status === "processing";
             const thumbnail = week.dreams.find((d) => d.ai_image_url)?.ai_image_url;
             const dreamsWithImages = week.dreams.filter((d) => d.ai_image_url).length;
             const canGenerate = isUltra && dreamsWithImages >= 3 && !hasCompletedRecap && !isGenerating;
+            const isSelecting = selectingWeek === weekKey;
 
             return (
               <motion.div
@@ -216,6 +367,7 @@ export const WeeklyDreamTimeline = ({
                     overflow-hidden transition-all
                     ${isCurrentWeek ? "border-primary/50 bg-primary/10" : "border-white/10 bg-white/5"}
                     ${hasDreams ? "hover:border-primary/40" : "opacity-60"}
+                    ${isSelecting ? "ring-2 ring-primary/50" : ""}
                   `}
                 >
                   {/* Week Visual */}
@@ -263,7 +415,7 @@ export const WeeklyDreamTimeline = ({
                           </div>
                         )}
                         {/* Generate button overlay */}
-                        {canGenerate && (
+                        {canGenerate && !isSelecting && (
                           <div
                             className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                             onClick={() => handleGenerateRecap(week.weekStart, dreamsWithImages)}
@@ -301,43 +453,76 @@ export const WeeklyDreamTimeline = ({
                     <p className="text-xs text-white/50">
                       {format(week.weekStart, "MMM d")} – {format(week.weekEnd, "MMM d")}
                     </p>
-                    <p className="text-xs">
-                      {hasDreams ? (
-                        <span className="text-primary">{week.dreams.length} dream{week.dreams.length !== 1 ? "s" : ""}</span>
-                      ) : (
-                        <span className="text-white/40">No dreams logged</span>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs">
+                        {hasDreams ? (
+                          <span className="text-primary">{week.dreams.length} dream{week.dreams.length !== 1 ? "s" : ""}</span>
+                        ) : (
+                          <span className="text-white/40">No dreams logged</span>
+                        )}
+                      </p>
+                      {hasDreams && week.dreams.length >= 2 && !isSelecting && isUltra && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => startSelection(weekKey)}
+                          className="h-6 px-2 text-xs text-accent hover:text-accent"
+                        >
+                          <Film className="h-3 w-3 mr-1" />
+                          Stitch
+                        </Button>
                       )}
-                      {hasDreams && !hasCompletedRecap && dreamsWithImages >= 3 && (
-                        <span className="text-white/40"> • Ready for recap</span>
-                      )}
-                    </p>
+                    </div>
                   </div>
 
-                  {/* Dream thumbnails preview */}
-                  {hasDreams && week.dreams.length > 1 && (
-                    <div className="px-3 pb-3 flex gap-1">
-                      {week.dreams.slice(0, 4).map((dream) => (
-                        <div
-                          key={dream.id}
-                          className="w-8 h-8 rounded overflow-hidden cursor-pointer hover:ring-1 hover:ring-primary/50 transition-all"
-                          onClick={() => onWatchDream(dream)}
-                        >
-                          {dream.ai_image_url ? (
-                            <img
-                              src={dream.ai_image_url}
-                              alt={dream.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-white/10 flex items-center justify-center text-xs">
-                              🌙
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      {week.dreams.length > 4 && (
+                  {/* Dream thumbnails preview with selection */}
+                  {hasDreams && week.dreams.length > 0 && (
+                    <div className="px-3 pb-3 flex gap-1 flex-wrap">
+                      {week.dreams.slice(0, 6).map((dream) => {
+                        const isSelected = selectedDreams.has(dream.id);
+                        return (
+                          <div
+                            key={dream.id}
+                            className={`
+                              w-8 h-8 rounded overflow-hidden cursor-pointer relative transition-all
+                              ${isSelecting 
+                                ? isSelected 
+                                  ? "ring-2 ring-primary" 
+                                  : "hover:ring-1 hover:ring-white/50"
+                                : "hover:ring-1 hover:ring-primary/50"
+                              }
+                            `}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (isSelecting) {
+                                toggleDreamSelection(dream.id);
+                              } else {
+                                onWatchDream(dream);
+                              }
+                            }}
+                          >
+                            {dream.ai_image_url ? (
+                              <img
+                                src={dream.ai_image_url}
+                                alt={dream.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-white/10 flex items-center justify-center text-xs">
+                                🌙
+                              </div>
+                            )}
+                            {isSelecting && isSelected && (
+                              <div className="absolute inset-0 bg-primary/50 flex items-center justify-center">
+                                <Check className="h-4 w-4 text-white" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {week.dreams.length > 6 && (
                         <div className="w-8 h-8 rounded bg-white/10 flex items-center justify-center text-xs text-white/50">
-                          +{week.dreams.length - 4}
+                          +{week.dreams.length - 6}
                         </div>
                       )}
                     </div>
