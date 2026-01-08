@@ -481,12 +481,62 @@ REMINDER: The face(s) in the output must match the reference photo(s) exactly. F
       }
     }
     
-    // If no image was generated, return error
+    // If no image was generated with faces, try falling back to generation without faces
+    if (!imageData && canUseFace && faceUrls && faceUrls.length > 0) {
+      console.log("Face generation failed, attempting fallback without faces...");
+      
+      // Try generating without face references as a fallback
+      const fallbackPrompt = `Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
+      const fallbackContent = [{ type: "text", text: fallbackPrompt }];
+      
+      // Use appropriate model for tier (without face, so flash is fine)
+      const fallbackModel = tier === "free" ? "google/gemini-2.5-flash-lite-image-preview" : "google/gemini-2.5-flash-image-preview";
+      
+      try {
+        console.log("Fallback attempt without faces using model:", fallbackModel);
+        const fallbackResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: fallbackModel,
+            messages: [{ role: "user", content: fallbackContent }],
+            modalities: ["image", "text"]
+          }),
+        });
+        
+        if (fallbackResponse.ok) {
+          const fallbackData = await fallbackResponse.json();
+          const fallbackImage = fallbackData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+          
+          if (fallbackImage) {
+            console.log("Fallback image generated successfully (without faces)");
+            imageData = fallbackImage;
+            // Note: Face insertion failed, so we should NOT charge for face
+          }
+        } else {
+          const errText = await fallbackResponse.text();
+          console.log("Fallback generation also failed:", fallbackResponse.status, errText);
+        }
+      } catch (fallbackError) {
+        console.error("Fallback generation error:", fallbackError);
+      }
+    }
+    
+    // If still no image, return a helpful error message
     if (!imageData) {
+      const errorMessage = canUseFace && faceUrls && faceUrls.length > 1
+        ? "Could not generate image with multiple faces. Try using just one face, or generate without face insertion."
+        : canUseFace && faceUrls && faceUrls.length > 0
+        ? "Could not generate image with face insertion. Please try again or generate without the face."
+        : "Could not generate image. Please try again with a different description.";
+        
       return new Response(
         JSON.stringify({ 
           error: "Image generation failed", 
-          message: "Could not generate image. Please try again with a different description."
+          message: errorMessage
         }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
