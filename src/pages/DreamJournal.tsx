@@ -55,6 +55,7 @@ interface GenerationResult {
   tags: string[];
   title: string;
   hasFace: boolean;
+  faceId?: string;
 }
 
 const DreamJournal = () => {
@@ -463,6 +464,7 @@ const DreamJournal = () => {
           tags: generationResult.tags,
           title: generationResult.title,
           hasFace: generationResult.hasFace,
+          faceId: generationResult.faceId,
         },
       });
       setGenerationResult(null);
@@ -643,6 +645,7 @@ const DreamJournal = () => {
         tags: tagsArray,
         title: finalTitle,
         hasFace: insertFace && selectedFaces.length > 0,
+        faceId: insertFace && selectedFaces.length > 0 ? selectedFaces[0] : undefined,
       };
       
       setGenerationResult(result);
@@ -673,6 +676,7 @@ const DreamJournal = () => {
             tags: tagsArray,
             title: finalTitle,
             hasFace: insertFace && selectedFaces.length > 0,
+            faceId: insertFace && selectedFaces.length > 0 ? selectedFaces[0] : undefined,
             // Enhanced metadata for result page
             metadata: {
               wordCount,
