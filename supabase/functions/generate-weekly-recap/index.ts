@@ -156,36 +156,33 @@ async function storeAudio(
   return publicUrl.publicUrl;
 }
 
-// Find dreams from the past week only
-function filterDreamsFromPastWeek(dreams: Dream[]): Dream[] {
-  const oneWeekAgo = new Date();
-  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+// Find dreams from a specific week
+function filterDreamsFromWeek(dreams: Dream[], weekStart: Date): Dream[] {
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
   
   return dreams.filter(dream => {
     const dreamDate = new Date(dream.created_at);
-    return dreamDate >= oneWeekAgo;
+    return dreamDate >= weekStart && dreamDate < weekEnd;
   });
 }
 
-// Find related dreams based on common tags/themes - prioritizing recent dreams
-function findRelatedDreams(dreams: Dream[], minCount: number = 3, maxCount: number = 5): Dream[] {
-  // First filter to only include dreams from the past week
-  const recentDreams = filterDreamsFromPastWeek(dreams);
+// Find related dreams based on common tags/themes - for a specific week
+function findRelatedDreams(dreams: Dream[], weekStart: Date, minCount: number = 3, maxCount: number = 5): Dream[] {
+  // Filter to only include dreams from the specified week
+  const weekDreams = filterDreamsFromWeek(dreams, weekStart);
   
-  console.log(`Found ${recentDreams.length} dreams from the past week out of ${dreams.length} total`);
+  console.log(`Found ${weekDreams.length} dreams from week of ${weekStart.toISOString().split('T')[0]} out of ${dreams.length} total`);
   
-  // If we don't have enough recent dreams, fall back to all dreams but warn
-  const dreamsToUse = recentDreams.length >= minCount ? recentDreams : dreams;
-  
-  if (recentDreams.length < minCount && dreams.length >= minCount) {
-    console.log(`Not enough dreams from past week (${recentDreams.length}), using older dreams to fill`);
+  // If we don't have enough dreams from this specific week, we can't generate
+  if (weekDreams.length < minCount) {
+    console.log(`Not enough dreams from this week (${weekDreams.length}), need at least ${minCount}`);
+    return [];
   }
-  
-  if (dreamsToUse.length < minCount) return [];
 
   // Score dreams by tag overlap
   const tagCounts: Record<string, number> = {};
-  dreamsToUse.forEach(dream => {
+  weekDreams.forEach(dream => {
     dream.tags?.forEach(tag => {
       tagCounts[tag] = (tagCounts[tag] || 0) + 1;
     });
@@ -199,28 +196,22 @@ function findRelatedDreams(dreams: Dream[], minCount: number = 3, maxCount: numb
     .map(([tag]) => tag);
 
   if (popularTags.length === 0) {
-    // No recurring tags, just take most recent with images
-    return dreamsToUse
+    // No recurring tags, just take dreams with images
+    return weekDreams
       .filter(d => d.ai_image_url)
       .slice(0, maxCount);
   }
 
   // Score each dream by how many popular tags it has
-  // Add recency bonus for dreams from this week
-  const scoredDreams = dreamsToUse.map(dream => {
-    const dreamDate = new Date(dream.created_at);
-    const oneWeekAgo = new Date();
-    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-    const isRecent = dreamDate >= oneWeekAgo;
-    
+  const scoredDreams = weekDreams.map(dream => {
     return {
       dream,
-      score: (dream.tags?.filter(t => popularTags.includes(t)).length || 0) + (isRecent ? 2 : 0),
+      score: dream.tags?.filter(t => popularTags.includes(t)).length || 0,
       hasImage: dream.ai_image_url ? 1 : 0,
     };
   });
 
-  // Sort by score (prefer recent dreams with recurring themes) and image availability
+  // Sort by score and image availability
   return scoredDreams
     .sort((a, b) => (b.score + b.hasImage) - (a.score + a.hasImage))
     .slice(0, maxCount)
@@ -274,8 +265,11 @@ async function processUserRecap(
     return;
   }
 
-  // Find related dreams to stitch together
-  const selectedDreams = findRelatedDreams(allDreams as Dream[], 3, 5);
+  // Parse weekStart string to Date for filtering
+  const weekStartDate = new Date(weekStart);
+  
+  // Find related dreams from this specific week
+  const selectedDreams = findRelatedDreams(allDreams as Dream[], weekStartDate, 3, 5);
 
   if (selectedDreams.length < 3) {
     console.log(`Could not find 3+ related dreams for user ${userId}`);
@@ -375,17 +369,37 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Calculate week start (Monday)
-    const today = new Date();
-    const dayOfWeek = today.getDay();
-    const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    const weekStart = new Date(today);
-    weekStart.setDate(today.getDate() - daysToMonday);
-    const weekStartStr = weekStart.toISOString().split("T")[0];
+    // Parse request body
+    const { userId, weekStart: requestedWeekStart } = await req.json().catch(() => ({ userId: null, weekStart: null }));
+
+    // Calculate week start - use provided weekStart or default to current week (Monday)
+    let weekStartStr: string;
+    if (requestedWeekStart) {
+      // Use the provided week start date
+      weekStartStr = requestedWeekStart;
+      console.log(`Using requested week start: ${weekStartStr}`);
+    } else {
+      // Default to current week
+      const today = new Date();
+      const dayOfWeek = today.getDay();
+      const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - daysToMonday);
+      weekStartStr = weekStart.toISOString().split("T")[0];
+    }
 
     console.log(`Generating weekly recaps for week starting ${weekStartStr}`);
 
-    // Get all Ultra tier users
+    if (userId) {
+      // Single user mode (for testing or manual trigger)
+      await processUserRecap(supabase, userId, weekStartStr);
+      return new Response(
+        JSON.stringify({ success: true, message: "Recap generation started", weekStart: weekStartStr }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get all Ultra tier users for batch mode
     const { data: ultraUsers, error: usersError } = await supabase
       .from("profiles")
       .select("id")
@@ -397,18 +411,6 @@ serve(async (req) => {
     }
 
     console.log(`Found ${ultraUsers?.length || 0} Ultra users`);
-
-    // Process each user (in background for cron, or one-by-one)
-    const { userId } = await req.json().catch(() => ({ userId: null }));
-
-    if (userId) {
-      // Single user mode (for testing or manual trigger)
-      await processUserRecap(supabase, userId, weekStartStr);
-      return new Response(
-        JSON.stringify({ success: true, message: "Recap generation started" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
 
     // Batch mode for all Ultra users
     const results: Array<{ userId: string; status: string; error?: string }> = [];
