@@ -307,7 +307,7 @@ const DreamCoach = () => {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <img src={logo} alt="dreamarai" className="h-24 w-24 animate-pulse rounded-3xl" />
+          <img src={logo} alt="dreamarAI" className="h-24 w-24 animate-pulse rounded-3xl" />
           <p className="text-muted-foreground">Loading Dream Coach...</p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 /**
  * Apply branded watermark to image using Canvas API
- * Watermark: "dreamarai" with tagline - bottom center, styled for brand recognition
+ * Watermark: "dreamarAI" with tagline - bottom center, styled for brand recognition
  */
 export async function applyWatermark(imageUrl: string, includeTagline = true): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -23,7 +23,7 @@ export async function applyWatermark(imageUrl: string, includeTagline = true): P
       ctx.drawImage(img, 0, 0);
       
       // Configure branded watermark
-      const brandName = "dreamarai";
+      const brandName = "dreamarAI";
       const tagline = "visualize your dreams";
       const fontSize = Math.max(img.width * 0.035, 18); // 3.5% of width, min 18px
       const taglineFontSize = fontSize * 0.5;

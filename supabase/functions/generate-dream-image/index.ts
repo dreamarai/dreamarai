@@ -60,7 +60,7 @@ async function applyWatermarkWithAI(
         content: [
           {
             type: "text",
-            text: "Add a subtle watermark text 'dreamarai' in small, semi-transparent white text at the bottom center of this image. The watermark should be visible but not intrusive - about 30% opacity. Keep the rest of the image exactly the same."
+            text: "Add a subtle watermark text 'dreamarAI' in small, semi-transparent white text at the bottom center of this image. The watermark should be visible but not intrusive - about 30% opacity. Keep the rest of the image exactly the same."
           },
           {
             type: "image_url",

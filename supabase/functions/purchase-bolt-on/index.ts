@@ -43,7 +43,7 @@ serve(async (req) => {
     }
 
     // Determine success URL based on bolt-on type
-    const origin = req.headers.get("origin") || "https://dreamarai.com";
+    const origin = req.headers.get("origin") || "https://dreamarAI.com";
     let successUrl: string;
     let cancelUrl: string;
     

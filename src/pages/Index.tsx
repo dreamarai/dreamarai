@@ -88,7 +88,7 @@ const Index = () => {
     return (
       <div className="min-h-screen bg-gradient-nebula flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <img src={logo} alt="dreamarai" className="h-24 w-24 animate-pulse rounded-3xl" />
+          <img src={logo} alt="dreamarAI" className="h-24 w-24 animate-pulse rounded-3xl" />
           <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>
@@ -108,7 +108,7 @@ const Index = () => {
         >
           <motion.img 
             src={logo} 
-            alt="dreamarai" 
+            alt="dreamarAI" 
             className="h-32 w-32 mx-auto rounded-3xl"
             initial={{ scale: 0, rotate: -180 }}
             animate={{ scale: 1, rotate: 0 }}
@@ -117,7 +117,7 @@ const Index = () => {
           
           <div className="space-y-4">
             <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
-              dreamarai
+              dreamarAI
             </h1>
             <p className="text-xl text-muted-foreground max-w-lg mx-auto leading-relaxed">
               Transform your dreams into stunning visual art with AI. Record, visualize, and explore the cosmos of your subconscious.
@@ -197,9 +197,9 @@ const Index = () => {
           transition={{ duration: 0.5 }}
         >
           <div className="flex items-center justify-between mb-12">
-            <img src={logo} alt="dreamarai" className="h-12 w-12 md:h-16 md:w-16 rounded-3xl" />
+            <img src={logo} alt="dreamarAI" className="h-12 w-12 md:h-16 md:w-16 rounded-3xl" />
             <div className="text-center">
-              <h1 className="text-2xl md:text-4xl font-bold">dreamarai</h1>
+              <h1 className="text-2xl md:text-4xl font-bold">dreamarAI</h1>
               <p className="text-sm md:text-base text-muted-foreground">Welcome back, dreamer</p>
             </div>
             <Button

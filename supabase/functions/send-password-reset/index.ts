@@ -68,9 +68,9 @@ serve(async (req: Request): Promise<Response> => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "dreamarai <no-reply@dreamarai.com>",
+        from: "dreamarAI <no-reply@dreamarAI.com>",
         to: [email],
-        subject: "Reset Your dreamarai Password",
+        subject: "Reset Your dreamarAI Password",
         html: `
 <!DOCTYPE html>
 <html>
@@ -96,7 +96,7 @@ serve(async (req: Request): Promise<Response> => {
             <td style="padding: 40px 32px; text-align: center;">
               <!-- Logo/Brand -->
               <h1 style="margin: 0 0 8px 0; font-size: 32px; font-weight: bold; color: #a78bfa;">
-                dreamarai
+                dreamarAI
               </h1>
               <p style="margin: 0 0 32px 0; color: #9ca3af; font-size: 14px;">
                 Visualize Your Dreams
@@ -157,7 +157,7 @@ serve(async (req: Request): Promise<Response> => {
         
         <!-- Bottom branding -->
         <p style="margin: 24px 0 0 0; color: #6b7280; font-size: 12px;">
-          © ${new Date().getFullYear()} dreamarai. All rights reserved.
+          © ${new Date().getFullYear()} dreamarAI. All rights reserved.
         </p>
       </td>
     </tr>

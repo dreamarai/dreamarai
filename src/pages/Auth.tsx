@@ -107,7 +107,7 @@ const Auth = () => {
         if (error) throw error;
 
         toast({
-          title: "Welcome to dreamarai",
+          title: "Welcome to dreamarAI",
           description: "Your account has been created successfully.",
         });
       } else {

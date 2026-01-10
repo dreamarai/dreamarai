@@ -37,7 +37,7 @@ serve(async (req) => {
       customerId = customers.data[0].id;
     }
 
-    const origin = req.headers.get("origin") || "https://dreamarai.com";
+    const origin = req.headers.get("origin") || "https://dreamarAI.com";
     
     // Build success/cancel URLs based on context
     const finalSuccessUrl = successUrl || (dreamId 
