@@ -18,12 +18,12 @@ interface Dream {
 }
 
 // Generate narrative script using Lovable AI for story arc trailer
-async function generateTrailerScript(dreams: Dream[], arcName: string): Promise<string> {
+async function generateTrailerScript(dreams: Dream[], arcName: string): Promise<{ narrative: string; videoPrompt: string }> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
   const dreamSummaries = dreams.map((d, i) => 
-    `Episode ${i + 1}: "${d.title}" - ${d.description.slice(0, 150)}... Tags: ${d.tags?.join(", ") || "none"}`
+    `Dream ${i + 1}: "${d.title}" - ${d.description.slice(0, 200)}... Emotion: ${d.emotion || "unknown"}, Tags: ${d.tags?.join(", ") || "none"}`
   ).join("\n\n");
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -37,15 +37,19 @@ async function generateTrailerScript(dreams: Dream[], arcName: string): Promise<
       messages: [
         {
           role: "system",
-          content: `You are a cinematic movie trailer narrator. Create a 20-30 word voiceover script (10-15 seconds when spoken) for a dream series trailer called "${arcName}".
+          content: `You are a cinematic dream sequence director. Analyze these connected dreams to find their common thread - recurring themes, emotions, symbols, or narrative arc.
 
-Style: Dramatic and atmospheric, like a blockbuster movie trailer. Build anticipation and mystery. Reference the recurring themes across these connected dreams.
+Your job is to create a UNIFIED dream experience, not separate scenes. Find the emotional journey that connects all dreams into one flowing story.
 
-Rules: Output ONLY the raw narration text. No quotes, no stage directions, no commentary.`
+Respond with EXACTLY this JSON format:
+{
+  "narrative": "20-30 word poetic voiceover that weaves all dreams into ONE cohesive experience. Focus on the emotional journey and transformation.",
+  "videoPrompt": "A single flowing dream sequence description (50-80 words) that blends all dream elements together. Describe smooth morphing transitions between scenes, unified color palette, consistent dream logic. The scene should feel like ONE continuous dream, not a montage."
+}`
         },
         {
           role: "user",
-          content: `Create a trailer narration for this dream series:\n\n${dreamSummaries}`
+          content: `Create a unified dream experience from these ${dreams.length} dreams:\n\n${dreamSummaries}\n\nThe series is called "${arcName}". Find the connecting thread and blend them into one seamless vision.`
         }
       ],
     }),
@@ -58,7 +62,23 @@ Rules: Output ONLY the raw narration text. No quotes, no stage directions, no co
   }
 
   const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
+  const content = data.choices?.[0]?.message?.content || "";
+  
+  try {
+    // Parse JSON response
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]);
+    }
+  } catch (e) {
+    console.error("Failed to parse AI response:", e);
+  }
+  
+  // Fallback
+  return {
+    narrative: content.slice(0, 150),
+    videoPrompt: `Dreamlike journey blending ${dreams.map(d => d.title).join(", ")}. Smooth morphing transitions, ethereal atmosphere, unified visual style.`
+  };
 }
 
 // Generate voiceover using OpenAI TTS
@@ -206,20 +226,20 @@ serve(async (req) => {
     const recapId = crypto.randomUUID();
 
     try {
-      // 1. Generate narrative script
-      console.log("Generating trailer narrative...");
-      const narrative = await generateTrailerScript(dreams, arcName || "Dream Saga");
+      // 1. Generate unified narrative and video prompt
+      console.log("Generating unified narrative...");
+      const { narrative, videoPrompt } = await generateTrailerScript(dreams, arcName || "Dream Saga");
       console.log("Narrative:", narrative);
+      console.log("Video prompt:", videoPrompt);
 
-      // 2. Generate voiceover
+      // 2. Generate voiceover from narrative
       console.log("Generating voiceover...");
       const audioBuffer = await generateVoiceover(narrative);
       const audioPath = `story-arcs/${userId}/${recapId}.mp3`;
       const audioUrl = await storeAudio(supabase, audioBuffer, audioPath);
 
-      // 3. Generate video
-      console.log("Generating video...");
-      const videoPrompt = `Cinematic dream movie trailer: ${dreams.map(d => d.title).join(", ")}. Epic, dramatic, flowing scene transitions, dreamlike atmosphere, sweeping camera movements.`;
+      // 3. Generate blended video using AI-crafted prompt
+      console.log("Generating blended video...");
       const tempVideoUrl = await generateVideo(baseDream.ai_image_url, videoPrompt, duration);
 
       // 4. Store video
