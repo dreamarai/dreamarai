@@ -69,7 +69,7 @@ const Auth = () => {
       if (mode === "forgot") {
         // Use custom edge function for styled email (iOS dark mode compatible)
         // Always use production domain for password reset links
-        const productionUrl = "https://dreamarai.com";
+        const productionUrl = "https://dreamarAI.com";
         const { error } = await supabase.functions.invoke("send-password-reset", {
           body: {
             email,
@@ -164,7 +164,7 @@ const Auth = () => {
 
               <div className="text-center mb-6">
                 <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
-                  dreamarai
+                  dreamarAI
                 </h1>
                 <p className="text-muted-foreground">Reset your password</p>
               </div>
@@ -224,7 +224,7 @@ const Auth = () => {
 
               <div className="text-center mb-6">
                 <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
-                  dreamarai
+                  dreamarAI
                 </h1>
                 <AnimatePresence mode="wait">
                   <motion.p
