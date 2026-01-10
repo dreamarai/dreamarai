@@ -523,7 +523,7 @@ const DreamResult = () => {
       const watermarkedBase64 = await getWatermarkedBase64(sourceUrl);
       const base64Data = watermarkedBase64.split(',')[1];
       
-      const fileName = `dreamarai-${Date.now()}.png`;
+      const fileName = `dreamarAI-${Date.now()}.png`;
       const result = await Filesystem.writeFile({
         path: fileName,
         data: base64Data,
@@ -539,7 +539,7 @@ const DreamResult = () => {
 
   const getShareText = () => {
     const title = editedTitle || dreamData.title;
-    return `✨ I just visualized my dream "${title}" with DreamArAI!\n\nTurn your dreams into art → dreamarai.app`;
+    return `✨ I just visualized my dream "${title}" with dreamarAI!\n\nTurn your dreams into art → dreamarAI.app`;
   };
 
   const handleShare = async () => {
@@ -579,7 +579,7 @@ const DreamResult = () => {
         const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
         // Always apply branded watermark for social sharing
         const blob = await applyWatermark(sourceUrl, true);
-        const file = new File([blob], "dreamarai-dream.png", { type: "image/png" });
+        const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
         
         await navigator.share({
           title: editedTitle || dreamData.title,
@@ -675,7 +675,7 @@ const DreamResult = () => {
         const blobUrl = URL.createObjectURL(storiesBlob);
         const link = document.createElement("a");
         link.href = blobUrl;
-        link.download = `dreamarai-story-${Date.now()}.png`;
+        link.download = `dreamarAI-story-${Date.now()}.png`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);

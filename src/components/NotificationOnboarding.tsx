@@ -170,7 +170,7 @@ export const NotificationOnboarding = ({ onComplete, onSkip }: NotificationOnboa
               transition={{ delay: 0.4 }}
               className="text-center text-muted-foreground max-w-sm mb-8 leading-relaxed"
             >
-              Allow DreamArai to send notifications to help you capture and track your dreams before they fade away.
+              Allow dreamarAI to send notifications to help you capture and track your dreams before they fade away.
             </motion.p>
 
             {/* Benefits list */}

@@ -531,7 +531,7 @@ const DreamDetail = () => {
                 {/* Watermark overlay for free tier */}
                 {dream.has_watermark && !showVideo && (
                   <div className="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
-                    <span className="text-white/35 text-sm font-light tracking-wide drop-shadow-sm">dreamarai</span>
+                    <span className="text-white/35 text-sm font-light tracking-wide drop-shadow-sm">dreamarAI</span>
                   </div>
                 )}
                 {/* Toggle between image and video */}
@@ -916,7 +916,7 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                const albumName = "dreamarai";
+                                const albumName = "dreamarAI";
                                 let albums = await Media.getAlbums();
                                 let album = albums.albums.find(a => a.name === albumName);
                                 
@@ -933,7 +933,7 @@ const DreamDetail = () => {
                                 
                                 toast({
                                   title: "Saved to camera roll!",
-                                  description: "Video saved to dreamarai album",
+                                  description: "Video saved to dreamarAI album",
                                 });
                               };
                               
@@ -975,7 +975,7 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
-                                const albumName = "dreamarai";
+                                const albumName = "dreamarAI";
                                 let albums = await Media.getAlbums();
                                 let album = albums.albums.find(a => a.name === albumName);
                                 
@@ -992,7 +992,7 @@ const DreamDetail = () => {
                                 
                                 toast({
                                   title: "Saved to camera roll!",
-                                  description: "Image saved to dreamarai album",
+                                  description: "Image saved to dreamarAI album",
                                 });
                               } else {
                                 const watermarkedBlob = await applyWatermark(sourceUrl);
@@ -1030,7 +1030,7 @@ const DreamDetail = () => {
                                     directory: Directory.Cache,
                                   });
                                   
-                                  const albumName = "dreamarai";
+                                  const albumName = "dreamarAI";
                                   let albums = await Media.getAlbums();
                                   let album = albums.albums.find(a => a.name === albumName);
                                   
@@ -1047,7 +1047,7 @@ const DreamDetail = () => {
                                   
                                   toast({
                                     title: "Saved to camera roll!",
-                                    description: "Image saved to dreamarai album",
+                                    description: "Image saved to dreamarAI album",
                                   });
                                 };
                                 

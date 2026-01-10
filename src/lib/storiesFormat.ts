@@ -166,7 +166,7 @@ export async function createStoriesImage(
       const brandY = STORIES_HEIGHT - 80;
       ctx.font = `600 32px "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.fillText("dreamarai", STORIES_WIDTH / 2, brandY);
+      ctx.fillText("dreamarAI", STORIES_WIDTH / 2, brandY);
 
       // Tagline
       ctx.font = `300 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;

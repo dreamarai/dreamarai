@@ -31,7 +31,7 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     const greeting = firstName ? `Hi ${firstName}` : "Welcome";
-    const appUrl = "https://dreamarai.com";
+    const appUrl = "https://dreamarAI.com";
 
     logStep("Sending welcome email via Resend");
 
@@ -42,9 +42,9 @@ serve(async (req: Request): Promise<Response> => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "dreamarai <welcome@dreamarai.com>",
+        from: "dreamarAI <welcome@dreamarAI.com>",
         to: [email],
-        subject: "Welcome to dreamarai ✨ Your Dream Journey Begins",
+        subject: "Welcome to dreamarAI ✨ Your Dream Journey Begins",
         html: `
 <!DOCTYPE html>
 <html>
@@ -68,7 +68,7 @@ serve(async (req: Request): Promise<Response> => {
                 <span style="font-size: 48px;">🌙</span>
               </div>
               <h1 style="margin: 0 0 8px 0; font-size: 36px; font-weight: bold; background: linear-gradient(135deg, #a78bfa, #c4b5fd); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
-                dreamarai
+                dreamarAI
               </h1>
               <p style="margin: 0; color: #9ca3af; font-size: 15px; letter-spacing: 2px; text-transform: uppercase;">
                 Visualize Your Dreams
@@ -284,14 +284,14 @@ serve(async (req: Request): Promise<Response> => {
                 Follow us for dream inspiration
               </p>
               <p style="margin: 0 0 16px 0;">
-                <a href="https://instagram.com/dreamarai" style="color: #a78bfa; text-decoration: none; font-size: 13px; margin: 0 8px;">Instagram</a>
+                <a href="https://instagram.com/dreamarAI" style="color: #a78bfa; text-decoration: none; font-size: 13px; margin: 0 8px;">Instagram</a>
                 <span style="color: #4b5563;">•</span>
-                <a href="https://tiktok.com/@dreamarai" style="color: #a78bfa; text-decoration: none; font-size: 13px; margin: 0 8px;">TikTok</a>
+                <a href="https://tiktok.com/@dreamarAI" style="color: #a78bfa; text-decoration: none; font-size: 13px; margin: 0 8px;">TikTok</a>
                 <span style="color: #4b5563;">•</span>
-                <a href="https://twitter.com/dreamarai" style="color: #a78bfa; text-decoration: none; font-size: 13px; margin: 0 8px;">Twitter</a>
+                <a href="https://twitter.com/dreamarAI" style="color: #a78bfa; text-decoration: none; font-size: 13px; margin: 0 8px;">Twitter</a>
               </p>
               <p style="margin: 0; color: #4b5563; font-size: 11px;">
-                © ${new Date().getFullYear()} dreamarai. All rights reserved.
+                © ${new Date().getFullYear()} dreamarAI. All rights reserved.
               </p>
             </td>
           </tr>
