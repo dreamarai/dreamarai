@@ -62,6 +62,7 @@ interface WeeklyRecap {
   status: string;
   week_start: string;
   created_at: string;
+  dream_ids?: string[];
 }
 
 const DREAMS_PER_PAGE = 20;
