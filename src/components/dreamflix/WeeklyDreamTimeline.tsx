@@ -356,8 +356,17 @@ export const WeeklyDreamTimeline = ({
             const recapDreams = hasCompletedRecap && recapDreamIds.length > 0
               ? dreams.filter(d => recapDreamIds.includes(d.id))
               : week.dreams;
-            const thumbnail = recapDreams.find((d) => d.ai_image_url)?.ai_image_url 
-              || week.dreams.find((d) => d.ai_image_url)?.ai_image_url;
+            
+            // Sort by created_at descending to get the LATEST dream's image as thumbnail
+            const sortedWeekDreams = [...week.dreams].sort((a, b) => 
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+            const sortedRecapDreams = [...recapDreams].sort((a, b) => 
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+            
+            const thumbnail = sortedRecapDreams.find((d) => d.ai_image_url)?.ai_image_url 
+              || sortedWeekDreams.find((d) => d.ai_image_url)?.ai_image_url;
             const dreamsWithImages = week.dreams.filter((d) => d.ai_image_url).length;
             const canGenerate = isUltra && dreamsWithImages >= 3 && !hasCompletedRecap && !isGenerating;
             const isSelecting = selectingWeek === weekKey;
