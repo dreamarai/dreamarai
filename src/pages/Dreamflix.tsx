@@ -165,18 +165,37 @@ const Dreamflix = () => {
       const faces = facesData || [];
       setUserFaces(faces);
       
-      // Fetch weekly recaps
+      // Fetch weekly recaps - order by week_start DESC, then created_at DESC to get most recent per week
       const { data: recapsData } = await supabase
         .from("weekly_recaps" as any)
         .select("*")
         .eq("user_id", user.id)
         .order("week_start", { ascending: false })
-        .limit(10) as { data: WeeklyRecap[] | null };
+        .order("created_at", { ascending: false })
+        .limit(50) as { data: WeeklyRecap[] | null };
 
-      setWeeklyRecaps(recapsData || []);
+      // Deduplicate: keep only the most recent completed recap per week_start
+      const recapsByWeek = new Map<string, WeeklyRecap>();
+      (recapsData || []).forEach(recap => {
+        const weekKey = recap.week_start;
+        const existing = recapsByWeek.get(weekKey);
+        // Prefer completed status, then most recent created_at
+        if (!existing) {
+          recapsByWeek.set(weekKey, recap);
+        } else if (recap.status === "completed" && existing.status !== "completed") {
+          recapsByWeek.set(weekKey, recap);
+        } else if (recap.status === existing.status && new Date(recap.created_at) > new Date(existing.created_at)) {
+          recapsByWeek.set(weekKey, recap);
+        }
+      });
       
-      // Auto-show the latest completed recap on entry
-      const latestCompletedRecap = recapsData?.find(r => r.status === "completed");
+      const deduplicatedRecaps = Array.from(recapsByWeek.values())
+        .sort((a, b) => new Date(b.week_start).getTime() - new Date(a.week_start).getTime());
+      
+      setWeeklyRecaps(deduplicatedRecaps);
+      
+      // Auto-show the latest completed recap on entry (most recent week with a completed video)
+      const latestCompletedRecap = deduplicatedRecaps.find(r => r.status === "completed");
       if (latestCompletedRecap) {
         setSelectedWeeklyRecap(latestCompletedRecap);
       }
