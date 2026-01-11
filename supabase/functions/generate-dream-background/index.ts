@@ -184,7 +184,6 @@ serve(async (req) => {
             has_face: !!(faceData && faceData.length > 0),
             face_id: faceIds.length > 0 ? faceIds[0] : null,
             is_public: false,
-            logged_at: new Date().toISOString(),
             word_count: wordCount,
             estimated_duration_minutes: estimateDreamDuration(wordCount),
             dream_type: dreamTypes,
