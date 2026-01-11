@@ -305,13 +305,17 @@ serve(async (req) => {
     }
 
     let stylePrompt: string;
+    let styleEnforcement: string;
     if (style === "real") {
       stylePrompt = `Photorealistic professional photography, ultra high resolution, ${emotionDesc}. Real photograph with natural colors and authentic lighting.`;
+      styleEnforcement = "PHOTOREALISTIC STYLE - render as a real photograph";
     } else if (style === "cartoon") {
       stylePrompt = `Bold cartoon illustration style, vibrant saturated colors, clean lines, exaggerated features, playful and expressive, ${emotionDesc}. Modern cartoon art with thick outlines and flat colors.`;
+      styleEnforcement = "CARTOON STYLE - use bold outlines, flat colors, exaggerated features. NOT photorealistic";
     } else {
       // Default: animated (Disney/Pixar dreamy fairy-tale style)
-      stylePrompt = `Enchanting Disney animated fairy-tale style, magical dreamscape with soft painterly brushstrokes, ethereal glowing light, luminescent colors, whimsical and fantastical atmosphere like a Disney animated film, ${emotionDesc}. Dreamy soft-focus background, delicate details, fairytale storybook illustration quality, NOT cartoon style - elegant and graceful like classic Disney animation with rich textures and depth.`;
+      stylePrompt = `Enchanting Disney/Pixar animated fairy-tale style, magical dreamscape with soft painterly brushstrokes, ethereal glowing light, luminescent colors, whimsical and fantastical atmosphere like a Disney animated film, ${emotionDesc}. Dreamy soft-focus background, delicate details, fairytale storybook illustration quality.`;
+      styleEnforcement = "ANIMATED DISNEY/PIXAR STYLE - this MUST be rendered as animated art, NOT a real photograph. Use painterly textures, soft glowing light, and fantastical Disney animation aesthetics. NEVER photorealistic";
     }
     
     // Build the prompt based on whether we have faces
@@ -364,16 +368,21 @@ For EACH person, copy these features PRECISELY from their reference:
 Each person MUST be immediately recognizable as the same individual from their reference photo.
 Do NOT create generic people - use each reference as an exact template.`;
       
-      fullPrompt = `${faceInstruction}
+      fullPrompt = `${styleEnforcement}
+
+${faceInstruction}
 
 SCENE TO GENERATE: ${dreamText}. ${tagString}
 
-ARTISTIC STYLE: ${stylePrompt}
+ARTISTIC STYLE (MANDATORY): ${stylePrompt}
 
-REMINDER: The face(s) in the output must match the reference photo(s) exactly. Face accuracy is the top priority.`;
+CRITICAL REQUIREMENTS:
+1. Style: ${styleEnforcement}
+2. Face accuracy: Match the reference photo(s) exactly
+Both requirements are equally important - do not sacrifice style for face accuracy.`;
       
       // Structure: text instruction first with clear context, then face references
-      messageContent.push({ type: "text", text: `I'm providing ${faceUrls.length} reference photo(s) of real people. Generate an image featuring these EXACT people (matching their faces precisely) in the following scene:` });
+      messageContent.push({ type: "text", text: `${styleEnforcement}. I'm providing ${faceUrls.length} reference photo(s) of real people. Generate an image featuring these EXACT people (matching their faces precisely) in the following scene:` });
       
       for (let i = 0; i < faceUrls.length; i++) {
         messageContent.push({
@@ -384,7 +393,7 @@ REMINDER: The face(s) in the output must match the reference photo(s) exactly. F
       messageContent.push({ type: "text", text: fullPrompt });
     } else {
       console.log("Using Lovable AI for image generation (no faces)");
-      fullPrompt = `Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
+      fullPrompt = `${styleEnforcement}. Dream visualization: ${dreamText}. ${personDescription}${tagString}${stylePrompt}`;
       messageContent.push({ type: "text", text: fullPrompt });
     }
     
