@@ -27,6 +27,7 @@ interface WeeklyRecap {
   status: string;
   week_start: string;
   created_at: string;
+  dream_ids?: string[];
 }
 
 interface WeekData {
@@ -349,7 +350,14 @@ export const WeeklyDreamTimeline = ({
             const hasCompletedRecap = week.recap?.status === "completed";
             const weekKey = format(week.weekStart, "yyyy-MM-dd");
             const isGenerating = generatingWeek === weekKey || week.recap?.status === "processing";
-            const thumbnail = week.dreams.find((d) => d.ai_image_url)?.ai_image_url;
+            
+            // For completed recaps, use dreams from the recap's dream_ids; otherwise use calendar week dreams
+            const recapDreamIds = week.recap?.dream_ids || [];
+            const recapDreams = hasCompletedRecap && recapDreamIds.length > 0
+              ? dreams.filter(d => recapDreamIds.includes(d.id))
+              : week.dreams;
+            const thumbnail = recapDreams.find((d) => d.ai_image_url)?.ai_image_url 
+              || week.dreams.find((d) => d.ai_image_url)?.ai_image_url;
             const dreamsWithImages = week.dreams.filter((d) => d.ai_image_url).length;
             const canGenerate = isUltra && dreamsWithImages >= 3 && !hasCompletedRecap && !isGenerating;
             const isSelecting = selectingWeek === weekKey;
