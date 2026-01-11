@@ -471,6 +471,103 @@ const DreamJournal = () => {
     }
   }, [generationResult, description, emotion, navigate]);
 
+  // Background generation for Premium/Ultra users - no loading screen!
+  const handleBackgroundGeneration = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate("/auth");
+        return;
+      }
+
+      // Generate title and tags quickly
+      const [titleResult, tagsResult] = await Promise.all([
+        supabase.functions.invoke("generate-dream-title", {
+          body: { dreamText: description.substring(0, 500) },
+        }).catch(() => null),
+        supabase.functions.invoke("suggest-tags", {
+          body: { dreamText: description.substring(0, 500) },
+        }).catch(() => null),
+      ]);
+
+      const finalTitle = titleResult?.data?.title || new Date().toLocaleString('en-US', { 
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true 
+      });
+      const tagsArray: string[] = tagsResult?.data?.tags || [];
+
+      // Get face URLs if selected
+      let faceData: { url: string; name: string | null; number: number }[] = [];
+      if (insertFace && selectedFaces.length > 0) {
+        const { data: facesData } = await supabase
+          .from("user_faces")
+          .select("id, face_image_url, face_name")
+          .in("id", selectedFaces);
+        
+        if (facesData) {
+          faceData = selectedFaces.map((faceId, index) => {
+            const face = facesData.find(f => f.id === faceId);
+            return {
+              url: face?.face_image_url || "",
+              name: face?.face_name || null,
+              number: index + 1,
+            };
+          }).filter(f => f.url);
+        }
+      }
+
+      // Create pending dream record
+      const { data: pendingDream, error: pendingError } = await supabase
+        .from("pending_dreams")
+        .insert({
+          user_id: user.id,
+          description,
+          emotion: emotion.toString(),
+          image_style: imageStyle,
+          tags: tagsArray,
+          title: finalTitle,
+          face_ids: selectedFaces,
+          status: "pending",
+        })
+        .select()
+        .single();
+
+      if (pendingError) throw pendingError;
+
+      // Start background generation
+      const { error: bgError } = await supabase.functions.invoke("generate-dream-background", {
+        body: {
+          pendingDreamId: pendingDream.id,
+          dreamText: description,
+          emotion: emotion.toString(),
+          tags: tagsArray,
+          style: imageStyle,
+          faceData: faceData.length > 0 ? faceData : undefined,
+          hasPaidFace: hasPaidFace,
+        },
+      });
+
+      if (bgError) throw bgError;
+
+      // Success! Navigate to dreams page immediately
+      toast({
+        title: "✨ Dream submitted!",
+        description: "We'll notify you when your dream visualization is ready",
+      });
+
+      // Navigate to dreams page
+      navigate("/dreams");
+
+    } catch (error: any) {
+      console.error("Error starting background generation:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Could not start dream generation",
+        variant: "destructive",
+      });
+    }
+  };
+
+
   const handleGenerateImage = async () => {
     if (!description) {
       toast({
@@ -488,6 +585,12 @@ const DreamJournal = () => {
         description: "Please select at least one face or turn off face insertion",
         variant: "destructive",
       });
+      return;
+    }
+
+    // For Premium/Ultra users: use background generation (no loading screen!)
+    if (userTier === "premium" || userTier === "ultra") {
+      await handleBackgroundGeneration();
       return;
     }
 

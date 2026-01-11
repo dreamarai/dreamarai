@@ -411,6 +411,62 @@ export type Database = {
           },
         ]
       }
+      pending_dreams: {
+        Row: {
+          created_at: string
+          description: string
+          dream_id: string | null
+          emotion: string | null
+          error_message: string | null
+          face_ids: string[] | null
+          id: string
+          image_style: string | null
+          status: string
+          tags: string[] | null
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          dream_id?: string | null
+          emotion?: string | null
+          error_message?: string | null
+          face_ids?: string[] | null
+          id?: string
+          image_style?: string | null
+          status?: string
+          tags?: string[] | null
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          dream_id?: string | null
+          emotion?: string | null
+          error_message?: string | null
+          face_ids?: string[] | null
+          id?: string
+          image_style?: string | null
+          status?: string
+          tags?: string[] | null
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_dreams_dream_id_fkey"
+            columns: ["dream_id"]
+            isOneToOne: false
+            referencedRelation: "dreams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
