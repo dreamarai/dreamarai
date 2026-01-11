@@ -9,6 +9,7 @@ import { initializeIAP } from "@/lib/iap";
 import { initSentry, setUserContext, clearUserContext } from "@/lib/sentry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
+import { GlobalPendingDreamsIndicator } from "@/components/GlobalPendingDreamsIndicator";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
@@ -65,6 +66,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <GlobalPendingDreamsIndicator />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />

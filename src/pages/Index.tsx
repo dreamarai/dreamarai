@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { BookOpen, Map, Settings, Crown, Sparkles, Eye, TrendingUp, Brain, Film, Lock } from "lucide-react";
 import { HomeDashboard } from "@/components/dashboard/HomeDashboard";
 import { ProfileCompletionBanner } from "@/components/ProfileCompletionBanner";
-import { PendingDreamsBanner } from "@/components/PendingDreamsBanner";
+
 import logo from "@/assets/logo.png";
 import { Session } from "@supabase/supabase-js";
 import { shouldShowAds } from "@/lib/pricing";
@@ -212,9 +212,6 @@ const Index = () => {
               <Settings className="h-5 w-5" />
             </Button>
           </div>
-
-          {/* Pending Dreams Banner */}
-          <PendingDreamsBanner />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
             {features.map((feature, index) => {

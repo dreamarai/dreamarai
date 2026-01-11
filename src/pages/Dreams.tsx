@@ -8,7 +8,7 @@ import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
 import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { BannerAd } from "@/components/BannerAd";
-import { PendingDreamsBanner } from "@/components/PendingDreamsBanner";
+
 import { motion } from "framer-motion";
 import { ArrowLeft, Plus, Film, Play, Crown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -347,9 +347,6 @@ const Dreams = () => {
           </div>
 
           <h1 className="text-4xl font-bold mb-4">My Dream Journal</h1>
-
-          {/* Pending Dreams Banner */}
-          <PendingDreamsBanner />
 
           {/* Videos & Recaps Section */}
           {(weeklyRecaps.length > 0 || dreamsWithVideos.length > 0) && (
