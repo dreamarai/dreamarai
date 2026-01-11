@@ -123,6 +123,30 @@ export const usePendingDreams = () => {
     }
   }, [navigate, showDreamReadyNotification]);
 
+  // Listen for notification taps
+  useEffect(() => {
+    if (!isNative) return;
+
+    const setupNotificationListener = async () => {
+      try {
+        await LocalNotifications.addListener("localNotificationActionPerformed", (notification) => {
+          const type = notification.notification.extra?.type;
+          if (type === "dream_ready") {
+            navigate("/dreams");
+          }
+        });
+      } catch (error) {
+        console.log("Could not setup notification listener:", error);
+      }
+    };
+
+    setupNotificationListener();
+
+    return () => {
+      LocalNotifications.removeAllListeners();
+    };
+  }, [isNative, navigate]);
+
   // Subscribe to realtime updates
   useEffect(() => {
     const setupSubscription = async () => {
