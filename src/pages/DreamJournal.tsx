@@ -66,11 +66,13 @@ const DreamJournal = () => {
   const { isNative, isIOS } = usePlatform();
   const { trackDreamCreated, trackImageGenerated } = useDreamAnalytics();
   
-  // Check for pre-populated data from recreate
+  // Check for pre-populated data from recreate or retry
   const recreateData = location.state as {
     description?: string;
     emotion?: number;
     imageStyle?: "animated" | "cartoon" | "real";
+    selectedFaces?: string[];
+    retryFromFailed?: boolean;
   } | null;
   
   const [description, setDescription] = useState(recreateData?.description || "");
@@ -82,8 +84,8 @@ const DreamJournal = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [imageStyle, setImageStyle] = useState<"animated" | "cartoon" | "real">(recreateData?.imageStyle || "animated");
-  const [insertFace, setInsertFace] = useState(false);
-  const [selectedFaces, setSelectedFaces] = useState<string[]>([]);
+  const [insertFace, setInsertFace] = useState((recreateData?.selectedFaces?.length || 0) > 0);
+  const [selectedFaces, setSelectedFaces] = useState<string[]>(recreateData?.selectedFaces || []);
   const [userTier, setUserTier] = useState<"free" | "premium" | "ultra">("free");
   const [faceFeatureUnlocked, setFaceFeatureUnlocked] = useState(false);
   const [facePackExpiresAt, setFacePackExpiresAt] = useState<string | null>(null);
@@ -106,6 +108,14 @@ const DreamJournal = () => {
 
   useEffect(() => {
     checkUserTier();
+    
+    // Show toast if retrying from a failed dream
+    if (recreateData?.retryFromFailed) {
+      toast({
+        title: "Dream restored",
+        description: "Your inputs have been loaded. Try generating again!",
+      });
+    }
     
     // Restore pending dream data from sessionStorage (after returning from Stripe)
     const pendingDream = sessionStorage.getItem("pendingDream");
