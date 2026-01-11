@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
+import { useRef as useRefForTime } from "react";
 import { triggerPurchaseConfetti } from "@/lib/confetti";
 import {
   calculateWordCount,
@@ -64,7 +65,7 @@ const DreamJournal = () => {
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
-  const { trackDreamCreated, trackImageGenerated } = useDreamAnalytics();
+  const { trackDreamCreated, trackImageGenerated, trackGeneration, trackBoltOn } = useDreamAnalytics();
   
   // Check for pre-populated data from recreate or retry
   const recreateData = location.state as {
@@ -604,9 +605,17 @@ const DreamJournal = () => {
       return;
     }
 
+    const generationStartTime = Date.now();
+
     setGenerating(true);
     setGenerationComplete(false);
     setGenerationResult(null);
+    
+    // Track generation started
+    trackGeneration("started", "", {
+      hasFace: insertFace && selectedFaces.length > 0,
+      tier: userTier,
+    });
     
     // Show video ad for free users
     if (userTier === "free") {
@@ -763,6 +772,16 @@ const DreamJournal = () => {
       
       setGenerationResult(result);
       setGenerationComplete(true);
+
+      // Track generation completed
+      const generationDuration = Date.now() - generationStartTime;
+      if (data.dreamId) {
+        trackGeneration("completed", data.dreamId, {
+          hasFace: insertFace && selectedFaces.length > 0,
+          durationMs: generationDuration,
+          tier: userTier,
+        });
+      }
 
       // Track analytics
       if (data.dreamId) {
@@ -928,6 +947,7 @@ const DreamJournal = () => {
           adDurationSeconds={insertFace && selectedFaces.length > 0 ? 30 : 20}
           isGenerationComplete={generationComplete}
           hasFaceInsertion={insertFace && selectedFaces.length > 0}
+          tier={userTier}
         />
       )}
       

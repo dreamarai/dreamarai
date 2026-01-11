@@ -7,13 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical, BarChart3 } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
+import { AnalyticsDashboard } from "@/components/dashboard/AnalyticsDashboard";
 import { toast } from "sonner";
 import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import { useShareBonus } from "@/hooks/useShareBonus";
+import { hasDashboardAccess } from "@/lib/pricing";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -56,6 +58,8 @@ const Settings = () => {
   const currentTier = (profile?.subscription_tier || "free") as keyof typeof SUBSCRIPTION_TIERS;
   const tierConfig = SUBSCRIPTION_TIERS[currentTier];
   const isFreeUser = currentTier === "free";
+  const hasAnalytics = hasDashboardAccess(currentTier);
+  const [showAnalytics, setShowAnalytics] = useState(false);
   
   const tierColors = {
     free: "text-muted-foreground",
@@ -214,6 +218,38 @@ const Settings = () => {
                 </div>
               </div>
             </Card>
+
+            {/* Analytics Dashboard - Premium/Ultra only */}
+            {hasAnalytics && (
+              <Card className="p-6 bg-card/80 backdrop-blur-sm border-border">
+                <div 
+                  className="flex items-start gap-4 cursor-pointer"
+                  onClick={() => setShowAnalytics(!showAnalytics)}
+                >
+                  <BarChart3 className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
+                  <div className="flex-1">
+                    <h3 className="text-lg font-semibold mb-1">Analytics Dashboard</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Track ad performance, generation times & conversions
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="sm">
+                    {showAnalytics ? "Hide" : "Show"}
+                  </Button>
+                </div>
+                
+                {showAnalytics && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mt-4 pt-4 border-t border-border"
+                  >
+                    <AnalyticsDashboard dateRange={7} />
+                  </motion.div>
+                )}
+              </Card>
+            )}
 
             <Card className="p-6 bg-card/80 backdrop-blur-sm border-border">
               <div className="flex items-start gap-4 mb-4">
