@@ -138,7 +138,7 @@ serve(async (req) => {
     // Get user's profile and subscription tier
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, date_of_birth, hair_color, hair_length, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date, extra_images")
+      .select("subscription_tier, monthly_generations_used, monthly_reset_date, face_feature_unlocked, sex, ethnicity, date_of_birth, hair_color, hair_length, avatar_url, monthly_face_insertions_used, streak_face_insertions, daily_face_insertions_used, last_face_insertion_date, extra_images, monthly_share_bonus_images")
       .eq("id", userId)
       .single();
 
@@ -149,6 +149,8 @@ serve(async (req) => {
 
     const tier = profile.subscription_tier || "free";
     const extraImages = (profile.extra_images as number) || 0;
+    // Share bonus images earned by free tier users through sharing (2 per share, max 20/month)
+    const shareBonusImages = tier === "free" ? ((profile as any).monthly_share_bonus_images as number) || 0 : 0;
 
     // Define limits per tier (MONTHLY)
     const limits: Record<string, number> = {
@@ -174,14 +176,19 @@ serve(async (req) => {
       console.log("Normalized monthly_generations_used to tier limit");
     }
 
-    const totalAvailable = monthlyLimit + extraImages;
+    // Total available: monthly limit + share bonus images + purchased extra images
+    // Consumption order: monthly limit first, then share bonus, then purchased extras
+    const totalAvailable = monthlyLimit + shareBonusImages + extraImages;
+
+    console.log("Limit check - tier:", tier, "monthlyUsed:", monthlyUsed, "monthlyLimit:", monthlyLimit, 
+                "shareBonusImages:", shareBonusImages, "extraImages:", extraImages, "totalAvailable:", totalAvailable);
 
     // Check generation limits (except for ultra)
     if (tier !== "ultra" && monthlyUsed >= totalAvailable) {
       return new Response(
         JSON.stringify({
           error: "Generation limit reached",
-          message: `You've used all your images. Purchase more to continue generating!`,
+          message: `You've used all your images. Purchase more or share to earn bonus images!`,
         }),
         {
           status: 429,
@@ -190,8 +197,10 @@ serve(async (req) => {
       );
     }
 
-    // Deduct from extra_images if over monthly limit
-    const useExtraImage = tier !== "ultra" && monthlyUsed >= monthlyLimit && extraImages > 0;
+    // Determine which pool to deduct from (in order: monthly, share bonus, purchased)
+    // If over monthly limit, use share bonus first, then purchased extras
+    const useShareBonus = tier !== "ultra" && monthlyUsed >= monthlyLimit && shareBonusImages > 0;
+    const useExtraImage = tier !== "ultra" && monthlyUsed >= monthlyLimit && !useShareBonus && extraImages > 0;
 
     // Build the dream image prompt based on style and emotion
     const emotionDescriptors: Record<string, string> = {
@@ -585,8 +594,16 @@ Both requirements are equally important - do not sacrifice style for face accura
     }
 
     // Only increment generation count AFTER successful upload
-    // If using extra images (over monthly limit), deduct from extra_images instead
-    if (useExtraImage) {
+    // Deduction order: monthly limit first, then share bonus, then purchased extras
+    if (useShareBonus) {
+      await supabase
+        .from("profiles")
+        .update({
+          monthly_share_bonus_images: Math.max(0, shareBonusImages - 1),
+        })
+        .eq("id", userId);
+      console.log("Deducted 1 from monthly_share_bonus_images");
+    } else if (useExtraImage) {
       await supabase
         .from("profiles")
         .update({
@@ -603,11 +620,14 @@ Both requirements are equally important - do not sacrifice style for face accura
           monthly_generations_used: nextMonthlyUsed,
         })
         .eq("id", userId);
+      console.log("Incremented monthly_generations_used to", nextMonthlyUsed);
     }
 
-    const newMonthlyUsed = useExtraImage ? monthlyUsed : Math.min(monthlyLimit, monthlyUsed + 1);
+    // Calculate remaining generations for response
+    const newMonthlyUsed = (useShareBonus || useExtraImage) ? monthlyUsed : Math.min(monthlyLimit, monthlyUsed + 1);
+    const newShareBonusImages = useShareBonus ? shareBonusImages - 1 : shareBonusImages;
     const newExtraImages = useExtraImage ? extraImages - 1 : extraImages;
-    const generationsRemaining = Math.max(0, (monthlyLimit - newMonthlyUsed) + newExtraImages);
+    const generationsRemaining = Math.max(0, (monthlyLimit - newMonthlyUsed) + newShareBonusImages + newExtraImages);
 
     return new Response(
       JSON.stringify({
