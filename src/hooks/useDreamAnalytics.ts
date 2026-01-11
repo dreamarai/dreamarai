@@ -22,7 +22,15 @@ type EventType =
   | 'error_occurred'
   | 'purchase_started'
   | 'purchase_completed'
-  | 'purchase_failed';
+  | 'purchase_failed'
+  | 'ad_started'
+  | 'ad_completed'
+  | 'ad_skipped'
+  | 'ad_closed_early'
+  | 'generation_started'
+  | 'generation_completed'
+  | 'bolt_on_viewed'
+  | 'bolt_on_purchased';
 
 interface EventData {
   [key: string]: string | number | boolean | null | undefined;
@@ -125,6 +133,44 @@ export const useDreamAnalytics = () => {
     return trackEvent(eventType, undefined, { productId, errorMessage });
   }, [trackEvent]);
 
+  const trackAdEvent = useCallback((
+    status: 'started' | 'completed' | 'skipped' | 'closed_early',
+    data: {
+      adDuration?: number;
+      watchTimeSeconds?: number;
+      hasFaceInsertion?: boolean;
+      tier?: string;
+    }
+  ) => {
+    const eventType = `ad_${status}` as EventType;
+    return trackEvent(eventType, undefined, data);
+  }, [trackEvent]);
+
+  const trackGeneration = useCallback((
+    status: 'started' | 'completed',
+    dreamId: string,
+    data: {
+      hasFace?: boolean;
+      durationMs?: number;
+      tier?: string;
+    }
+  ) => {
+    const eventType = `generation_${status}` as EventType;
+    return trackEvent(eventType, dreamId, data);
+  }, [trackEvent]);
+
+  const trackBoltOn = useCallback((
+    status: 'viewed' | 'purchased',
+    data: {
+      productType: string;
+      price?: number;
+      tier?: string;
+    }
+  ) => {
+    const eventType = `bolt_on_${status}` as EventType;
+    return trackEvent(eventType, undefined, data);
+  }, [trackEvent]);
+
   return {
     trackEvent,
     trackDreamCreated,
@@ -136,6 +182,9 @@ export const useDreamAnalytics = () => {
     trackScreenView,
     trackAppLifecycle,
     trackError,
-    trackPurchase
+    trackPurchase,
+    trackAdEvent,
+    trackGeneration,
+    trackBoltOn
   };
 };

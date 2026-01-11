@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Play, Volume2, VolumeX, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
+import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
 
 interface VideoAdOverlayProps {
   onAdComplete: () => void;
@@ -8,6 +9,7 @@ interface VideoAdOverlayProps {
   adDurationSeconds?: number;
   isGenerationComplete?: boolean;
   hasFaceInsertion?: boolean;
+  tier?: string;
 }
 
 // Placeholder video URLs - replace with actual rewarded video ad network
@@ -39,19 +41,33 @@ export const VideoAdOverlay = ({
   adDurationSeconds = 20,
   isGenerationComplete = false,
   hasFaceInsertion = false,
+  tier = "free",
 }: VideoAdOverlayProps) => {
   const [phase, setPhase] = useState<"intro" | "playing" | "complete">("intro");
   const [timeRemaining, setTimeRemaining] = useState(adDurationSeconds);
   const [isMuted, setIsMuted] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [adTracked, setAdTracked] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const introTimerRef = useRef<NodeJS.Timeout | null>(null);
   const elapsedTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const adStartTimeRef = useRef<number>(Date.now());
+
+  const { trackAdEvent } = useDreamAnalytics();
 
   const randomVideo = useRef(SAMPLE_AD_VIDEOS[Math.floor(Math.random() * SAMPLE_AD_VIDEOS.length)]);
   const generationSteps = hasFaceInsertion ? GENERATION_STEPS_WITH_FACE : GENERATION_STEPS;
+
+  // Track ad started on mount
+  useEffect(() => {
+    trackAdEvent("started", {
+      adDuration: adDurationSeconds,
+      hasFaceInsertion,
+      tier,
+    });
+  }, []);
 
   // Get current generation step based on elapsed time
   const getCurrentStep = () => {
@@ -112,6 +128,18 @@ export const VideoAdOverlay = ({
   // Phase 3: When complete AND generation is done, call onAdComplete
   // Add safety timeout to prevent infinite waiting
   useEffect(() => {
+    // Track ad completion when phase becomes complete
+    if (phase === "complete" && !adTracked) {
+      const watchTimeSeconds = Math.round((Date.now() - adStartTimeRef.current) / 1000);
+      trackAdEvent("completed", {
+        adDuration: adDurationSeconds,
+        watchTimeSeconds,
+        hasFaceInsertion,
+        tier,
+      });
+      setAdTracked(true);
+    }
+
     if (phase === "complete" && isGenerationComplete) {
       onAdComplete();
     }
@@ -124,7 +152,7 @@ export const VideoAdOverlay = ({
       }, 90000);
       return () => clearTimeout(safetyTimer);
     }
-  }, [phase, isGenerationComplete, onAdComplete]);
+  }, [phase, isGenerationComplete, onAdComplete, adTracked, trackAdEvent, adDurationSeconds, hasFaceInsertion, tier]);
 
   const toggleMute = () => {
     if (videoRef.current) {
