@@ -275,6 +275,10 @@ const DreamDetail = () => {
 
   const handleDelete = async () => {
     try {
+      // First delete any pending_dreams that reference this dream
+      await supabase.from("pending_dreams").delete().eq("dream_id", id);
+      
+      // Then delete the dream itself
       const { error } = await supabase.from("dreams").delete().eq("id", id);
 
       if (error) throw error;
