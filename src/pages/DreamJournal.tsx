@@ -925,8 +925,9 @@ const DreamJournal = () => {
       {showVideoAd && userTier === "free" && (
         <VideoAdOverlay 
           onAdComplete={handleAdComplete}
-          adDurationSeconds={15}
+          adDurationSeconds={insertFace && selectedFaces.length > 0 ? 30 : 20}
           isGenerationComplete={generationComplete}
+          hasFaceInsertion={insertFace && selectedFaces.length > 0}
         />
       )}
       
