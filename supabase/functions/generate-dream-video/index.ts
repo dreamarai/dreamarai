@@ -50,12 +50,14 @@ async function downloadAndStoreVideo(
 }
 
 // Generate video using Kling v2.1 Standard - 720p, 5s or 10s duration
+// Includes automatic retry logic with exponential backoff
 async function generateWithReplicate(
   imageUrl: string,
   prompt: string,
   videoLength: number,
   apiKey: string,
-  tier: string
+  tier: string,
+  maxRetries: number = 3
 ): Promise<string> {
   console.log("Replicate: Starting Kling v2.1 Standard generation for tier:", tier, "requested length:", videoLength, "seconds");
   
@@ -64,43 +66,65 @@ async function generateWithReplicate(
   const videoPrompt = `Cinematic dream visualization: ${prompt}. Flowing, dynamic movement with surreal, ethereal quality. Smooth camera motion and subject animation.`;
   
   // Kling v2.1 supports 5s or 10s duration at 720p (standard) or 1080p (pro)
-  // Pricing: Standard (720p) = $0.05/sec, so 5s = $0.25, 10s = $0.50
-  const duration = videoLength >= 8 ? 10 : 5; // Use 10s for requests >= 8s, otherwise 5s
+  const duration = videoLength >= 8 ? 10 : 5;
   
-  console.log("Replicate: Running Kling v2.1 Standard model with duration:", duration, "s, prompt:", videoPrompt.substring(0, 100));
+  let lastError: Error | null = null;
   
-  // Use Kling v2.1 image-to-video model (standard mode = 720p, 24fps)
-  const output = await replicate.run(
-    "kwaivgi/kling-v2.1",
-    {
-      input: {
-        start_image: imageUrl,
-        prompt: videoPrompt,
-        duration: duration, // 5 or 10 seconds
-        mode: "standard", // 720p resolution
-        negative_prompt: "blurry, low quality, distorted, ugly, deformed",
-      }
-    }
-  );
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      console.log(`Replicate: Attempt ${attempt}/${maxRetries} - Running Kling v2.1 Standard model with duration: ${duration}s`);
+      
+      const output = await replicate.run(
+        "kwaivgi/kling-v2.1",
+        {
+          input: {
+            start_image: imageUrl,
+            prompt: videoPrompt,
+            duration: duration,
+            mode: "standard",
+            negative_prompt: "blurry, low quality, distorted, ugly, deformed",
+          }
+        }
+      );
 
-  console.log("Replicate output:", JSON.stringify(output));
-  
-  // Output is typically a URL string or FileOutput object
-  if (typeof output === 'string') {
-    return output;
-  } else if (Array.isArray(output) && output.length > 0) {
-    return typeof output[0] === 'string' ? output[0] : output[0].url?.() || String(output[0]);
-  } else if (output && typeof output === 'object') {
-    // Kling returns a FileOutput object with url() method
-    if ('url' in output && typeof (output as any).url === 'function') {
-      return (output as any).url();
-    }
-    if ('output' in output) {
-      return (output as any).output;
+      console.log("Replicate output:", JSON.stringify(output));
+      
+      // Extract URL from various response formats
+      let videoUrl: string | null = null;
+      
+      if (typeof output === 'string') {
+        videoUrl = output;
+      } else if (Array.isArray(output) && output.length > 0) {
+        videoUrl = typeof output[0] === 'string' ? output[0] : output[0].url?.() || String(output[0]);
+      } else if (output && typeof output === 'object') {
+        if ('url' in output && typeof (output as any).url === 'function') {
+          videoUrl = (output as any).url();
+        } else if ('output' in output) {
+          videoUrl = (output as any).output;
+        }
+      }
+      
+      if (videoUrl) {
+        console.log(`Replicate: Success on attempt ${attempt}/${maxRetries}`);
+        return videoUrl;
+      }
+      
+      throw new Error("No video URL in Replicate response");
+      
+    } catch (error) {
+      lastError = error as Error;
+      console.error(`Replicate: Attempt ${attempt}/${maxRetries} failed:`, error);
+      
+      if (attempt < maxRetries) {
+        // Exponential backoff: 5s, 10s, 20s
+        const waitTime = 5000 * Math.pow(2, attempt - 1);
+        console.log(`Replicate: Waiting ${waitTime / 1000}s before retry...`);
+        await new Promise(resolve => setTimeout(resolve, waitTime));
+      }
     }
   }
   
-  throw new Error("No video URL in Replicate response");
+  throw new Error(`Kling video generation failed after ${maxRetries} attempts: ${lastError?.message || 'Unknown error'}`);
 }
 
 // Background task to generate video and update dream
