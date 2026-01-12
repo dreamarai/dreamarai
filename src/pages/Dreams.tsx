@@ -36,6 +36,8 @@ interface WeeklyRecap {
   status: string;
   week_start: string;
   created_at: string;
+  dream_ids: string[];
+  thumbnail_url?: string; // Fetched separately from first dream
 }
 
 const DREAMS_PER_PAGE = 18;
@@ -102,7 +104,36 @@ const Dreams = () => {
         .limit(10);
 
       if (error) throw error;
-      setWeeklyRecaps((data as WeeklyRecap[]) || []);
+      
+      const recaps = (data as WeeklyRecap[]) || [];
+      
+      // Fetch thumbnails from first dream of each recap
+      if (recaps.length > 0) {
+        const allDreamIds = recaps.flatMap(r => r.dream_ids?.[0] ? [r.dream_ids[0]] : []);
+        
+        if (allDreamIds.length > 0) {
+          const { data: dreamData } = await supabase
+            .from("dreams")
+            .select("id, ai_image_url")
+            .in("id", allDreamIds);
+          
+          const thumbnailMap: Record<string, string> = {};
+          (dreamData || []).forEach(d => {
+            if (d.ai_image_url) {
+              thumbnailMap[d.id] = d.ai_image_url;
+            }
+          });
+          
+          // Attach thumbnail to each recap
+          recaps.forEach(recap => {
+            if (recap.dream_ids?.[0]) {
+              recap.thumbnail_url = thumbnailMap[recap.dream_ids[0]];
+            }
+          });
+        }
+      }
+      
+      setWeeklyRecaps(recaps);
     } catch (error) {
       console.error("Error fetching weekly recaps:", error);
     }
@@ -373,8 +404,18 @@ const Dreams = () => {
                       onClick={() => navigate("/dreamflix")}
                     >
                       <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
-                        <div className="relative aspect-video flex items-center justify-center">
-                          <Film className="h-8 w-8 text-primary/50" />
+                        <div className="relative aspect-video">
+                          {recap.thumbnail_url ? (
+                            <img 
+                              src={recap.thumbnail_url} 
+                              alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                              <Film className="h-8 w-8 text-primary/50" />
+                            </div>
+                          )}
                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
                               <Play className="h-4 w-4 text-white fill-white" />
