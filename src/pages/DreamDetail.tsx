@@ -13,6 +13,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { purchaseProduct, IAP_PRODUCTS } from "@/lib/iap";
 import { BOLT_ONS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
+import { BannerAd } from "@/components/BannerAd";
 import { createStoriesImage, getStoriesBase64 } from "@/lib/storiesFormat";
 import { triggerPurchaseConfetti } from "@/lib/confetti";
 import { Filesystem, Directory } from "@capacitor/filesystem";
@@ -494,6 +495,11 @@ const DreamDetail = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
+          {/* Banner ad for free users - top of page */}
+          {tier === "free" && (
+            <BannerAd adSlot="dream-detail-top" className="mb-4" />
+          )}
+
           <Button variant="ghost" onClick={() => {
             const from = searchParams.get("from");
             navigate(from === "dreamflix" ? "/dreamflix" : "/dreams");

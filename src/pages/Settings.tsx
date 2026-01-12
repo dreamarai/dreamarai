@@ -12,6 +12,7 @@ import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
 import { AnalyticsDashboard } from "@/components/dashboard/AnalyticsDashboard";
+import { BannerAd } from "@/components/BannerAd";
 import { toast } from "sonner";
 import { SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import { useShareBonus } from "@/hooks/useShareBonus";
@@ -84,6 +85,11 @@ const Settings = () => {
           </Button>
 
           <h1 className="text-3xl font-bold mb-6">Settings</h1>
+
+          {/* Banner ad for free users - top of settings */}
+          {isFreeUser && (
+            <BannerAd adSlot="settings-top" className="mb-6" />
+          )}
 
           {!loading && profile && (
             <>
