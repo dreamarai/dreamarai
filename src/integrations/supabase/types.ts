@@ -680,6 +680,29 @@ export type Database = {
       }
     }
     Functions: {
+      get_anonymized_dream_insights: {
+        Args: never
+        Returns: {
+          age_group: string
+          country: string
+          day_of_week: number
+          dream_type: string[]
+          emotion: string
+          emotional_intensity: number
+          ethnicity: string
+          hour_logged: number
+          is_recurring: boolean
+          month: string
+          mood: string
+          recall_clarity: number
+          sentiment_score: number
+          sex: string
+          sleep_quality: number
+          tags: string[]
+          vividness: number
+          word_count: number
+        }[]
+      }
       get_dream_country_stats: {
         Args: never
         Returns: {
