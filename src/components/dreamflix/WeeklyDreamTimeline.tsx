@@ -352,28 +352,38 @@ export const WeeklyDreamTimeline = ({
           {weeks.map((week, index) => {
             const isCurrentWeek = index === 0;
             const hasDreams = week.dreams.length > 0;
-            const hasCompletedRecap = week.recap?.status === "completed";
+            const recapCompleted = week.recap?.status === "completed";
             const weekKey = format(week.weekStart, "yyyy-MM-dd");
             const isGenerating = generatingWeek === weekKey || week.recap?.status === "processing";
             
-            // For completed recaps, use dreams from the recap's dream_ids; otherwise use calendar week dreams
+            // For completed recaps, use dreams from the recap's dream_ids, BUT only if they truly belong to this week.
+            // (Defensive: prevents a bad recap record from showing an old dream/video as the "current week" thumbnail.)
             const recapDreamIds = week.recap?.dream_ids || [];
-            const recapDreams = hasCompletedRecap && recapDreamIds.length > 0
+            const recapDreamsRaw = recapCompleted && recapDreamIds.length > 0
               ? dreams.filter(d => recapDreamIds.includes(d.id))
-              : week.dreams;
+              : [];
+            const nextWeekKey = format(addDays(week.weekStart, 7), "yyyy-MM-dd");
+            const recapDreams = recapDreamsRaw.length > 0
+              ? recapDreamsRaw.filter((d) => {
+                  const day = d.created_at.slice(0, 10);
+                  return day >= weekKey && day < nextWeekKey;
+                })
+              : [];
+            const recapIsValid = recapCompleted && recapDreamIds.length > 0 && recapDreams.length > 0;
+            const recapDreamsSafe = recapIsValid ? recapDreams : week.dreams;
             
             // Sort by created_at descending to get the LATEST dream's image as thumbnail
             const sortedWeekDreams = [...week.dreams].sort((a, b) => 
               new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
             );
-            const sortedRecapDreams = [...recapDreams].sort((a, b) => 
+            const sortedRecapDreams = [...recapDreamsSafe].sort((a, b) => 
               new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
             );
             
             const thumbnail = sortedRecapDreams.find((d) => d.ai_image_url)?.ai_image_url 
               || sortedWeekDreams.find((d) => d.ai_image_url)?.ai_image_url;
             const dreamsWithImages = week.dreams.filter((d) => d.ai_image_url).length;
-            const canGenerate = isUltra && dreamsWithImages >= 3 && !hasCompletedRecap && !isGenerating;
+            const canGenerate = isUltra && dreamsWithImages >= 3 && !recapIsValid && !isGenerating;
             const isSelecting = selectingWeek === weekKey;
 
             return (
@@ -394,10 +404,10 @@ export const WeeklyDreamTimeline = ({
                 >
                   {/* Week Visual */}
                   <div className="relative aspect-video">
-                    {hasCompletedRecap ? (
+                    {recapIsValid ? (
                       <div
                         className="w-full h-full cursor-pointer group"
-                        onClick={() => week.recap && onWatchRecap(week.recap)}
+                        onClick={() => week.recap && recapIsValid && onWatchRecap(week.recap)}
                       >
                         {thumbnail ? (
                           <img

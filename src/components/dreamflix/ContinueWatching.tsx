@@ -25,6 +25,7 @@ interface WeeklyRecap {
   status: string;
   week_start: string;
   created_at: string;
+  dream_ids?: string[];
 }
 
 interface ContinueWatchingProps {
@@ -45,7 +46,31 @@ export const ContinueWatching = ({
   const navigate = useNavigate();
   const recentDreams = dreams.slice(0, 5);
   const latestDream = dreams[0];
-  const latestRecap = weeklyRecaps.find(r => r.status === "completed");
+
+  const isRecapValidForWeek = (recap: WeeklyRecap) => {
+    const ids = recap.dream_ids;
+    if (!ids || ids.length === 0) return true; // can't validate
+
+    const weekStart = recap.week_start.slice(0, 10);
+    const weekStartDate = new Date(`${weekStart}T00:00:00.000Z`);
+    const weekEndDate = new Date(weekStartDate);
+    weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 7);
+    const weekEnd = weekEndDate.toISOString().slice(0, 10);
+
+    const byId = new Map(dreams.map((d) => [d.id, d] as const));
+    const recapDreams = ids.map((id) => byId.get(id)).filter(Boolean) as Dream[];
+    if (recapDreams.length === 0) return false;
+
+    return recapDreams.every((d) => {
+      const day = d.created_at.slice(0, 10);
+      return day >= weekStart && day < weekEnd;
+    });
+  };
+
+  const latestRecap = [...weeklyRecaps]
+    .filter((r) => r.status === "completed")
+    .sort((a, b) => (b.week_start.slice(0, 10)).localeCompare(a.week_start.slice(0, 10)))
+    .find(isRecapValidForWeek);
 
   if (dreams.length === 0) {
     return (
