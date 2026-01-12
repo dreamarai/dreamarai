@@ -124,7 +124,28 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setFaces(data || []);
+      
+      // Generate signed URLs for each face (bucket is now private)
+      const facesWithSignedUrls = await Promise.all(
+        (data || []).map(async (face) => {
+          // Extract file path from the stored URL
+          const urlParts = face.face_image_url.split("/face-images/");
+          if (urlParts.length === 2) {
+            const filePath = urlParts[1];
+            const { data: signedData } = await supabase.storage
+              .from("face-images")
+              .createSignedUrl(filePath, 3600); // 1 hour expiry
+            
+            return {
+              ...face,
+              face_image_url: signedData?.signedUrl || face.face_image_url,
+            };
+          }
+          return face;
+        })
+      );
+      
+      setFaces(facesWithSignedUrls);
     } catch (error: any) {
       console.error("Error fetching faces:", error);
     } finally {
@@ -185,8 +206,8 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       // Create cropped image
       const croppedBlob = await createCroppedImage(imageToCrop, croppedAreaPixels);
 
-      // Upload to storage as PNG for better face quality
-      const fileName = `${user.id}/${Date.now()}.png`;
+      // Upload to storage as PNG for better face quality with randomized filename
+      const fileName = `${user.id}/${crypto.randomUUID()}.png`;
       const { error: uploadError } = await supabase.storage
         .from("face-images")
         .upload(fileName, croppedBlob, {
@@ -196,17 +217,16 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
-      const { data: { publicUrl } } = supabase.storage
-        .from("face-images")
-        .getPublicUrl(fileName);
+      // Store the file path reference (bucket is private, we'll use signed URLs to display)
+      // Store a reference URL that we can parse to get the file path for signed URLs
+      const storageUrl = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/face-images/${fileName}`;
 
-      // Save to database
+      // Save to database with reference path
       const { error: dbError } = await supabase
         .from("user_faces")
         .insert({
           user_id: user.id,
-          face_image_url: publicUrl,
+          face_image_url: storageUrl,
           face_name: null,
         });
 

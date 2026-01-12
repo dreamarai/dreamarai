@@ -376,10 +376,61 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Parse request body
-    const { userId, weekStart: requestedWeekStart } = await req.json().catch(() => ({ userId: null, weekStart: null }));
+    const body = await req.json().catch(() => ({}));
+    const { userId, weekStart: requestedWeekStart, cronSecret } = body;
+    
+    // Security: Require authentication or cron secret for batch mode
+    // Single user requests (userId provided) require valid auth token
+    // Batch mode (no userId) requires cron secret for scheduled jobs
+    const authHeader = req.headers.get("Authorization");
+    
+    if (userId) {
+      // For single-user mode, verify the user is authenticated and requesting their own recap
+      if (!authHeader?.startsWith("Bearer ")) {
+        return new Response(
+          JSON.stringify({ error: "Authentication required" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      // Verify the token and check if user is requesting their own data
+      const userSupabase = createClient(supabaseUrl, supabaseAnonKey, {
+        global: { headers: { Authorization: authHeader } }
+      });
+      
+      const { data: userData, error: userError } = await userSupabase.auth.getUser();
+      
+      if (userError || !userData?.user) {
+        return new Response(
+          JSON.stringify({ error: "Invalid authentication" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      const authenticatedUserId = userData.user.id;
+      
+      // Users can only generate recaps for themselves
+      if (userId !== authenticatedUserId) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized: Cannot generate recap for another user" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    } else {
+      // For batch mode (scheduled cron jobs), require cron secret
+      const expectedCronSecret = Deno.env.get("CRON_SECRET");
+      if (!expectedCronSecret || cronSecret !== expectedCronSecret) {
+        console.log("Batch mode requires valid CRON_SECRET");
+        return new Response(
+          JSON.stringify({ error: "Unauthorized: Invalid or missing cron secret for batch mode" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
 
     // Calculate week start - use provided weekStart or default to current week (Monday)
     let weekStartStr: string;
