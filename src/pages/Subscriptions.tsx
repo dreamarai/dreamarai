@@ -39,7 +39,7 @@ const Subscriptions = () => {
   const [subscriptionEndDate, setSubscriptionEndDate] = useState<string | null>(null);
   const [scheduledTier, setScheduledTier] = useState<string | null>(null);
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
-  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("annual");
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("monthly");
   const [showImagePackModal, setShowImagePackModal] = useState(false);
   const [facePackExpiresAt, setFacePackExpiresAt] = useState<string | null>(null);
   const [purchasingFacePack, setPurchasingFacePack] = useState(false);
