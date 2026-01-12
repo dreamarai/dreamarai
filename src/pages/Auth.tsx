@@ -11,6 +11,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { loginRevenueCat } from "@/lib/iap";
 import { Eye, EyeOff, UserPlus, LogIn, ArrowLeft } from "lucide-react";
 import PasswordStrengthMeter from "@/components/PasswordStrengthMeter";
+import { CloudEyeLogo } from "@/components/CloudEyeLogo";
 
 type AuthMode = "signin" | "signup" | "forgot";
 
@@ -163,6 +164,7 @@ const Auth = () => {
               </button>
 
               <div className="text-center mb-6">
+                <CloudEyeLogo size="lg" className="mx-auto mb-4" />
                 <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
                   dreamarAI
                 </h1>
@@ -223,6 +225,7 @@ const Auth = () => {
               </div>
 
               <div className="text-center mb-6">
+                <CloudEyeLogo size="lg" className="mx-auto mb-4" />
                 <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent mb-2">
                   dreamarAI
                 </h1>
