@@ -680,6 +680,7 @@ export type Database = {
       }
     }
     Functions: {
+      can_access_research_data: { Args: never; Returns: boolean }
       get_anonymized_dream_insights: {
         Args: never
         Returns: {
