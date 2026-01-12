@@ -2,6 +2,9 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import Replicate from "https://esm.sh/replicate@0.25.2";
 
+// Declare EdgeRuntime for Supabase edge environment
+declare const EdgeRuntime: { waitUntil: (promise: Promise<unknown>) => void } | undefined;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -91,8 +94,8 @@ async function generateVoiceover(text: string): Promise<ArrayBuffer> {
   return await response.arrayBuffer();
 }
 
-// Generate video using Replicate minimax
-async function generateVideo(imageUrl: string, prompt: string): Promise<string> {
+// Generate video using Replicate minimax with timeout and retry
+async function generateVideo(imageUrl: string, prompt: string, retries = 2): Promise<string> {
   const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
   if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
 
@@ -100,18 +103,33 @@ async function generateVideo(imageUrl: string, prompt: string): Promise<string> 
 
   const replicate = new Replicate({ auth: REPLICATE_API_KEY });
 
-  const output = await replicate.run(
-    "minimax/video-01",
-    {
-      input: {
-        prompt: prompt,
-        first_frame_image: imageUrl,
-      },
-    }
-  ) as string;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      console.log(`Video generation attempt ${attempt}/${retries}`);
+      
+      const output = await replicate.run(
+        "minimax/video-01",
+        {
+          input: {
+            prompt: prompt,
+            first_frame_image: imageUrl,
+          },
+        }
+      ) as string;
 
-  console.log("Video generated:", output);
-  return output;
+      console.log("Video generated:", output);
+      return output;
+    } catch (error) {
+      console.error(`Video generation attempt ${attempt} failed:`, error);
+      if (attempt === retries) {
+        throw error;
+      }
+      // Wait 5 seconds before retry
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  }
+
+  throw new Error("Video generation failed after all retries");
 }
 
 // Download and store video to Supabase Storage
@@ -230,25 +248,37 @@ function findRelatedDreams(
     .map(s => s.dream);
 }
 
-// Process a single user's weekly recap
+// Process a single user's weekly recap - runs as background task
 async function processUserRecap(
   supabase: any,
   userId: string,
   weekStart: string
-): Promise<void> {
+): Promise<{ status: string; message: string }> {
   console.log(`Processing recap for user ${userId}`);
 
   // Check if recap already exists for this week
   const { data: existingRecap } = await supabase
     .from("weekly_recaps")
-    .select("id")
+    .select("id, status")
     .eq("user_id", userId)
     .eq("week_start", weekStart)
     .single();
 
   if (existingRecap) {
-    console.log(`Recap already exists for user ${userId} week ${weekStart}`);
-    return;
+    // If it's already processing or completed, don't restart
+    if (existingRecap.status === "processing") {
+      console.log(`Recap already processing for user ${userId} week ${weekStart}`);
+      return { status: "processing", message: "Recap generation already in progress" };
+    }
+    if (existingRecap.status === "completed") {
+      console.log(`Recap already exists for user ${userId} week ${weekStart}`);
+      return { status: "exists", message: "Recap already generated" };
+    }
+    // If failed, delete and retry
+    if (existingRecap.status === "failed") {
+      await supabase.from("weekly_recaps").delete().eq("id", existingRecap.id);
+      console.log(`Deleted failed recap to retry for user ${userId}`);
+    }
   }
 
   // Fetch user's dreams (all time for finding patterns)
@@ -261,7 +291,7 @@ async function processUserRecap(
 
   if (dreamsError) {
     console.error("Error fetching dreams:", dreamsError);
-    return;
+    return { status: "error", message: "Failed to fetch dreams" };
   }
 
   if (!allDreams || allDreams.length < 3) {
@@ -274,7 +304,7 @@ async function processUserRecap(
       dream_ids: [],
       narrative: "Not enough dreams to create a movie. Keep dreaming!",
     });
-    return;
+    return { status: "insufficient_dreams", message: "Not enough dreams" };
   }
 
   // Find related dreams from this specific week
@@ -289,7 +319,7 @@ async function processUserRecap(
       dream_ids: [],
       narrative: "Not enough dreams to create a movie. Keep dreaming!",
     });
-    return;
+    return { status: "insufficient_dreams", message: "Not enough dreams this week" };
   }
 
   // Find a dream with an image to use as base
@@ -303,7 +333,7 @@ async function processUserRecap(
       dream_ids: selectedDreams.map(d => d.id),
       narrative: "Your dreams need images first. Generate some dream visuals!",
     });
-    return;
+    return { status: "no_images", message: "No dream images available" };
   }
 
   // Create pending recap record
@@ -320,22 +350,32 @@ async function processUserRecap(
 
   if (insertError || !recapRecord) {
     console.error("Error creating recap record:", insertError);
-    return;
+    return { status: "error", message: "Failed to create recap record" };
   }
 
+  // Run the heavy video generation work
   try {
-    // 1. Generate narrative script
+    // 1. Generate narrative script (fast - ~2 seconds)
     console.log("Generating narrative...");
     const narrative = await generateNarrativeScript(selectedDreams);
     console.log("Narrative:", narrative);
 
-    // 2. Generate voiceover
+    // 2. Generate voiceover (fast - ~3 seconds)
     console.log("Generating voiceover...");
     const audioBuffer = await generateVoiceover(narrative);
     const audioPath = `recaps/${userId}/${recapRecord.id}.mp3`;
     const audioUrl = await storeAudio(supabase, audioBuffer, audioPath);
 
-    // 3. Generate video
+    // Update with audio first so user can see progress
+    await supabase
+      .from("weekly_recaps")
+      .update({
+        audio_url: audioUrl,
+        narrative: narrative,
+      })
+      .eq("id", recapRecord.id);
+
+    // 3. Generate video (slow - ~2 minutes, with retries)
     console.log("Generating video...");
     const videoPrompt = `Cinematic dream sequence: ${selectedDreams.map(d => d.title).join(", ")}. Ethereal, mysterious, flowing transitions, dreamlike atmosphere.`;
     const tempVideoUrl = await generateVideo(baseDream.ai_image_url, videoPrompt);
@@ -344,18 +384,17 @@ async function processUserRecap(
     const videoPath = `recaps/${userId}/${recapRecord.id}.mp4`;
     const videoUrl = await storeMedia(supabase, tempVideoUrl, "dream-videos", videoPath);
 
-    // 5. Update recap record
+    // 5. Update recap record as completed
     await supabase
       .from("weekly_recaps")
       .update({
         video_url: videoUrl,
-        audio_url: audioUrl,
-        narrative: narrative,
         status: "completed",
       })
       .eq("id", recapRecord.id);
 
     console.log(`Recap completed for user ${userId}`);
+    return { status: "completed", message: "Recap generated successfully" };
   } catch (error) {
     console.error(`Error generating recap for user ${userId}:`, error);
     await supabase
@@ -365,6 +404,7 @@ async function processUserRecap(
         narrative: `Generation failed: ${error instanceof Error ? error.message : "Unknown error"}`,
       })
       .eq("id", recapRecord.id);
+    return { status: "failed", message: error instanceof Error ? error.message : "Unknown error" };
   }
 }
 
@@ -381,15 +421,13 @@ serve(async (req) => {
 
     // Parse request body
     const body = await req.json().catch(() => ({}));
-    const { userId, weekStart: requestedWeekStart, cronSecret } = body;
+    const { userId, weekStart: requestedWeekStart, cronSecret, background } = body;
     
     // Security: Require authentication or cron secret for batch mode
-    // Single user requests (userId provided) require valid auth token
-    // Batch mode (no userId) requires cron secret for scheduled jobs
     const authHeader = req.headers.get("Authorization");
     
     if (userId) {
-      // For single-user mode, verify the user is authenticated and requesting their own recap
+      // For single-user mode, verify the user is authenticated
       if (!authHeader?.startsWith("Bearer ")) {
         return new Response(
           JSON.stringify({ error: "Authentication required" }),
@@ -397,14 +435,12 @@ serve(async (req) => {
         );
       }
       
-      // Verify the token and check if user is requesting their own data
       const token = authHeader.replace("Bearer ", "");
       const userSupabase = createClient(supabaseUrl, supabaseAnonKey, {
         global: { headers: { Authorization: authHeader } },
         auth: { persistSession: false },
       });
 
-      // In Deno/Edge there is no session storage, so pass the JWT explicitly
       const { data: userData, error: userError } = await userSupabase.auth.getUser(token);
 
       if (userError || !userData?.user) {
@@ -436,34 +472,54 @@ serve(async (req) => {
       }
     }
 
-    // Calculate week start - use provided weekStart or default to current week (Monday)
+    // Calculate week start - use provided weekStart or default to PREVIOUS week (for Monday morning generation)
     let weekStartStr: string;
     if (requestedWeekStart) {
-      // Use the provided week start date (normalize to YYYY-MM-DD)
       weekStartStr = String(requestedWeekStart).slice(0, 10);
       console.log(`Using requested week start: ${weekStartStr}`);
     } else {
-      // Default to current week
+      // For cron job running Monday at midnight, generate recap for the PREVIOUS week
       const today = new Date();
       const dayOfWeek = today.getDay();
-      const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - daysToMonday);
-      weekStartStr = weekStart.toISOString().split("T")[0];
+      // Go back to last Monday (7 days ago if it's Monday)
+      const daysToLastMonday = dayOfWeek === 0 ? 13 : dayOfWeek + 6;
+      const lastWeekStart = new Date(today);
+      lastWeekStart.setDate(today.getDate() - daysToLastMonday);
+      weekStartStr = lastWeekStart.toISOString().split("T")[0];
     }
 
     console.log(`Generating weekly recaps for week starting ${weekStartStr}`);
 
     if (userId) {
-      // Single user mode (for testing or manual trigger)
-      await processUserRecap(supabase, userId, weekStartStr);
+      // Single user mode - use background task for faster response
+      if (background !== false) {
+        // Start processing in background and return immediately
+        const backgroundTask = processUserRecap(supabase, userId, weekStartStr);
+        
+        // Use EdgeRuntime.waitUntil if available (Supabase Edge Runtime)
+        if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
+          EdgeRuntime.waitUntil(backgroundTask);
+          return new Response(
+            JSON.stringify({ 
+              success: true, 
+              message: "Recap generation started in background", 
+              weekStart: weekStartStr,
+              status: "processing"
+            }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
+      
+      // Fallback: wait for completion (for environments without waitUntil)
+      const result = await processUserRecap(supabase, userId, weekStartStr);
       return new Response(
-        JSON.stringify({ success: true, message: "Recap generation started", weekStart: weekStartStr }),
+        JSON.stringify({ success: true, ...result, weekStart: weekStartStr }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Get all Ultra tier users for batch mode
+    // Batch mode for all Ultra users
     const { data: ultraUsers, error: usersError } = await supabase
       .from("profiles")
       .select("id")
@@ -476,20 +532,38 @@ serve(async (req) => {
 
     console.log(`Found ${ultraUsers?.length || 0} Ultra users`);
 
-    // Batch mode for all Ultra users
-    const results: Array<{ userId: string; status: string; error?: string }> = [];
-    for (const user of ultraUsers || []) {
-      try {
-        await processUserRecap(supabase, user.id, weekStartStr);
-        results.push({ userId: user.id, status: "processed" });
-      } catch (error) {
-        console.error(`Failed for user ${user.id}:`, error);
-        results.push({ userId: user.id, status: "failed", error: String(error) });
+    // Process all users in background
+    const processAllUsers = async () => {
+      const results: Array<{ userId: string; status: string; error?: string }> = [];
+      for (const user of ultraUsers || []) {
+        try {
+          const result = await processUserRecap(supabase, user.id, weekStartStr);
+          results.push({ userId: user.id, status: result.status });
+        } catch (error) {
+          console.error(`Failed for user ${user.id}:`, error);
+          results.push({ userId: user.id, status: "failed", error: String(error) });
+        }
       }
+      console.log(`Batch processing complete. Results:`, results);
+    };
+
+    // Use background processing for batch mode too
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
+      EdgeRuntime.waitUntil(processAllUsers());
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          message: `Started processing ${ultraUsers?.length || 0} users in background`,
+          weekStart: weekStartStr 
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
+    // Fallback synchronous processing
+    await processAllUsers();
     return new Response(
-      JSON.stringify({ success: true, processed: results.length, results }),
+      JSON.stringify({ success: true, processed: ultraUsers?.length || 0, weekStart: weekStartStr }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
@@ -499,4 +573,9 @@ serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
+});
+
+// Handle shutdown gracefully
+addEventListener("beforeunload", (ev: any) => {
+  console.log("Function shutdown due to:", ev.detail?.reason);
 });
