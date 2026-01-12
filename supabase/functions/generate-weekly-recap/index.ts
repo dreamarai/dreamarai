@@ -156,23 +156,35 @@ async function storeAudio(
   return publicUrl.publicUrl;
 }
 
-// Find dreams from a specific week
-function filterDreamsFromWeek(dreams: Dream[], weekStart: Date): Dream[] {
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekEnd.getDate() + 7);
-  
-  return dreams.filter(dream => {
-    const dreamDate = new Date(dream.created_at);
-    return dreamDate >= weekStart && dreamDate < weekEnd;
+// Find dreams from a specific week (UTC date-part based)
+function filterDreamsFromWeek(dreams: Dream[], weekStartStr: string): Dream[] {
+  // weekStartStr expected: YYYY-MM-DD
+  const weekStart = weekStartStr.slice(0, 10);
+
+  const weekStartDate = new Date(`${weekStart}T00:00:00.000Z`);
+  const weekEndDate = new Date(weekStartDate);
+  weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 7);
+  const weekEnd = weekEndDate.toISOString().slice(0, 10);
+
+  return dreams.filter((dream) => {
+    const dreamDay = dream.created_at.slice(0, 10);
+    return dreamDay >= weekStart && dreamDay < weekEnd;
   });
 }
 
 // Find related dreams based on common tags/themes - for a specific week
-function findRelatedDreams(dreams: Dream[], weekStart: Date, minCount: number = 3, maxCount: number = 5): Dream[] {
-  // Filter to only include dreams from the specified week
-  const weekDreams = filterDreamsFromWeek(dreams, weekStart);
-  
-  console.log(`Found ${weekDreams.length} dreams from week of ${weekStart.toISOString().split('T')[0]} out of ${dreams.length} total`);
+function findRelatedDreams(
+  dreams: Dream[],
+  weekStartStr: string,
+  minCount: number = 3,
+  maxCount: number = 5
+): Dream[] {
+  // Filter to only include dreams from the specified week (UTC date-part)
+  const weekDreams = filterDreamsFromWeek(dreams, weekStartStr);
+
+  console.log(
+    `Found ${weekDreams.length} dreams from week of ${weekStartStr.slice(0, 10)} out of ${dreams.length} total`
+  );
   
   // If we don't have enough dreams from this specific week, we can't generate
   if (weekDreams.length < minCount) {
@@ -265,11 +277,8 @@ async function processUserRecap(
     return;
   }
 
-  // Parse weekStart string to Date for filtering
-  const weekStartDate = new Date(weekStart);
-  
   // Find related dreams from this specific week
-  const selectedDreams = findRelatedDreams(allDreams as Dream[], weekStartDate, 3, 5);
+  const selectedDreams = findRelatedDreams(allDreams as Dream[], weekStart, 3, 5);
 
   if (selectedDreams.length < 3) {
     console.log(`Could not find 3+ related dreams for user ${userId}`);
@@ -375,8 +384,8 @@ serve(async (req) => {
     // Calculate week start - use provided weekStart or default to current week (Monday)
     let weekStartStr: string;
     if (requestedWeekStart) {
-      // Use the provided week start date
-      weekStartStr = requestedWeekStart;
+      // Use the provided week start date (normalize to YYYY-MM-DD)
+      weekStartStr = String(requestedWeekStart).slice(0, 10);
       console.log(`Using requested week start: ${weekStartStr}`);
     } else {
       // Default to current week
