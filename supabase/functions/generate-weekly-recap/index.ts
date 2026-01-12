@@ -398,22 +398,24 @@ serve(async (req) => {
       }
       
       // Verify the token and check if user is requesting their own data
+      const token = authHeader.replace("Bearer ", "");
       const userSupabase = createClient(supabaseUrl, supabaseAnonKey, {
-        global: { headers: { Authorization: authHeader } }
+        global: { headers: { Authorization: authHeader } },
+        auth: { persistSession: false },
       });
-      
-      // Get the authenticated user from the token
-      const { data: { user: authUser }, error: authError } = await userSupabase.auth.getUser();
-      
-      if (authError || !authUser) {
-        console.error("Auth error:", authError?.message || "No user found");
+
+      // In Deno/Edge there is no session storage, so pass the JWT explicitly
+      const { data: userData, error: userError } = await userSupabase.auth.getUser(token);
+
+      if (userError || !userData?.user) {
+        console.error("Auth error:", userError?.message || userError);
         return new Response(
           JSON.stringify({ error: "Invalid authentication" }),
           { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      
-      const authenticatedUserId = authUser.id;
+
+      const authenticatedUserId = userData.user.id;
       
       // Users can only generate recaps for themselves
       if (userId !== authenticatedUserId) {
