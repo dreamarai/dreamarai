@@ -393,6 +393,10 @@ const Map = () => {
 
           {/* Feed Tab */}
           <TabsContent value="feed" className="mt-6">
+            {/* Banner ad for free users - top of feed */}
+            {subscriptionTier === "free" && (
+              <BannerAd adSlot="dream-feed-top" className="mb-6" />
+            )}
             <PublicDreamsFeed
               countryFilter={feedCountryFilter}
               onCountryChange={setFeedCountryFilter}

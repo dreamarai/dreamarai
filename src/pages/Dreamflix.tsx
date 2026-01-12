@@ -17,6 +17,7 @@ import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
 import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
 import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
+import { BannerAd } from "@/components/BannerAd";
 import logo from "@/assets/logo.png";
 
 interface Dream {
