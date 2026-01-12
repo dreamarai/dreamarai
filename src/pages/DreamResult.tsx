@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Clock } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useVideoNotifications } from "@/hooks/useVideoNotifications";
 import { applyWatermark, getWatermarkedBase64 } from "@/lib/watermark";
 import { InterstitialAd } from "@/components/InterstitialAd";
 import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
@@ -47,6 +48,7 @@ const DreamResult = () => {
   const [saving, setSaving] = useState(false);
   const { isNative, isIOS } = usePlatform();
   const { scheduleContinueDreamNotification, showStreakMilestoneNotification, showFreeFaceEarnedNotification, settings } = useNotifications();
+  const { trackVideoGeneration } = useVideoNotifications();
   const { trackShare, trackVideoGenerated, trackDreamCreated } = useDreamAnalytics();
   const { shareWithBonus } = useShareBonus();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -358,9 +360,12 @@ const DreamResult = () => {
           scheduleContinueDreamNotification(new Date());
         }
         
+        // Track video for notification when complete
+        trackVideoGeneration(savedDream.id, editedTitle || dreamData.title);
+        
         toast({
           title: "Video is being created! 🎬",
-          description: `Your dream was saved. Video generating in background.`,
+          description: `Your dream was saved. We'll notify you when it's ready.`,
           duration: 6000,
         });
         

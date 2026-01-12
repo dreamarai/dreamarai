@@ -10,6 +10,7 @@ import { initSentry, setUserContext, clearUserContext } from "@/lib/sentry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
 import { GlobalPendingDreamsIndicator } from "@/components/GlobalPendingDreamsIndicator";
+import { VideoNotificationListener } from "@/components/VideoNotificationListener";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
@@ -67,6 +68,7 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <GlobalPendingDreamsIndicator />
+          <VideoNotificationListener />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
