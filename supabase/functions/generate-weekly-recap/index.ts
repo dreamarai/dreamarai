@@ -402,16 +402,18 @@ serve(async (req) => {
         global: { headers: { Authorization: authHeader } }
       });
       
-      const { data: userData, error: userError } = await userSupabase.auth.getUser();
+      // Get the authenticated user from the token
+      const { data: { user: authUser }, error: authError } = await userSupabase.auth.getUser();
       
-      if (userError || !userData?.user) {
+      if (authError || !authUser) {
+        console.error("Auth error:", authError?.message || "No user found");
         return new Response(
           JSON.stringify({ error: "Invalid authentication" }),
           { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       
-      const authenticatedUserId = userData.user.id;
+      const authenticatedUserId = authUser.id;
       
       // Users can only generate recaps for themselves
       if (userId !== authenticatedUserId) {
