@@ -31,22 +31,18 @@ export const CloudEyeLogo = ({ className, size = "md", animate = true }: CloudEy
         </linearGradient>
       </defs>
       
-      {/* Cloud shape - smooth single outline */}
+      {/* Cloud shape - symmetrical */}
       <path
-        d="M78 52 
-           C85 52 90 46 90 39 
-           C90 32 85 26 78 26 
-           C78 25 78 24 78 23 
-           C78 14 70 7 60 7 
-           C53 7 47 11 44 17 
-           C42 16 39 15 36 15 
-           C27 15 20 22 20 31 
-           C20 32 20 33 20 34 
-           C14 35 10 41 10 48 
-           C10 56 16 62 24 62 
-           L76 62 
-           C78 62 80 60 80 58 
-           C80 55 78 52 78 52 Z"
+        d="M50 8 
+           C62 8 72 16 74 28 
+           C74 28 74 28 75 28 
+           C84 28 92 36 92 46 
+           C92 56 84 64 75 64 
+           L25 64 
+           C16 64 8 56 8 46 
+           C8 36 16 28 25 28 
+           C26 28 26 28 26 28 
+           C28 16 38 8 50 8 Z"
         stroke="url(#cloudGradient)"
         strokeWidth="4"
         strokeLinecap="round"
