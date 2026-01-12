@@ -27,9 +27,15 @@ serve(async (req) => {
     }
     
     const user = userData.user;
-    const { priceId, dreamId, boltOnType } = await req.json();
+    const body = await req.json();
+    const { priceId, dreamId, boltOnType } = body;
     
-    console.log("Processing bolt-on purchase:", { priceId, dreamId, boltOnType, userId: user.id });
+    console.log("Processing bolt-on purchase:", { priceId, dreamId, boltOnType, userId: user.id, rawBody: JSON.stringify(body) });
+
+    // Validate priceId is provided
+    if (!priceId || typeof priceId !== 'string' || priceId.trim() === '') {
+      throw new Error(`Invalid or missing priceId: received "${priceId}" for boltOnType "${boltOnType}"`);
+    }
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
       apiVersion: "2025-08-27.basil",
