@@ -96,10 +96,12 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
       }
 
       // Process payment via Stripe
+      const { priceId } = getVideoPriceForTier(userTier);
       const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
         body: {
           boltOnType: "video",
           dreamId: arc.dreams[0].id, // Use first dream as reference
+          priceId,
         },
       });
 

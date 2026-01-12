@@ -120,8 +120,9 @@ export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsP
           });
         } else {
           // Would need payment - redirect to purchase
+          const { priceId } = getVideoPriceForTier(userTier);
           const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
-            body: { boltOnType: "video", dreamId: dreamIds[0] },
+            body: { boltOnType: "video", dreamId: dreamIds[0], priceId },
           });
           if (error) throw error;
           if (data?.url) {

@@ -7,6 +7,7 @@ import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { format, startOfWeek, endOfWeek, subWeeks, addDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { getVideoPriceForTier, STRIPE_PRICES } from "@/lib/pricing";
 
 interface Dream {
   id: string;
@@ -135,8 +136,9 @@ export const WeeklyDreamTimeline = ({
             description: `Stitching ${dreamIds.length} dreams together...`,
           });
         } else {
+          const priceId = isUltra ? STRIPE_PRICES.VIDEO_ULTRA : STRIPE_PRICES.VIDEO_FREE;
           const { data, error } = await supabase.functions.invoke("purchase-bolt-on", {
-            body: { boltOnType: "video", dreamId: dreamIds[0] },
+            body: { boltOnType: "video", dreamId: dreamIds[0], priceId },
           });
           if (error) throw error;
           if (data?.url) {
