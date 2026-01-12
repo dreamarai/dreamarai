@@ -4,7 +4,7 @@ import { Film, Moon, Play, Loader2, Sparkles, Crown, Check, X } from "lucide-rea
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
-import { format, startOfWeek, endOfWeek, subWeeks, isSameWeek } from "date-fns";
+import { format, startOfWeek, endOfWeek, subWeeks, addDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -271,16 +271,19 @@ export const WeeklyDreamTimeline = ({
     const weekStart = startOfWeek(subWeeks(today, i), { weekStartsOn: 1 }); // Monday start
     const weekEnd = endOfWeek(subWeeks(today, i), { weekStartsOn: 1 });
 
-    // Find dreams in this week
+    // Use YYYY-MM-DD string comparisons to avoid timezone shifting issues
+    // (created_at comes from backend as UTC; Date() conversion can push it into a different local day)
+    const weekStartStr = format(weekStart, "yyyy-MM-dd");
+    const nextWeekStartStr = format(addDays(weekStart, 7), "yyyy-MM-dd");
+
+    // Find dreams in this week (UTC date-part based)
     const weekDreams = dreams.filter((dream) => {
-      const dreamDate = new Date(dream.created_at);
-      return isSameWeek(dreamDate, weekStart, { weekStartsOn: 1 });
+      const dreamDateStr = dream.created_at.slice(0, 10);
+      return dreamDateStr >= weekStartStr && dreamDateStr < nextWeekStartStr;
     });
 
     // Find recap for this week (any status) - use exact date string comparison
-    const weekStartStr = format(weekStart, "yyyy-MM-dd");
     const weekRecap = weeklyRecaps.find((recap) => {
-      // Compare as strings to avoid timezone issues
       const recapWeekStartStr = recap.week_start.split("T")[0];
       return recapWeekStartStr === weekStartStr;
     });

@@ -195,11 +195,9 @@ const Dreamflix = () => {
       
       setWeeklyRecaps(deduplicatedRecaps);
       
-      // Auto-show the latest completed recap on entry (most recent week with a completed video)
-      const latestCompletedRecap = deduplicatedRecaps.find(r => r.status === "completed");
-      if (latestCompletedRecap) {
-        setSelectedWeeklyRecap(latestCompletedRecap);
-      }
+      // Don't auto-open a recap modal on page entry.
+      // (We still show recaps in the timeline/cards; user explicitly chooses what to watch.)
+      setSelectedWeeklyRecap(null);
       
       // Analyze dreams and extract story arcs, characters (using user faces), worlds
       analyzeContent(fetchedDreams, faces);
