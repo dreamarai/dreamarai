@@ -111,24 +111,21 @@ async function generateVoiceover(text: string): Promise<ArrayBuffer> {
   return await response.arrayBuffer();
 }
 
-// Generate video using Replicate kling
+// Generate video using Replicate minimax
 async function generateVideo(imageUrl: string, prompt: string, duration: number = 10): Promise<string> {
   const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
   if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
 
-  console.log("Generating video with kling v2.1");
+  console.log("Generating video with minimax/video-01");
 
   const replicate = new Replicate({ auth: REPLICATE_API_KEY });
 
   const output = await replicate.run(
-    "kwaivgi/kling-v2.1-pro:86bc60cc8b3ccacb72685f49efb59167576c0d15be6a2e1ad58468f2cd04c2f1",
+    "minimax/video-01",
     {
       input: {
         prompt: prompt,
-        start_image: imageUrl,
-        duration: duration <= 5 ? "5" : "10",
-        aspect_ratio: "16:9",
-        cfg_scale: 0.5,
+        first_frame_image: imageUrl,
       },
     }
   ) as string;
