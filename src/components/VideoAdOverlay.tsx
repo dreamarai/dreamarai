@@ -6,7 +6,7 @@ import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
 interface VideoAdOverlayProps {
   onAdComplete: () => void;
   onAdSkipped?: () => void;
-  adDurationSeconds?: number;
+  adDurationSeconds?: number; // Default is now 30 seconds for free users
   isGenerationComplete?: boolean;
   hasFaceInsertion?: boolean;
   tier?: string;
@@ -38,7 +38,7 @@ const GENERATION_STEPS_WITH_FACE = [
 
 export const VideoAdOverlay = ({ 
   onAdComplete, 
-  adDurationSeconds = 20,
+  adDurationSeconds = 30, // 30 second ad for free users
   isGenerationComplete = false,
   hasFaceInsertion = false,
   tier = "free",
