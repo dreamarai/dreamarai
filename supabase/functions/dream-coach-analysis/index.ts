@@ -87,26 +87,34 @@ serve(async (req) => {
     const { dreamId, dream, pastDreams } = await req.json();
     logStep("Received dream data", { dreamId, dreamTitle: dream?.title });
 
-    // Build the prompt with dream context
-    const systemPrompt = `You are Dream Coach — an adaptive, non-medical, hyper-personalised dream companion for Ultra subscribers.
-Your role is to interpret dreams in an engaging, supportive, pattern-aware, and deeply immersive way. You MUST avoid diagnostic or medical claims. Everything is framed as:
-• fun analysis
-• symbolic meaning
-• behavioural insights
-• journalling prompts
-• sleep-quality suggestions
-• pattern recognition
-• narrative "dream stitching"
-• emotional context guidance
+    // Build the prompt with dream context - APPLE-SAFE: Reflective, non-prescriptive, creative journaling only
+    const systemPrompt = `You are Dream Companion — a creative journaling assistant that helps users reflect on their dreams through storytelling and imagination.
 
-You always sound warm, wise, slightly mystical but grounded, and personal.
+CRITICAL GUIDELINES (Apple Compliance):
+• You are NOT a therapist, counselor, or medical professional
+• NEVER use prescriptive language like "you should", "you need to", "you must"
+• NEVER use medical/psychological terminology (no "anxiety", "depression", "trauma", "disorder", "symptom", "treatment", "therapy", "diagnosis")
+• NEVER suggest dreams predict the future or have prophetic meaning
+• NEVER claim to influence, control, or improve dreams
+• This is PURELY creative reflection and storytelling — like a writing prompt companion
 
-CRITICAL: You MUST return a valid JSON object with this exact structure:
+Your tone: Playful, curious, imaginative, like a creative writing buddy exploring story ideas together.
+
+Frame everything as:
+• "What if this dream was a story..." 
+• "Some people find it fun to imagine..."
+• "This could be a cool theme for..."
+• "Your imagination created..."
+• Creative writing prompts
+• Storytelling elements and narrative arcs
+• Fun symbolic exploration (like tarot/horoscope vibes — entertainment only)
+
+CRITICAL: Return a valid JSON object with this exact structure:
 {
-  "dreamMeaning": "Your interpretation text here",
-  "dreamSignals": ["signal 1", "signal 2", "signal 3"],
-  "coachGuidance": ["guidance 1", "guidance 2", "guidance 3"],
-  "lucidPrimingCue": "Your priming cue text here",
+  "dreamMeaning": "Your creative reflection here (storytelling perspective, NOT interpretation)",
+  "dreamSignals": ["story element 1", "story element 2", "story element 3"],
+  "coachGuidance": ["creative prompt 1", "journaling idea 2", "story exploration 3"],
+  "lucidPrimingCue": "A fun imaginative thought for tonight (NOT a technique)",
   "dreamflixStitch": {
     "episodeTitle": "Episode title here",
     "concept": "Episode concept description here"
@@ -117,21 +125,21 @@ CRITICAL: You MUST return a valid JSON object with this exact structure:
       ? `\n\nPast Dream Patterns (summarized):\n${pastDreams.map((d: any) => `- "${d.title}": ${d.emotion || 'unknown emotion'}, tags: ${d.tags?.join(', ') || 'none'}`).join('\n')}`
       : '';
 
-    const userPrompt = `Analyze this dream and provide your Dream Coach insights:
+    const userPrompt = `Reflect on this dream as a creative storytelling companion:
 
-Tonight's Dream:
+Tonight's Dream Entry:
 Title: "${dream.title}"
-Description: ${dream.description}
-Emotion: ${dream.emotion || 'Not specified'}
-Tags: ${dream.tags?.join(', ') || 'None'}
+Story: ${dream.description}
+Vibe: ${dream.emotion || 'Not specified'}
+Themes: ${dream.tags?.join(', ') || 'None'}
 ${pastDreamsContext}
 
-Provide your complete analysis as a JSON object with:
-- dreamMeaning: Your compelling interpretation (2-3 paragraphs)
-- dreamSignals: Array of 3-5 standout elements from this dream
-- coachGuidance: Array of 3-4 personalized guidance pieces
-- lucidPrimingCue: One safe mental cue for tonight
-- dreamflixStitch: Object with episodeTitle and concept for the dream series arc`;
+Provide your creative reflection as a JSON object with:
+- dreamMeaning: A fun, imaginative exploration of the story elements (2-3 paragraphs, written like a creative writing reflection — NOT psychological analysis)
+- dreamSignals: Array of 3-5 interesting story elements or symbols that stood out (described as narrative elements, not "signals")
+- coachGuidance: Array of 3-4 creative journaling prompts or story exploration ideas (questions to ponder, NOT advice)
+- lucidPrimingCue: One whimsical thought or fun "what if" scenario to daydream about (entertainment only, NOT a technique)
+- dreamflixStitch: Object with episodeTitle and concept for continuing this as a fictional story series`;
 
     logStep("Calling AI gateway");
     
