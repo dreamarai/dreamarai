@@ -24,6 +24,7 @@ import Subscriptions from "./pages/Subscriptions";
 import Map from "./pages/Map";
 import Dreamflix from "./pages/Dreamflix";
 import DreamCoach from "./pages/DreamCoach";
+import Ethics from "./pages/Ethics";
 import NotFound from "./pages/NotFound";
 
 // Initialize Sentry early
@@ -83,6 +84,7 @@ const App = () => {
             <Route path="/map" element={<Map />} />
             <Route path="/dreamflix" element={<Dreamflix />} />
             <Route path="/dream-coach" element={<DreamCoach />} />
+            <Route path="/ethics" element={<Ethics />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
