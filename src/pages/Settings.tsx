@@ -376,6 +376,13 @@ const Settings = () => {
               <LogOut className="mr-2 h-4 w-4" />
               Sign Out
             </Button>
+
+            {/* App Version */}
+            <div className="text-center pt-4 pb-8">
+              <p className="text-xs text-muted-foreground">
+                dreamarAI v1.0.0 (Build 1)
+              </p>
+            </div>
           </div>
         </motion.div>
       </div>
