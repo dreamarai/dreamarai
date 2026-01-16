@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical, BarChart3, Shield } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical, BarChart3, Shield, FileText, ScrollText } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
@@ -359,6 +359,38 @@ const Settings = () => {
                   <h3 className="text-lg font-semibold mb-1">Ethics & Approach</h3>
                   <p className="text-sm text-muted-foreground">
                     How dreamarAI respects your wellbeing
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            {/* Terms of Service Link */}
+            <Card 
+              className="p-6 bg-card/80 backdrop-blur-sm border-border hover:border-primary/30 transition-colors cursor-pointer"
+              onClick={() => navigate("/terms")}
+            >
+              <div className="flex items-start gap-4">
+                <ScrollText className="h-6 w-6 text-blue-500 mt-1 flex-shrink-0" />
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold mb-1">Terms of Service</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Usage terms and conditions
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            {/* Privacy Policy Link */}
+            <Card 
+              className="p-6 bg-card/80 backdrop-blur-sm border-border hover:border-primary/30 transition-colors cursor-pointer"
+              onClick={() => navigate("/privacy")}
+            >
+              <div className="flex items-start gap-4">
+                <FileText className="h-6 w-6 text-purple-500 mt-1 flex-shrink-0" />
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold mb-1">Privacy Policy</h3>
+                  <p className="text-sm text-muted-foreground">
+                    How we protect your data
                   </p>
                 </div>
               </div>
