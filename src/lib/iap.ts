@@ -1,4 +1,4 @@
-import { CapacitorPurchases } from '@capgo/capacitor-purchases';
+import { Purchases, LOG_LEVEL } from '@revenuecat/purchases-capacitor';
 
 // Product IDs should match what you create in App Store Connect and Google Play Console
 export const IAP_PRODUCTS = {
@@ -49,7 +49,8 @@ export const IAP_PRODUCTS = {
 
 export async function initializeIAP(revenueCatApiKey: string) {
   try {
-    await CapacitorPurchases.setup({
+    await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
+    await Purchases.configure({
       apiKey: revenueCatApiKey,
     });
     console.log('IAP initialized successfully');
@@ -61,7 +62,7 @@ export async function initializeIAP(revenueCatApiKey: string) {
 
 export async function getOfferings() {
   try {
-    const { offerings } = await CapacitorPurchases.getOfferings();
+    const offerings = await Purchases.getOfferings();
     return offerings;
   } catch (error) {
     console.error('Failed to get offerings:', error);
@@ -71,10 +72,24 @@ export async function getOfferings() {
 
 export async function purchaseProduct(productIdentifier: string) {
   try {
-    const result = await CapacitorPurchases.purchasePackage({ 
-      identifier: productIdentifier,
-      offeringIdentifier: 'default'
-    });
+    // Get the offerings first to find the package
+    const offerings = await Purchases.getOfferings();
+    const currentOffering = offerings?.current;
+    
+    if (!currentOffering) {
+      throw new Error('No current offering available');
+    }
+
+    // Find the package with the matching identifier
+    const pkg = currentOffering.availablePackages.find(
+      (p) => p.product.identifier === productIdentifier
+    );
+
+    if (!pkg) {
+      throw new Error(`Package not found for product: ${productIdentifier}`);
+    }
+
+    const result = await Purchases.purchasePackage({ aPackage: pkg });
     return result;
   } catch (error) {
     console.error('Purchase failed:', error);
@@ -84,7 +99,7 @@ export async function purchaseProduct(productIdentifier: string) {
 
 export async function restorePurchases() {
   try {
-    const result = await CapacitorPurchases.restorePurchases();
+    const result = await Purchases.restorePurchases();
     return result;
   } catch (error) {
     console.error('Restore failed:', error);
@@ -94,7 +109,7 @@ export async function restorePurchases() {
 
 export async function getCustomerInfo() {
   try {
-    const { customerInfo } = await CapacitorPurchases.getCustomerInfo();
+    const { customerInfo } = await Purchases.getCustomerInfo();
     return customerInfo;
   } catch (error) {
     console.error('Failed to get customer info:', error);
@@ -104,7 +119,7 @@ export async function getCustomerInfo() {
 
 export async function loginRevenueCat(userId: string) {
   try {
-    const result = await CapacitorPurchases.logIn({ appUserID: userId });
+    const result = await Purchases.logIn({ appUserID: userId });
     console.log('RevenueCat user logged in:', userId);
     return result;
   } catch (error) {
@@ -115,7 +130,7 @@ export async function loginRevenueCat(userId: string) {
 
 export async function logoutRevenueCat() {
   try {
-    await CapacitorPurchases.logOut();
+    await Purchases.logOut();
     console.log('RevenueCat user logged out');
   } catch (error) {
     console.error('Failed to log out RevenueCat user:', error);
