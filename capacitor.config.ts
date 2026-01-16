@@ -6,7 +6,12 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     url: 'https://3ac6f989-2e40-4e6d-8cc2-1dba0eed00f9.lovableproject.com?forceHideBadge=true',
-    cleartext: true
+    cleartext: true,
+    allowNavigation: [
+      '3ac6f989-2e40-4e6d-8cc2-1dba0eed00f9.lovableproject.com',
+      '*.lovableproject.com',
+      '*.lovable.app',
+    ],
   },
   plugins: {
     SplashScreen: {
