@@ -524,7 +524,7 @@ const Dreamflix = () => {
       
       <div className="relative z-10 overflow-x-hidden">
         {/* Header */}
-        <header className="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/5">
+        <header className="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/5 pt-safe">
           <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button

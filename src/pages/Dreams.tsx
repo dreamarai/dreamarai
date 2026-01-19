@@ -335,7 +335,7 @@ const Dreams = () => {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4">
+    <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
       <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

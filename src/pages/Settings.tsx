@@ -72,7 +72,7 @@ const Settings = () => {
   const monthlyLimit = tierConfig.limits.imagesPerMonth >= 999999 ? "∞" : tierConfig.limits.imagesPerMonth;
 
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4">
+    <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
       <div className="max-w-2xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
