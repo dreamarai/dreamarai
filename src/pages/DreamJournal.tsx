@@ -118,26 +118,9 @@ const DreamJournal = () => {
   const [lastFaceInsertionDate, setLastFaceInsertionDate] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-
-  // Proactively check microphone permission on page load
-  useEffect(() => {
-    const checkMicPermission = async () => {
-      // Skip permission check on web - only do this on native iOS/Android
-      if (!isNative) return;
-      
-      try {
-        // Directly try to get user media to trigger the native permission prompt
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(track => track.stop()); // Stop immediately, just checking
-      } catch (err: any) {
-        // Permission denied or not granted
-        setMicPermissionMessage(err?.message || "Microphone access is required to record your dream.");
-        setMicPermissionOpen(true);
-      }
-    };
-
-    checkMicPermission();
-  }, [isNative]);
+  
+  // Check if microphone permission was already granted (stored in localStorage)
+  const micPermissionGranted = useRef(localStorage.getItem('micPermissionGranted') === 'true');
 
   useEffect(() => {
     checkUserTier();
@@ -880,6 +863,11 @@ const DreamJournal = () => {
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      
+      // Permission granted - remember this forever
+      localStorage.setItem('micPermissionGranted', 'true');
+      micPermissionGranted.current = true;
+      
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
@@ -904,8 +892,11 @@ const DreamJournal = () => {
       });
     } catch (error: any) {
       console.error("Error starting recording:", error);
-      setMicPermissionMessage(error?.message || null);
-      setMicPermissionOpen(true);
+      // Only show the permission dialog if we haven't granted permission before
+      if (!micPermissionGranted.current) {
+        setMicPermissionMessage(error?.message || null);
+        setMicPermissionOpen(true);
+      }
       toast({
         title: "Microphone Error",
         description: "Could not access microphone. Please grant permission.",
