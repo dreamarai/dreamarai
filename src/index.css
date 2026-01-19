@@ -77,20 +77,27 @@ All colors MUST be HSL.
 }
 
 /* Safe area utility classes for iOS */
+:root {
+  /* Fallbacks for devices/browsers that report 0 for env() */
+  --safe-top-fallback: 44px; /* typical iPhone notch status bar */
+  --safe-bottom-fallback: 34px; /* typical home indicator */
+}
+
 .safe-top {
-  padding-top: env(safe-area-inset-top);
+  padding-top: max(env(safe-area-inset-top), var(--safe-top-fallback));
 }
 
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: max(env(safe-area-inset-bottom), var(--safe-bottom-fallback));
 }
 
 .pt-safe {
-  padding-top: calc(env(safe-area-inset-top) + 1rem);
+  /* safe area + comfortable header breathing room */
+  padding-top: calc(max(env(safe-area-inset-top), var(--safe-top-fallback)) + 12px);
 }
 
 .pb-safe {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  padding-bottom: calc(max(env(safe-area-inset-bottom), var(--safe-bottom-fallback)) + 12px);
 }
 
 @layer utilities {
