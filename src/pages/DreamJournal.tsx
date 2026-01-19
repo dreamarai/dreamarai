@@ -122,40 +122,22 @@ const DreamJournal = () => {
   // Proactively check microphone permission on page load
   useEffect(() => {
     const checkMicPermission = async () => {
+      // Skip permission check on web - only do this on native iOS/Android
+      if (!isNative) return;
+      
       try {
-        // Query permission status if available
-        if (navigator.permissions && navigator.permissions.query) {
-          const result = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-          if (result.state === 'denied') {
-            setMicPermissionMessage("Microphone access was previously denied.");
-            setMicPermissionOpen(true);
-          } else if (result.state === 'prompt') {
-            // Trigger the native permission prompt immediately
-            try {
-              const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-              stream.getTracks().forEach(track => track.stop()); // Stop immediately, just checking
-            } catch (err: any) {
-              setMicPermissionMessage(err?.message || null);
-              setMicPermissionOpen(true);
-            }
-          }
-        } else {
-          // Fallback: try to get user media directly to trigger prompt
-          try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            stream.getTracks().forEach(track => track.stop());
-          } catch (err: any) {
-            setMicPermissionMessage(err?.message || null);
-            setMicPermissionOpen(true);
-          }
-        }
-      } catch (err) {
-        console.log("Permission check not supported:", err);
+        // Directly try to get user media to trigger the native permission prompt
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop()); // Stop immediately, just checking
+      } catch (err: any) {
+        // Permission denied or not granted
+        setMicPermissionMessage(err?.message || "Microphone access is required to record your dream.");
+        setMicPermissionOpen(true);
       }
     };
 
     checkMicPermission();
-  }, []);
+  }, [isNative]);
 
   useEffect(() => {
     checkUserTier();
