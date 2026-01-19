@@ -182,7 +182,7 @@ const Index = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-nebula p-4 pt-safe relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-starfield opacity-30" />
       
       <div className="max-w-6xl mx-auto relative">

@@ -186,7 +186,7 @@ const Map = () => {
       </AnimatePresence>
 
       {/* Header */}
-      <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-sm border-b border-border">
+      <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-sm border-b border-border pt-safe">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <Button variant="ghost" size="sm" onClick={() => navigate("/")}>
             <ArrowLeft className="mr-2 h-4 w-4" />

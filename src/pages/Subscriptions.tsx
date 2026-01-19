@@ -490,7 +490,7 @@ const Subscriptions = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4">
+    <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
       <ExternalCheckoutFallbackDialog
         open={checkoutHelpOpen}
         url={checkoutUrl}

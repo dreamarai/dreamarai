@@ -956,7 +956,7 @@ const DreamJournal = () => {
         <DreamLoadingAnimation hasFaces={insertFace && selectedFaces.length > 0} />
       )}
       
-      <div className="min-h-screen bg-gradient-nebula p-4">
+      <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
         <div className="max-w-2xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
