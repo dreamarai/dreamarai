@@ -86,11 +86,11 @@ All colors MUST be HSL.
 }
 
 .pt-safe {
-  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-top: calc(env(safe-area-inset-top) + 1rem);
 }
 
 .pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
 }
 
 @layer utilities {
