@@ -892,16 +892,19 @@ const DreamJournal = () => {
       });
     } catch (error: any) {
       console.error("Error starting recording:", error);
-      // Only show the permission dialog if we haven't granted permission before
+      // Always show the permission dialog if permission wasn't already granted
+      // This keeps asking until user grants permission successfully
       if (!micPermissionGranted.current) {
         setMicPermissionMessage(error?.message || null);
         setMicPermissionOpen(true);
+      } else {
+        // Permission was previously granted but now failing - show toast only
+        toast({
+          title: "Microphone Error",
+          description: "Could not access microphone. Please check your settings.",
+          variant: "destructive",
+        });
       }
-      toast({
-        title: "Microphone Error",
-        description: "Could not access microphone. Please grant permission.",
-        variant: "destructive",
-      });
     }
   };
 
