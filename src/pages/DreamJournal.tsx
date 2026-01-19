@@ -13,6 +13,16 @@ import { BannerAd } from "@/components/BannerAd";
 import { ImagePackPurchase } from "@/components/ImagePackPurchase";
 import { ExternalCheckoutFallbackDialog } from "@/components/ExternalCheckoutFallbackDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Wand2, Image, Palette, Users, Zap, Flame, Gift, Loader2 } from "lucide-react";
 import { MetallicRecordButton } from "@/components/MetallicRecordButton";
@@ -84,6 +94,8 @@ const DreamJournal = () => {
   const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [micPermissionOpen, setMicPermissionOpen] = useState(false);
+  const [micPermissionMessage, setMicPermissionMessage] = useState<string | null>(null);
   const [imageStyle, setImageStyle] = useState<"animated" | "cartoon" | "real">(recreateData?.imageStyle || "animated");
   const [insertFace, setInsertFace] = useState((recreateData?.selectedFaces?.length || 0) > 0);
   const [selectedFaces, setSelectedFaces] = useState<string[]>(recreateData?.selectedFaces || []);
@@ -872,6 +884,8 @@ const DreamJournal = () => {
       });
     } catch (error: any) {
       console.error("Error starting recording:", error);
+      setMicPermissionMessage(error?.message || null);
+      setMicPermissionOpen(true);
       toast({
         title: "Microphone Error",
         description: "Could not access microphone. Please grant permission.",
@@ -951,12 +965,46 @@ const DreamJournal = () => {
         />
       )}
       
-      {/* Standard loading animation for paid users */}
-      {generating && userTier !== "free" && (
-        <DreamLoadingAnimation hasFaces={insertFace && selectedFaces.length > 0} />
-      )}
-      
-      <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
+       {/* Standard loading animation for paid users */}
+       {generating && userTier !== "free" && (
+         <DreamLoadingAnimation hasFaces={insertFace && selectedFaces.length > 0} />
+       )}
+
+       <AlertDialog open={micPermissionOpen} onOpenChange={setMicPermissionOpen}>
+         <AlertDialogContent>
+           <AlertDialogHeader>
+             <AlertDialogTitle>Enable Microphone</AlertDialogTitle>
+             <AlertDialogDescription>
+               To record your dream, dreamarAI needs access to your microphone.
+               {micPermissionMessage ? `\n\nDetails: ${micPermissionMessage}` : ""}
+             </AlertDialogDescription>
+           </AlertDialogHeader>
+           <AlertDialogFooter>
+             <AlertDialogCancel>Not now</AlertDialogCancel>
+             <AlertDialogAction
+               onClick={async () => {
+                 setMicPermissionOpen(false);
+                 // Trigger the native permission prompt (if available)
+                 await startRecording();
+               }}
+             >
+               Try again
+             </AlertDialogAction>
+             {isNative && isIOS && (
+               <AlertDialogAction
+                 onClick={() => {
+                   // Best-effort deep link to iOS Settings
+                   window.location.href = "app-settings:";
+                 }}
+               >
+                 Open Settings
+               </AlertDialogAction>
+             )}
+           </AlertDialogFooter>
+         </AlertDialogContent>
+       </AlertDialog>
+       
+       <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
         <div className="max-w-2xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
