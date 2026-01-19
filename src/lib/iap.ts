@@ -1,5 +1,3 @@
-import { Purchases, LOG_LEVEL } from '@revenuecat/purchases-capacitor';
-
 // Product IDs should match what you create in App Store Connect and Google Play Console
 export const IAP_PRODUCTS = {
   // Subscriptions
@@ -47,8 +45,15 @@ export const IAP_PRODUCTS = {
   },
 };
 
+// Dynamic import to avoid build errors on web (native-only plugin)
+async function getPurchases() {
+  const { Purchases, LOG_LEVEL } = await import('@revenuecat/purchases-capacitor');
+  return { Purchases, LOG_LEVEL };
+}
+
 export async function initializeIAP(revenueCatApiKey: string) {
   try {
+    const { Purchases, LOG_LEVEL } = await getPurchases();
     await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
     await Purchases.configure({
       apiKey: revenueCatApiKey,
@@ -62,6 +67,7 @@ export async function initializeIAP(revenueCatApiKey: string) {
 
 export async function getOfferings() {
   try {
+    const { Purchases } = await getPurchases();
     const offerings = await Purchases.getOfferings();
     return offerings;
   } catch (error) {
@@ -72,6 +78,7 @@ export async function getOfferings() {
 
 export async function purchaseProduct(productIdentifier: string) {
   try {
+    const { Purchases } = await getPurchases();
     // Get the offerings first to find the package
     const offerings = await Purchases.getOfferings();
     const currentOffering = offerings?.current;
@@ -99,6 +106,7 @@ export async function purchaseProduct(productIdentifier: string) {
 
 export async function restorePurchases() {
   try {
+    const { Purchases } = await getPurchases();
     const result = await Purchases.restorePurchases();
     return result;
   } catch (error) {
@@ -109,6 +117,7 @@ export async function restorePurchases() {
 
 export async function getCustomerInfo() {
   try {
+    const { Purchases } = await getPurchases();
     const { customerInfo } = await Purchases.getCustomerInfo();
     return customerInfo;
   } catch (error) {
@@ -119,6 +128,7 @@ export async function getCustomerInfo() {
 
 export async function loginRevenueCat(userId: string) {
   try {
+    const { Purchases } = await getPurchases();
     const result = await Purchases.logIn({ appUserID: userId });
     console.log('RevenueCat user logged in:', userId);
     return result;
@@ -130,6 +140,7 @@ export async function loginRevenueCat(userId: string) {
 
 export async function logoutRevenueCat() {
   try {
+    const { Purchases } = await getPurchases();
     await Purchases.logOut();
     console.log('RevenueCat user logged out');
   } catch (error) {
