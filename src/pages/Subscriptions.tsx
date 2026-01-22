@@ -28,7 +28,7 @@ const Subscriptions = () => {
   const [currentTier, setCurrentTier] = useState<string>("free");
   const [loading, setLoading] = useState(true);
   const [monthlyUsed, setMonthlyUsed] = useState(0);
-  const [monthlyLimit, setMonthlyLimit] = useState(50);
+  const [monthlyLimit, setMonthlyLimit] = useState(SUBSCRIPTION_TIERS.free.limits.imagesPerMonth);
   const [extraImages, setExtraImages] = useState(0);
   const [shareBonusImages, setShareBonusImages] = useState(0);
   const [sharesThisMonth, setSharesThisMonth] = useState(0);
@@ -211,13 +211,10 @@ const Subscriptions = () => {
           setFacePackExpiresAt(null);
         }
         
-        if (tier === "free") {
-          setMonthlyLimit(30);
-        } else if (tier === "premium") {
-          setMonthlyLimit(100);
-        } else {
-          setMonthlyLimit(999999);
-        }
+        // Set monthly limit from pricing config
+        const tierKey = tier as keyof typeof SUBSCRIPTION_TIERS;
+        const tierConfig = SUBSCRIPTION_TIERS[tierKey] || SUBSCRIPTION_TIERS.free;
+        setMonthlyLimit(tierConfig.limits.imagesPerMonth);
       }
     } catch (error) {
       console.error("Error fetching profile:", error);
