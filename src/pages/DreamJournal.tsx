@@ -875,7 +875,7 @@ const DreamJournal = () => {
   };
 
 
-  const startRecording = async () => {
+  const startRecording = async (opts?: { fromPermissionDialog?: boolean }) => {
     try {
       // Haptic feedback on start
       if (isNative) {
@@ -912,20 +912,28 @@ const DreamJournal = () => {
       });
     } catch (error: any) {
       console.error("Error starting recording:", error);
-      // For NotAllowedError or any permission issue - just show clean permission dialog
-      // Never show technical error messages to users
+      // For NotAllowedError or any permission issue - show clean permission dialog.
+      // IMPORTANT: If the user triggered this from within the dialog, close it first
+      // so it doesn't look "stuck"; then reopen with a short delay if still denied.
       if (error?.name === "NotAllowedError" || !micPermissionGranted.current) {
-        // Clear any previous error message - show clean prompt
         setMicPermissionMessage(null);
-        setMicPermissionOpen(true);
-      } else {
-        // Only show toast for non-permission errors after permission was granted
-        toast({
-          title: "Microphone Error",
-          description: "Could not access microphone. Please check your settings.",
-          variant: "destructive",
-        });
+
+        if (opts?.fromPermissionDialog) {
+          setMicPermissionOpen(false);
+          // Small delay so the close renders before re-opening (if still denied)
+          window.setTimeout(() => setMicPermissionOpen(true), 300);
+        } else {
+          setMicPermissionOpen(true);
+        }
+        return;
       }
+
+      // Only show toast for non-permission errors after permission was granted
+      toast({
+        title: "Microphone Error",
+        description: "Could not access microphone. Please check your settings.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -1019,7 +1027,7 @@ const DreamJournal = () => {
                 onClick={async () => {
                   setMicPermissionOpen(false);
                   // Trigger the native permission prompt (if available)
-                  await startRecording();
+                  await startRecording({ fromPermissionDialog: true });
                 }}
               >
                 Allow Microphone
