@@ -54,7 +54,7 @@ async function applyWatermarkWithAI(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash-image-preview",
+      model: "google/gemini-2.5-flash-image",
       messages: [{
         role: "user",
         content: [
@@ -418,12 +418,9 @@ Both requirements are equally important - do not sacrifice style for face accura
     if (canUseFace && faceUrls && faceUrls.length > 0) {
       // Face insertion always uses pro model for best likeness
       imageModel = "google/gemini-3-pro-image-preview";
-    } else if (tier === "free" && !useExtraImage) {
-      // Free tier without purchased images uses flash-lite (faster, cheaper)
-      imageModel = "google/gemini-2.5-flash-lite-image-preview";
     } else {
-      // Premium/Ultra OR using purchased images: flash (HD quality)
-      imageModel = "google/gemini-2.5-flash-image-preview";
+      // All tiers use gemini-2.5-flash-image for standard generation
+      imageModel = "google/gemini-2.5-flash-image";
     }
     
     console.log("Using Lovable AI model:", imageModel);
@@ -510,7 +507,7 @@ Both requirements are equally important - do not sacrifice style for face accura
       const fallbackContent = [{ type: "text", text: fallbackPrompt }];
       
       // Use appropriate model for tier (without face, so flash is fine)
-      const fallbackModel = tier === "free" ? "google/gemini-2.5-flash-lite-image-preview" : "google/gemini-2.5-flash-image-preview";
+      const fallbackModel = "google/gemini-2.5-flash-image";
       
       try {
         console.log("Fallback attempt without faces using model:", fallbackModel);
