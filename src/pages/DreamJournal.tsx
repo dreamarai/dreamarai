@@ -268,10 +268,30 @@ const DreamJournal = () => {
         }
         setLastFaceInsertionDate(lastInsertDate);
 
+        // Calculate effective streak - if missed a day, streak is broken
+        const lastDream = profile.last_dream_date;
+        let effectiveStreak = profile.dream_streak_count || 0;
+        let effectiveStreakFaces = profile.streak_face_insertions || 0;
+        
+        if (lastDream) {
+          const lastDate = new Date(lastDream);
+          const todayDate = new Date();
+          lastDate.setHours(0, 0, 0, 0);
+          todayDate.setHours(0, 0, 0, 0);
+          
+          const diffDays = Math.floor((todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+          
+          // If more than 1 day has passed, streak is broken
+          if (diffDays > 1) {
+            effectiveStreak = 0;
+            effectiveStreakFaces = 0;
+          }
+        }
+
         setStreakData({
-          streakCount: profile.dream_streak_count || 0,
-          streakFaceInsertions: profile.streak_face_insertions || 0,
-          lastDreamDate: profile.last_dream_date,
+          streakCount: effectiveStreak,
+          streakFaceInsertions: effectiveStreakFaces,
+          lastDreamDate: lastDream,
         });
 
         return { hasActiveFacePack: hasActivePack };

@@ -231,6 +231,22 @@ serve(async (req) => {
       hasPremiumDailyFaces // Premium user with daily free faces remaining
     );
 
+    // If face insertion was requested but not allowed, return an error message
+    if (faceUrls && faceUrls.length > 0 && !canUseFace) {
+      console.log("Face insertion requested but user is not eligible");
+      return new Response(
+        JSON.stringify({
+          error: "Face insertion not available",
+          message: "You don't have any face insertions available. Build your streak (3+ days) for daily free faces, or purchase a face pack!",
+          code: "FACE_NOT_AVAILABLE"
+        }),
+        {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+
     // If using streak face insertion (free tier), decrement the counter
     if (canUseFace && hasStreakFaces && !hasPaidFace && !profile.face_feature_unlocked && tier === "free") {
       console.log("Using streak face insertion, decrementing counter");
@@ -393,10 +409,48 @@ Both requirements are equally important - do not sacrifice style for face accura
       // Structure: text instruction first with clear context, then face references
       messageContent.push({ type: "text", text: `${styleEnforcement}. I'm providing ${faceUrls.length} reference photo(s) of real people. Generate an image featuring these EXACT people (matching their faces precisely) in the following scene:` });
       
+      // Convert face URLs to signed URLs since face-images bucket is private
       for (let i = 0; i < faceUrls.length; i++) {
+        const faceUrl = faceUrls[i];
+        let accessibleUrl = faceUrl;
+        
+        // Check if this is a Supabase storage URL for the private face-images bucket
+        if (faceUrl.includes('/storage/v1/object/public/face-images/')) {
+          // Extract the path from the URL to generate a signed URL
+          const pathMatch = faceUrl.match(/\/face-images\/(.+)$/);
+          if (pathMatch) {
+            const filePath = pathMatch[1];
+            console.log("Generating signed URL for face image:", filePath);
+            
+            const { data: signedData, error: signedError } = await supabase.storage
+              .from('face-images')
+              .createSignedUrl(filePath, 3600); // 1 hour expiry
+            
+            if (signedData?.signedUrl && !signedError) {
+              accessibleUrl = signedData.signedUrl;
+              console.log("Generated signed URL successfully");
+            } else {
+              console.error("Failed to generate signed URL:", signedError);
+              // Fall back to trying to fetch and convert to base64
+              try {
+                const imageResponse = await fetch(faceUrl);
+                if (imageResponse.ok) {
+                  const imageBuffer = await imageResponse.arrayBuffer();
+                  const base64 = btoa(String.fromCharCode(...new Uint8Array(imageBuffer)));
+                  const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+                  accessibleUrl = `data:${contentType};base64,${base64}`;
+                  console.log("Converted face image to base64");
+                }
+              } catch (fetchError) {
+                console.error("Failed to fetch and convert face image:", fetchError);
+              }
+            }
+          }
+        }
+        
         messageContent.push({
           type: "image_url",
-          image_url: { url: faceUrls[i] }
+          image_url: { url: accessibleUrl }
         });
       }
       messageContent.push({ type: "text", text: fullPrompt });
