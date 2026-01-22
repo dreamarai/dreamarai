@@ -912,13 +912,14 @@ const DreamJournal = () => {
       });
     } catch (error: any) {
       console.error("Error starting recording:", error);
-      // Always show the permission dialog if permission wasn't already granted
-      // This keeps asking until user grants permission successfully
-      if (!micPermissionGranted.current) {
-        setMicPermissionMessage(error?.message || null);
+      // For NotAllowedError or any permission issue - just show clean permission dialog
+      // Never show technical error messages to users
+      if (error?.name === "NotAllowedError" || !micPermissionGranted.current) {
+        // Clear any previous error message - show clean prompt
+        setMicPermissionMessage(null);
         setMicPermissionOpen(true);
       } else {
-        // Permission was previously granted but now failing - show toast only
+        // Only show toast for non-permission errors after permission was granted
         toast({
           title: "Microphone Error",
           description: "Could not access microphone. Please check your settings.",
@@ -1005,38 +1006,37 @@ const DreamJournal = () => {
        )}
 
        <AlertDialog open={micPermissionOpen} onOpenChange={setMicPermissionOpen}>
-         <AlertDialogContent>
-           <AlertDialogHeader>
-             <AlertDialogTitle>Enable Microphone</AlertDialogTitle>
-             <AlertDialogDescription>
-               To record your dream, dreamarAI needs access to your microphone.
-               {micPermissionMessage ? `\n\nDetails: ${micPermissionMessage}` : ""}
-             </AlertDialogDescription>
-           </AlertDialogHeader>
-           <AlertDialogFooter>
-             <AlertDialogCancel>Not now</AlertDialogCancel>
-             <AlertDialogAction
-               onClick={async () => {
-                 setMicPermissionOpen(false);
-                 // Trigger the native permission prompt (if available)
-                 await startRecording();
-               }}
-             >
-               Try again
-             </AlertDialogAction>
-             {isNative && isIOS && (
-               <AlertDialogAction
-                 onClick={() => {
-                   // Best-effort deep link to iOS Settings
-                   window.location.href = "app-settings:";
-                 }}
-               >
-                 Open Settings
-               </AlertDialogAction>
-             )}
-           </AlertDialogFooter>
-         </AlertDialogContent>
-       </AlertDialog>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Enable Microphone</AlertDialogTitle>
+              <AlertDialogDescription>
+                To record your dream, dreamarAI needs access to your microphone. Please allow access when prompted.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Not now</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={async () => {
+                  setMicPermissionOpen(false);
+                  // Trigger the native permission prompt (if available)
+                  await startRecording();
+                }}
+              >
+                Allow Microphone
+              </AlertDialogAction>
+              {isNative && isIOS && (
+                <AlertDialogAction
+                  onClick={() => {
+                    // Best-effort deep link to iOS Settings
+                    window.location.href = "app-settings:";
+                  }}
+                >
+                  Open Settings
+                </AlertDialogAction>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
        
        <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
         <div className="max-w-2xl mx-auto">
