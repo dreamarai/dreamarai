@@ -12,6 +12,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
 import { GlobalPendingDreamsIndicator } from "@/components/GlobalPendingDreamsIndicator";
 import { VideoNotificationListener } from "@/components/VideoNotificationListener";
+import { SwipeBackProvider } from "@/components/SwipeBackProvider";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
@@ -75,6 +76,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <SwipeBackProvider />
           <GlobalPendingDreamsIndicator />
           <VideoNotificationListener />
           <Routes>
