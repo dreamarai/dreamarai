@@ -913,15 +913,15 @@ const DreamJournal = () => {
     } catch (error: any) {
       console.error("Error starting recording:", error);
       // For NotAllowedError or any permission issue - show clean permission dialog.
-      // IMPORTANT: If the user triggered this from within the dialog, close it first
-      // so it doesn't look "stuck"; then reopen with a short delay if still denied.
+      // IMPORTANT: If the user triggered this from within the dialog, do NOT immediately
+      // reopen it on failure (it looks like it never closed). Instead, let the user
+      // tap the record button again to retry.
       if (error?.name === "NotAllowedError" || !micPermissionGranted.current) {
         setMicPermissionMessage(null);
 
         if (opts?.fromPermissionDialog) {
+          // Keep it closed; user can retry by tapping record again.
           setMicPermissionOpen(false);
-          // Small delay so the close renders before re-opening (if still denied)
-          window.setTimeout(() => setMicPermissionOpen(true), 300);
         } else {
           setMicPermissionOpen(true);
         }
