@@ -656,23 +656,13 @@ const DreamDetail = () => {
                       }
                     }
                   } else if (navigator.share) {
+                    // Web share - use URL-based sharing to avoid iframe file restrictions
                     try {
-                      if (isVideo && dream.ai_video_url) {
-                        await navigator.share({
-                          title: dream.title,
-                          text: shareText,
-                          url: dream.ai_video_url,
-                        });
-                      } else {
-                        const base64Data = await getImageBase64ForShare();
-                        const blob = await fetch(base64Data).then(r => r.blob());
-                        const file = new File([blob], "dream.png", { type: "image/png" });
-                        await navigator.share({
-                          title: dream.title,
-                          text: shareText,
-                          files: [file],
-                        });
-                      }
+                      await navigator.share({
+                        title: dream.title,
+                        text: shareText,
+                        url: "https://dreamarai.app",
+                      });
                       
                       // Record share with bonus for web
                       await shareWithBonus(
@@ -680,8 +670,24 @@ const DreamDetail = () => {
                         { title: dream.title, text: shareText },
                         "web"
                       );
-                    } catch (error) {
-                      console.log("Share cancelled:", error);
+                    } catch (error: any) {
+                      // If share was blocked by policy or user cancelled, fall back to clipboard
+                      if (error.name === 'NotAllowedError') {
+                        const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
+                        try {
+                          await navigator.clipboard.writeText(shareText + " " + mediaUrl);
+                          toast({
+                            title: "Link copied!",
+                            description: "Share text copied to clipboard. Use the platform buttons below to share.",
+                          });
+                        } catch {
+                          toast({
+                            title: "Share not available",
+                            description: "Use the share buttons below",
+                          });
+                        }
+                      }
+                      // AbortError means user cancelled - do nothing
                     }
                   } else {
                     // No share API available - copy to clipboard
