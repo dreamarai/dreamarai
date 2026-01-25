@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock, Smartphone } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock, Smartphone, Send } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,10 @@ import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { Media } from "@capacitor-community/media";
 import { useShareBonus } from "@/hooks/useShareBonus";
+import { DreamPatternInsight } from "@/components/DreamPatternInsight";
+import { CollapsibleDreamText } from "@/components/CollapsibleDreamText";
+import { DreamTagGroups } from "@/components/DreamTagGroups";
+import { DreamSafetyFooter } from "@/components/DreamSafetyFooter";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -567,10 +571,13 @@ const DreamDetail = () => {
             )}
 
             <div className="p-6 space-y-4">
+              {/* Dream Pattern Insight */}
+              <DreamPatternInsight tags={dream.tags || []} dreamText={dream.description} />
+
               <div className="flex items-start justify-between">
                 <div className="space-y-2 flex-1">
                   <div className="flex items-center gap-3">
-                    <h1 className="text-3xl font-bold">{dream.title}</h1>
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight leading-tight">{dream.title}</h1>
                     {dream.emotion && (
                       <span className="text-3xl">
                         {emotionEmojis[dream.emotion] || "💭"}
@@ -589,36 +596,32 @@ const DreamDetail = () => {
                 </div>
               </div>
 
-              <div className="prose prose-invert max-w-none">
-                <p className="text-foreground whitespace-pre-wrap">{dream.description}</p>
-              </div>
+              {/* Collapsible dream text */}
+              <CollapsibleDreamText text={dream.description} maxLines={2} />
 
+              {/* Grouped tags */}
               {dream.tags && dream.tags.length > 0 && (
-                <div className="flex items-center gap-2 flex-wrap pt-2">
-                  {dream.tags.map((tag: string, idx: number) => (
-                    <Badge key={idx} variant="secondary">
-                      {tag}
-                    </Badge>
-                  ))}
+                <div className="pt-2">
+                  <DreamTagGroups tags={dream.tags} />
                 </div>
               )}
 
-              {/* Public/Private Toggle */}
+              {/* Share to Dream Map Section */}
               <Card className="p-4 bg-card/50 border-border">
                 <div className="flex items-center justify-between">
                   <div className="flex items-start gap-3">
                     {dream.is_public ? (
-                      <Globe className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
+                      <span className="text-lg">🌍</span>
                     ) : (
                       <Lock className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
                     )}
                     <div>
                       <p className="text-sm font-medium">
-                        {dream.is_public ? "Public Dream" : "Private Dream"}
+                        {dream.is_public ? "Shared Anonymously on Dream Map" : "Private Dream"}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {dream.is_public 
-                          ? "Visible on the worldwide dream feed" 
+                          ? "Helping shape global dream trends" 
                           : "Only you can see this dream"}
                       </p>
                     </div>
@@ -659,19 +662,19 @@ const DreamDetail = () => {
 
               {/* Bolt-on Options */}
               <div className="space-y-3 pt-4">
-                {/* Watermark notice - different for free vs premium/ultra */}
+                {/* Watermark messaging - reframed */}
                 {dream.has_watermark && (
                   <Card className={`p-4 ${tier === "free" ? "bg-muted/5 border-muted/20" : "bg-primary/5 border-primary/20"}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-start gap-3">
-                        <Sparkles className={`h-5 w-5 flex-shrink-0 mt-0.5 ${tier === "free" ? "text-primary" : "text-green-500"}`} />
+                        <span className="text-lg flex-shrink-0">✨</span>
                         <div>
                           <p className="text-sm font-medium">
-                            {tier === "free" ? "Watermarked Image" : "Remove Watermark"}
+                            {tier === "free" ? "Shared images include a DreamarAI mark" : "Remove Watermark"}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {tier === "free" 
-                              ? "Upgrade to Premium or Ultra for watermark-free images"
+                              ? "Upgrade to remove"
                               : "As an upgraded member, you can remove the watermark from this image"}
                           </p>
                         </div>
