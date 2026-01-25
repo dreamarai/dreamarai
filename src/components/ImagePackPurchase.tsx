@@ -24,18 +24,19 @@ interface ImagePackPurchaseProps {
   };
 }
 
-type BundleOption = "starter" | "pro" | "unlimited";
+type BundleOption = "single" | "starter" | "pro" | "unlimited";
 
 const bundleOptions: { key: BundleOption; sliderValue: number }[] = [
-  { key: "starter", sliderValue: 0 },
-  { key: "pro", sliderValue: 1 },
-  { key: "unlimited", sliderValue: 2 },
+  { key: "single", sliderValue: 0 },
+  { key: "starter", sliderValue: 1 },
+  { key: "pro", sliderValue: 2 },
+  { key: "unlimited", sliderValue: 3 },
 ];
 
 export function ImagePackPurchase({ open, onOpenChange, userTier, onPurchaseSuccess, pendingDreamData }: ImagePackPurchaseProps) {
   const { toast } = useToast();
   const { isNative, isIOS } = usePlatform();
-  const [bundleSliderValue, setBundleSliderValue] = useState([1]); // Default to Pro Pack (best value)
+  const [bundleSliderValue, setBundleSliderValue] = useState([2]); // Default to Value Pack (popular)
   const [purchasing, setPurchasing] = useState(false);
 
   const selectedBundle = bundleOptions[bundleSliderValue[0]];
@@ -138,14 +139,15 @@ export function ImagePackPurchase({ open, onOpenChange, userTier, onPurchaseSucc
               <Slider
                 value={bundleSliderValue}
                 onValueChange={setBundleSliderValue}
-                max={2}
+                max={3}
                 step={1}
                 className="w-full"
               />
               <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-                <span>1K</span>
-                <span>10K</span>
-                <span>100K</span>
+                <span>1</span>
+                <span>10</span>
+                <span>25</span>
+                <span>60</span>
               </div>
             </div>
 
