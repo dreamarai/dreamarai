@@ -40,6 +40,18 @@ async function uploadImageToStorage(
   return publicUrl;
 }
 
+// Helper to convert Uint8Array to base64 without stack overflow
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  // Process in chunks to avoid stack overflow with large images
+  const CHUNK_SIZE = 8192;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    const chunk = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.length));
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
 // Apply watermark using Canvas API (reliable server-side approach)
 async function applyWatermark(base64Image: string): Promise<string> {
   console.log("Applying watermark using image processing...");
@@ -89,9 +101,9 @@ async function applyWatermark(base64Image: string): Promise<string> {
     ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
     ctx.fillText(brandName, x, canvas.height - bottomPadding);
     
-    // Convert back to base64
+    // Convert back to base64 using chunked approach to avoid stack overflow
     const watermarkedBuffer = canvas.toBuffer("image/png");
-    const watermarkedBase64 = `data:image/png;base64,${btoa(String.fromCharCode(...watermarkedBuffer))}`;
+    const watermarkedBase64 = `data:image/png;base64,${uint8ArrayToBase64(watermarkedBuffer)}`;
     
     console.log("Watermark applied successfully via Canvas");
     return watermarkedBase64;
