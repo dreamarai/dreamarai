@@ -645,40 +645,62 @@ const DreamDetail = () => {
                         "native"
                       );
                     } else {
-                      // Web: use navigator.share with bonus tracking
-                      if (navigator.share && !window.frameElement) {
-                        const blob = await fetch(base64Data).then(r => r.blob());
-                        const file = new File([blob], fileName, { type: isVideo ? "video/mp4" : "image/png" });
-                        
-                        await navigator.share({
-                          title: dream.title,
-                          text: shareText,
-                          files: [file],
-                        });
-                        
-                        // Record share with bonus for web
-                        await shareWithBonus(
-                          dream.id,
-                          { title: dream.title, text: shareText },
-                          "web"
-                        );
-                      } else {
-                        // Fallback for iframe - open share menu dropdown
-                        toast({
-                          title: "Choose a platform below",
-                          description: "Use the share buttons to share your dream",
-                        });
+                      // Web: try navigator.share, but handle iframe/policy restrictions
+                      let webShareWorked = false;
+                      
+                      if (navigator.share) {
+                        try {
+                          const blob = await fetch(base64Data).then(r => r.blob());
+                          const file = new File([blob], fileName, { type: isVideo ? "video/mp4" : "image/png" });
+                          
+                          await navigator.share({
+                            title: dream.title,
+                            text: shareText,
+                            files: [file],
+                          });
+                          
+                          webShareWorked = true;
+                          
+                          // Record share with bonus for web
+                          await shareWithBonus(
+                            dream.id,
+                            { title: dream.title, text: shareText },
+                            "web"
+                          );
+                        } catch (shareErr: any) {
+                          // NotAllowedError = iframe/policy restriction, AbortError = user canceled
+                          if (shareErr.name === "AbortError") {
+                            // User canceled - don't show error
+                            return;
+                          }
+                          // For NotAllowedError or other errors, fall through to clipboard fallback
+                          console.log("Web Share API blocked, using fallback:", shareErr.name);
+                        }
+                      }
+                      
+                      if (!webShareWorked) {
+                        // Fallback: copy text to clipboard and show guidance
+                        try {
+                          await navigator.clipboard.writeText(shareText);
+                          toast({
+                            title: "Link copied!",
+                            description: "Share text copied to clipboard. Use the platform buttons below to share your dream image.",
+                          });
+                        } catch {
+                          toast({
+                            title: "Share your dream",
+                            description: "Use the platform buttons below to share your dream",
+                          });
+                        }
                       }
                     }
                   } catch (error: any) {
-                    if (error.message !== 'Share canceled') {
-                      console.error("Share error:", error);
-                      toast({
-                        title: "Share failed",
-                        description: "Could not share file",
-                        variant: "destructive",
-                      });
-                    }
+                    console.error("Share error:", error);
+                    // Final fallback - show platform options
+                    toast({
+                      title: "Use platform buttons",
+                      description: "Choose a sharing option below",
+                    });
                   }
                 }}
                 className="w-full bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-glow"
