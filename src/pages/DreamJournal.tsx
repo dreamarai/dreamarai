@@ -883,7 +883,38 @@ const DreamJournal = () => {
         await Haptics.impact({ style: ImpactStyle.Medium });
       }
 
-      // Check if getUserMedia is available
+      // Check if we're on native iOS/Android - use capacitor-voice-recorder
+      if (isNative) {
+        console.log("[Mic] Using native voice recorder plugin");
+        const { VoiceRecorder } = await import('capacitor-voice-recorder');
+        
+        // Check/request permission
+        const permResult = await VoiceRecorder.requestAudioRecordingPermission();
+        console.log("[Mic] Permission result:", permResult);
+        
+        if (!permResult.value) {
+          console.log("[Mic] Permission denied");
+          setMicPermissionOpen(true);
+          return;
+        }
+        
+        // Permission granted - remember this
+        localStorage.setItem('micPermissionGranted', 'true');
+        micPermissionGranted.current = true;
+        
+        // Start recording
+        const startResult = await VoiceRecorder.startRecording();
+        console.log("[Mic] Start result:", startResult);
+        
+        setIsRecording(true);
+        toast({
+          title: "Recording started",
+          description: "Speak your dream clearly...",
+        });
+        return;
+      }
+
+      // Web fallback - check if getUserMedia is available
       console.log("[Mic] navigator.mediaDevices:", typeof navigator.mediaDevices);
       console.log("[Mic] getUserMedia:", typeof navigator.mediaDevices?.getUserMedia);
       
@@ -978,6 +1009,50 @@ const DreamJournal = () => {
   };
 
   const stopRecording = async () => {
+    console.log("[Mic] stopRecording called, isRecording:", isRecording, "isNative:", isNative);
+    
+    // Native recording - use voice recorder plugin
+    if (isNative && isRecording) {
+      try {
+        if (isNative) {
+          await Haptics.impact({ style: ImpactStyle.Light });
+        }
+        
+        const { VoiceRecorder } = await import('capacitor-voice-recorder');
+        const result = await VoiceRecorder.stopRecording();
+        console.log("[Mic] Native stop result:", result.value?.mimeType, "data length:", result.value?.recordDataBase64?.length);
+        
+        setIsRecording(false);
+        
+        if (result.value?.recordDataBase64) {
+          // The plugin returns base64 data - convert to blob for transcription
+          const mimeType = result.value.mimeType || 'audio/aac';
+          console.log("[Mic] Converting base64 to blob, mimeType:", mimeType);
+          
+          // Decode base64 to binary
+          const binaryString = atob(result.value.recordDataBase64);
+          const bytes = new Uint8Array(binaryString.length);
+          for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+          }
+          const audioBlob = new Blob([bytes], { type: mimeType });
+          console.log("[Mic] Blob created, size:", audioBlob.size);
+          
+          await transcribeAudio(audioBlob);
+        }
+      } catch (error) {
+        console.error("[Mic] Error stopping native recording:", error);
+        setIsRecording(false);
+        toast({
+          title: "Recording Error",
+          description: "Could not stop recording properly.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+    
+    // Web recording
     if (mediaRecorderRef.current && isRecording) {
       // Haptic feedback on stop
       if (isNative) {
