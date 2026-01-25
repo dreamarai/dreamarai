@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
-import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film, Globe, RefreshCw } from "lucide-react";
+import { ArrowLeft, Download, Share2, Sparkles, Plus, Pencil, Check, Film, Globe, RefreshCw, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect } from "react";
@@ -40,6 +40,10 @@ import {
   calculateSentimentScore,
   getCurrentLogTime
 } from "@/lib/dreamMetrics";
+import { DreamPatternInsight } from "@/components/DreamPatternInsight";
+import { CollapsibleDreamText } from "@/components/CollapsibleDreamText";
+import { DreamTagGroups } from "@/components/DreamTagGroups";
+import { DreamSafetyFooter } from "@/components/DreamSafetyFooter";
 
 const DreamResult = () => {
   const location = useLocation();
@@ -973,9 +977,13 @@ const DreamResult = () => {
             </div>
 
             <div className="p-6 space-y-4">
+              {/* Dream Pattern Insight - PROMPT 1 */}
+              <DreamPatternInsight tags={currentTags} dreamText={dreamData.dreamText} />
+
               <div>
+                {/* Cinematic title styling - PROMPT 3 */}
                 {isEditingTitle ? (
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2 mb-3">
                     <Input
                       value={editedTitle}
                       onChange={(e) => setEditedTitle(e.target.value)}
@@ -991,8 +999,10 @@ const DreamResult = () => {
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 mb-2 group">
-                    <h2 className="text-2xl font-bold">{editedTitle || dreamData.title}</h2>
+                  <div className="flex items-center gap-2 mb-3 group">
+                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight leading-tight">
+                      {editedTitle || dreamData.title}
+                    </h2>
                     <Button
                       size="icon"
                       variant="ghost"
@@ -1003,23 +1013,20 @@ const DreamResult = () => {
                     </Button>
                   </div>
                 )}
-                <p className="text-muted-foreground mb-3">{dreamData.dreamText}</p>
                 
-                {/* Tags Section */}
-                <div className="flex flex-wrap gap-2 items-center">
-                  {currentTags.map((tag, index) => (
-                    <Badge
-                      key={index}
-                      variant="secondary"
-                      className="cursor-pointer hover:bg-destructive/20"
-                      onClick={() => handleRemoveTag(tag)}
-                    >
-                      {tag} ×
-                    </Badge>
-                  ))}
+                {/* Collapsible dream text - PROMPT 2 */}
+                <CollapsibleDreamText text={dreamData.dreamText} maxLines={2} />
+                
+                {/* Grouped tags - PROMPT 4 */}
+                <div className="mt-4 space-y-2">
+                  <DreamTagGroups 
+                    tags={currentTags} 
+                    onRemoveTag={handleRemoveTag}
+                    editable={true}
+                  />
                   
                   {showAddTag ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 mt-2">
                       <Input
                         value={newTag}
                         onChange={(e) => setNewTag(e.target.value)}
@@ -1049,15 +1056,25 @@ const DreamResult = () => {
                 </div>
               </div>
 
-              {/* Share to Dream Map Section */}
+              {/* Primary Share CTA - PROMPT 6 & 7 */}
+              <Button
+                onClick={handleShare}
+                className="w-full bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-glow"
+                size="lg"
+              >
+                <Send className="h-5 w-5 mr-2" />
+                Share This Dream
+              </Button>
+
+              {/* Share to Dream Map Section - PROMPT 5 */}
               <Card className="p-4 bg-card/50 border-border">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <Globe className="h-5 w-5 text-primary" />
+                    <span className="text-lg">🌍</span>
                     <div>
-                      <p className="font-medium">Share to Dream Map</p>
+                      <p className="font-medium">Share Anonymously to Dream Map</p>
                       <p className="text-xs text-muted-foreground">
-                        {userCountry ? `Visible in ${userCountry} & worldwide trends` : 'Let others see your dream'}
+                        Help shape global dream trends
                       </p>
                     </div>
                   </div>
@@ -1068,20 +1085,20 @@ const DreamResult = () => {
                 </div>
               </Card>
 
-              {/* Video Generation Section */}
+              {/* Video Generation Section - PROMPT 9 */}
               {!generatedVideoUrl && !dreamData.videoUrl && (
                 <Card className="p-4 bg-card/50 border-border">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-3">
-                      <Film className="h-5 w-5 text-primary" />
+                      <span className="text-lg">🎬</span>
                       <div>
-                        <p className="font-medium">Turn into Video</p>
+                        <p className="font-medium">Turn this dream into a cinematic moment</p>
                         <p className="text-xs text-muted-foreground">
                           {userTier === "ultra" && freeVideosRemaining > 0
                             ? `${freeVideosRemaining} free video${freeVideosRemaining !== 1 ? 's' : ''} remaining`
                             : videoFeatureUnlocked
                             ? "One video credit available"
-                            : `£${getVideoPriceForTier(userTier).price.toFixed(2)} per cinematic video`}
+                            : `£${getVideoPriceForTier(userTier).price.toFixed(2)}`}
                         </p>
                       </div>
                     </div>
@@ -1097,7 +1114,7 @@ const DreamResult = () => {
                         disabled={purchasingVideo}
                         className="bg-primary hover:bg-primary/90"
                       >
-                        {purchasingVideo ? "..." : `Buy £${getVideoPriceForTier(userTier).price.toFixed(2)}`}
+                        {purchasingVideo ? "..." : `£${getVideoPriceForTier(userTier).price.toFixed(2)}`}
                       </Button>
                     )}
                   </div>
@@ -1138,15 +1155,16 @@ const DreamResult = () => {
                 </Card>
               )}
 
+              {/* Watermark messaging - PROMPT 8 */}
               {dreamData.hasWatermark && (
-                <Card className="p-4 bg-primary/10 border-primary/20 overflow-hidden">
+                <Card className="p-4 bg-muted/5 border-muted/20 overflow-hidden">
                   <div className="space-y-3 w-full">
                     <div className="flex items-start gap-3">
-                      <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+                      <span className="text-lg flex-shrink-0">✨</span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium mb-1">Free Tier Watermark</p>
+                        <p className="text-sm font-medium mb-1">Shared images include a DreamarAI mark</p>
                         <p className="text-xs text-muted-foreground">
-                          Upgrade to Premium or Ultra to remove watermarks from your dream images
+                          Upgrade to remove
                         </p>
                       </div>
                     </div>
@@ -1164,24 +1182,62 @@ const DreamResult = () => {
                         onClick={handleWatermarkRemoval}
                         className="w-full"
                       >
-                        Save & Remove Watermark (£0.49)
+                        Remove from This Dream (£0.49)
                       </Button>
                     </div>
                   </div>
                 </Card>
               )}
 
-              <div className="grid grid-cols-4 gap-2">
+              {/* Safety footer - PROMPT 10 */}
+              <DreamSafetyFooter dreamText={dreamData.dreamText} tags={currentTags} />
+
+              {/* Reordered action buttons - PROMPT 6: Share → Save → Download */}
+              <div className="flex flex-wrap gap-2">
+                {/* Secondary share options */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <Share2 className="h-4 w-4 mr-2" />
+                      Share to...
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={shareToInstagram}>
+                      📸 Instagram Stories
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={shareToFacebook}>
+                      👥 Facebook
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={shareToTwitter}>
+                      🐦 Twitter/X
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={copyToClipboard}>
+                      📋 Copy Image
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleShare}>
+                      ➕ More...
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 <Button
                   onClick={handleSave}
                   disabled={saving}
-                  className="bg-primary hover:bg-primary/90 shadow-glow"
+                  variant="secondary"
+                  size="sm"
                 >
                   {saving ? "..." : "Save"}
                 </Button>
                 
+                <Button onClick={handleDownload} variant="outline" size="sm">
+                  <Download className="h-4 w-4 mr-2" />
+                  Download
+                </Button>
+                
                 <Button
-                  variant="secondary"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     navigate("/journal", {
                       state: {
@@ -1192,36 +1248,8 @@ const DreamResult = () => {
                     });
                   }}
                 >
-                  <RefreshCw className="h-4 w-4" />
-                </Button>
-                
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline">
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem onClick={shareToInstagram}>
-                      Instagram
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={shareToFacebook}>
-                      Facebook
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={shareToTwitter}>
-                      Twitter/X
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={copyToClipboard}>
-                      Copy Image
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleShare}>
-                      More...
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <Button onClick={handleDownload} variant="outline">
-                  <Download className="h-4 w-4" />
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Regenerate
                 </Button>
               </div>
             </div>
