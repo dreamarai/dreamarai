@@ -19,6 +19,7 @@ import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
 import { BannerAd } from "@/components/BannerAd";
 import logo from "@/assets/logo.png";
+import { groupDreamsByWorld, generateStoryArcs, WORLD_CATEGORIES, DreamWithThemes } from "@/lib/dreamThemes";
 
 interface Dream {
   id: string;
@@ -244,8 +245,12 @@ const Dreamflix = () => {
   };
 
   const analyzeContent = (dreamsList: Dream[], faces: UserFace[]) => {
-    // Extract and group by tags
-    const tagGroups: Record<string, { dreams: Dream[]; thumbnail: string | null }> = {};
+    // Convert dreams to DreamWithThemes format
+    const dreamsWithThemes: DreamWithThemes[] = dreamsList.map(d => ({
+      ...d,
+      themes: [],
+      worldCategories: [],
+    }));
 
     // Group dreams by face_id for accurate per-face counting
     const dreamsByFaceId: Record<string, Dream[]> = {};
@@ -258,39 +263,14 @@ const Dreamflix = () => {
       }
     });
 
-    dreamsList.forEach((dream) => {
-      const tags = dream.tags || [];
-
-      // Group by tags - each tag is a potential "world"
-      tags.forEach((tag) => {
-        if (!tagGroups[tag]) {
-          tagGroups[tag] = { dreams: [], thumbnail: null };
-        }
-        tagGroups[tag].dreams.push(dream);
-        if (!tagGroups[tag].thumbnail && dream.ai_image_url) {
-          tagGroups[tag].thumbnail = dream.ai_image_url;
-        }
-      });
-    });
-
-    // Create story arcs from recurring tags (2+ dreams)
-    const arcColors = [
-      "from-violet-600 to-purple-800",
-      "from-blue-600 to-cyan-800",
-      "from-rose-600 to-pink-800",
-      "from-amber-600 to-orange-800",
-      "from-emerald-600 to-teal-800",
-    ];
-    const sortedTags = Object.entries(tagGroups)
-      .filter(([_, data]) => data.dreams.length >= 2)
-      .sort((a, b) => b[1].dreams.length - a[1].dreams.length);
-
-    const arcs: StoryArc[] = sortedTags.slice(0, 5).map(([tag, data], index) => ({
-      id: tag,
-      name: `The ${tag.charAt(0).toUpperCase() + tag.slice(1)} Saga`,
-      theme: tag,
-      dreams: data.dreams,
-      color: arcColors[index % arcColors.length],
+    // Use smart thematic detection for story arcs
+    const smartArcs = generateStoryArcs(dreamsWithThemes, 5);
+    const arcs: StoryArc[] = smartArcs.map(arc => ({
+      id: arc.id,
+      name: arc.name,
+      theme: arc.theme,
+      dreams: arc.dreams as Dream[],
+      color: arc.color,
     }));
 
     // Create characters from user's saved faces - only show faces that appear in dreams, limit to top 5
@@ -309,73 +289,19 @@ const Dreamflix = () => {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    // Create worlds by grouping similar tags into broader genre-like categories
-    const genreMapping: Record<string, string[]> = {
-      "Adventure & Exploration": ["adventure", "exploration", "journey", "travel", "quest", "expedition", "discovery", "wandering", "searching", "exploring"],
-      "Fantasy & Magic": ["fantasy", "magic", "magical", "supernatural", "mythical", "enchanted", "wizard", "witch", "dragon", "fairy", "unicorn", "spell", "mystical"],
-      "Nature & Outdoors": ["nature", "forest", "ocean", "beach", "mountain", "water", "river", "lake", "sea", "garden", "tree", "animal", "wildlife", "outdoor", "sky", "clouds", "rain", "storm", "snow", "sun", "moon", "stars"],
-      "Urban & City Life": ["city", "urban", "building", "street", "downtown", "apartment", "office", "work", "traffic", "subway", "metropolitan"],
-      "Home & Family": ["home", "house", "family", "parent", "mother", "father", "child", "children", "sibling", "relative", "domestic", "bedroom", "kitchen", "living room"],
-      "Action & Conflict": ["chase", "running", "escape", "fight", "battle", "war", "conflict", "danger", "threat", "attack", "defend", "survival", "action"],
-      "Romance & Relationships": ["love", "romance", "romantic", "relationship", "dating", "marriage", "partner", "friend", "friendship", "social", "ex", "crush"],
-      "Fear & Nightmares": ["fear", "scary", "nightmare", "horror", "dark", "death", "falling", "drowning", "monster", "demon", "ghost", "haunted", "terrifying", "anxiety", "panic"],
-      "Flying & Freedom": ["flying", "flight", "floating", "soaring", "levitating", "wings", "freedom", "liberation", "weightless"],
-      "School & Learning": ["school", "college", "university", "classroom", "teacher", "student", "exam", "test", "study", "learning", "education"],
-      "Transformation & Change": ["transformation", "change", "metamorphosis", "becoming", "evolving", "shifting", "morphing", "different", "new"],
-      "Mystery & Unknown": ["mystery", "unknown", "strange", "weird", "bizarre", "surreal", "confused", "lost", "puzzle", "secret", "hidden"],
-    };
-
-    // Create a map to group dreams by genre
-    const genreGroups: Record<string, { dreams: Set<string>; dreamsList: Dream[]; thumbnail: string | null }> = {};
+    // Use smart thematic detection for worlds
+    const worldGroups = groupDreamsByWorld(dreamsWithThemes);
     
-    // Initialize genre groups
-    Object.keys(genreMapping).forEach(genre => {
-      genreGroups[genre] = { dreams: new Set(), dreamsList: [], thumbnail: null };
-    });
-    genreGroups["Other Dreams"] = { dreams: new Set(), dreamsList: [], thumbnail: null };
-
-    // Assign each dream to genres based on tags
-    dreamsList.forEach((dream) => {
-      const tags = dream.tags || [];
-      let assigned = false;
-      
-      tags.forEach((tag) => {
-        const tagLower = tag.toLowerCase();
-        for (const [genre, keywords] of Object.entries(genreMapping)) {
-          if (keywords.some(keyword => tagLower.includes(keyword) || keyword.includes(tagLower))) {
-            if (!genreGroups[genre].dreams.has(dream.id)) {
-              genreGroups[genre].dreams.add(dream.id);
-              genreGroups[genre].dreamsList.push(dream);
-              if (!genreGroups[genre].thumbnail && dream.ai_image_url) {
-                genreGroups[genre].thumbnail = dream.ai_image_url;
-              }
-            }
-            assigned = true;
-          }
-        }
-      });
-      
-      // If no genre matched, add to "Other Dreams"
-      if (!assigned && !genreGroups["Other Dreams"].dreams.has(dream.id)) {
-        genreGroups["Other Dreams"].dreams.add(dream.id);
-        genreGroups["Other Dreams"].dreamsList.push(dream);
-        if (!genreGroups["Other Dreams"].thumbnail && dream.ai_image_url) {
-          genreGroups["Other Dreams"].thumbnail = dream.ai_image_url;
-        }
-      }
-    });
-
-    // Convert to array and filter out empty genres
-    const worldsArray: RecurringElement[] = Object.entries(genreGroups)
-      .filter(([_, data]) => data.dreamsList.length > 0)
+    // Convert to RecurringElement format
+    const worldsArray: RecurringElement[] = Object.entries(worldGroups)
       .map(([name, data]) => ({
         name,
-        count: data.dreamsList.length,
-        dreams: data.dreamsList,
+        count: data.dreams.length,
+        dreams: data.dreams as Dream[],
         thumbnail: data.thumbnail,
       }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+      .slice(0, 12);
 
     setStoryArcs(arcs);
     setCharacters(charactersArray);
