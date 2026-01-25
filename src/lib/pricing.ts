@@ -205,29 +205,37 @@ export const FACE_PACKS = {
 
 // Image pack configurations - All purchased images are HD quality
 export const IMAGE_PACKS = {
+  single: {
+    name: "Single Image",
+    description: "1 HD dream image",
+    images: 1,
+    price: 0.24,
+    priceId: STRIPE_PRICES.IMAGE_SINGLE,
+    iapProductId: "com.dreamarai.image.pack.single",
+  },
   starter: {
-    name: "Starter HD Pack",
-    description: "1,000 HD dream images",
-    images: 1000,
+    name: "Essential Pack",
+    description: "10 HD dream images",
+    images: 10,
     price: 0.99,
-    priceId: STRIPE_PRICES.IMAGE_PACK_10, // Reuse existing price ID for now
-    iapProductId: "com.dreamarai.image.pack.starter",
+    priceId: STRIPE_PRICES.IMAGE_PACK_10,
+    iapProductId: "com.dreamarai.image.pack.essential",
   },
   pro: {
-    name: "Pro HD Pack",
-    description: "10,000 HD dream images",
-    images: 10000,
-    price: 4.99,
-    priceId: STRIPE_PRICES.IMAGE_PACK_25, // Reuse existing price ID for now
+    name: "Value Pack",
+    description: "25 HD dream images",
+    images: 25,
+    price: 1.99,
+    priceId: STRIPE_PRICES.IMAGE_PACK_25,
     iapProductId: "com.dreamarai.image.pack.pro",
     popular: true,
   },
   unlimited: {
-    name: "Mega HD Pack",
-    description: "100,000 HD dream images",
-    images: 100000,
-    price: 19.99,
-    priceId: STRIPE_PRICES.IMAGE_PACK_60, // Reuse existing price ID for now
+    name: "Power Pack",
+    description: "60 HD dream images",
+    images: 60,
+    price: 3.99,
+    priceId: STRIPE_PRICES.IMAGE_PACK_60,
     iapProductId: "com.dreamarai.image.pack.unlimited",
     bestValue: true,
   },
