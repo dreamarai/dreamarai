@@ -570,18 +570,24 @@ const Subscriptions = () => {
                   </p>
                 </div>
 
-                {/* Extra Purchased Images */}
-                {extraImages > 0 && (
+                {/* Earned Images - always show for free users, or when they have bonus images */}
+                {(currentTier === "free" || extraImages > 0 || shareBonusImages > 0) && (
                   <div>
                     <p className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Sparkles className="h-3 w-3" />
-                      Bonus Images
+                      <Gift className="h-3 w-3 text-green-400" />
+                      Earned Images
                     </p>
-                    <p className="text-2xl font-bold text-primary">
-                      {extraImages}
-                      <span className="text-base font-normal text-muted-foreground ml-2">purchased</span>
+                    <p className="text-2xl font-bold text-green-400">
+                      +{extraImages + shareBonusImages}
+                      <span className="text-base font-normal text-green-400/70 ml-2">bonus</span>
                     </p>
-                    <p className="text-xs text-muted-foreground">Never expire</p>
+                    {(extraImages > 0 || shareBonusImages > 0) && (
+                      <p className="text-xs text-muted-foreground">
+                        {extraImages > 0 && `${extraImages} purchased`}
+                        {extraImages > 0 && shareBonusImages > 0 && " + "}
+                        {shareBonusImages > 0 && `${shareBonusImages} from shares`}
+                      </p>
+                    )}
                   </div>
                 )}
                 <div>
