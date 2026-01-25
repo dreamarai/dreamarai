@@ -75,7 +75,6 @@ async function applyWatermark(base64Image: string): Promise<string> {
     // Configure watermark
     const brandName = "dreamarAI";
     const fontSize = Math.max(image.width() * 0.035, 18);
-    const x = canvas.width / 2;
     const bottomPadding = fontSize * 1.5;
     
     // Add subtle gradient overlay at bottom for readability
@@ -88,8 +87,13 @@ async function applyWatermark(base64Image: string): Promise<string> {
     
     // Set up text styling
     ctx.font = `600 ${fontSize}px sans-serif`;
-    ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
+    
+    // Measure text width and calculate center position manually
+    // (some canvas libraries don't support textAlign properly)
+    const textMetrics = ctx.measureText(brandName);
+    const textWidth = textMetrics.width;
+    const x = (canvas.width - textWidth) / 2;
     
     // Add shadow for depth
     ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
@@ -97,7 +101,7 @@ async function applyWatermark(base64Image: string): Promise<string> {
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 2;
     
-    // Draw watermark text
+    // Draw watermark text - manually centered
     ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
     ctx.fillText(brandName, x, canvas.height - bottomPadding);
     
