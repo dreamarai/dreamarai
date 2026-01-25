@@ -40,6 +40,13 @@ import {
   calculateSentimentScore,
   getCurrentLogTime
 } from "@/lib/dreamMetrics";
+import { MessageCircle } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { DreamPatternInsight } from "@/components/DreamPatternInsight";
 import { CollapsibleDreamText } from "@/components/CollapsibleDreamText";
 import { DreamTagGroups } from "@/components/DreamTagGroups";
@@ -73,6 +80,7 @@ const DreamResult = () => {
   const [isPublic, setIsPublic] = useState(false);
   const [showInterstitial, setShowInterstitial] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
+  const [showShareSheet, setShowShareSheet] = useState(false);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -591,23 +599,16 @@ const DreamResult = () => {
           if (result.shared) {
             trackShare(undefined, "web");
           }
-        } catch (error) {
-          console.log("Share cancelled:", error);
+        } catch (error: any) {
+          // If share was blocked by policy, show share sheet with platform options
+          if (error.name === 'NotAllowedError') {
+            setShowShareSheet(true);
+          }
+          // AbortError means user cancelled - do nothing
         }
       } else {
-        // No share API available - copy to clipboard
-        try {
-          await navigator.clipboard.writeText(getShareText());
-          toast({
-            title: "Link copied!",
-            description: "Share text copied to clipboard",
-          });
-        } catch {
-          toast({
-            title: "Share not available",
-            description: "Use the share buttons below",
-          });
-        }
+        // No share API available - show share sheet with platform options
+        setShowShareSheet(true);
       }
     } catch (error: any) {
       if (error.message !== 'Share canceled') {
@@ -1274,6 +1275,115 @@ const DreamResult = () => {
         onClose={handleInterstitialClose}
         adSlot="dream-result-interstitial"
       />
+
+      {/* Share Sheet for web fallback */}
+      <Sheet open={showShareSheet} onOpenChange={setShowShareSheet}>
+        <SheetContent side="bottom" className="rounded-t-xl">
+          <SheetHeader className="pb-4">
+            <SheetTitle className="text-center">Share This Dream</SheetTitle>
+          </SheetHeader>
+          <div className="grid grid-cols-4 gap-4 pb-6">
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                const shareText = getShareText();
+                window.open(`https://wa.me/?text=${encodeURIComponent(shareText + " https://dreamarai.app")}`, "_blank");
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-[#25D366] flex items-center justify-center">
+                <MessageCircle className="h-6 w-6 text-white" />
+              </div>
+              <span className="text-xs">WhatsApp</span>
+            </button>
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                const shareText = getShareText();
+                window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://dreamarai.app")}&quote=${encodeURIComponent(shareText)}`, "_blank");
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-[#1877F2] flex items-center justify-center">
+                <span className="text-white font-bold text-xl">f</span>
+              </div>
+              <span className="text-xs">Facebook</span>
+            </button>
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                const shareText = getShareText();
+                window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText + " https://dreamarai.app")}`, "_blank");
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-black flex items-center justify-center">
+                <span className="text-white font-bold text-lg">𝕏</span>
+              </div>
+              <span className="text-xs">X</span>
+            </button>
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                window.open(`https://www.instagram.com/`, "_blank");
+                navigator.clipboard.writeText(dreamData.imageUrl);
+                toast({
+                  title: "Link copied!",
+                  description: "Paste it in Instagram to share",
+                });
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#833AB4] via-[#FD1D1D] to-[#F77737] flex items-center justify-center">
+                <span className="text-white text-xl">📷</span>
+              </div>
+              <span className="text-xs">Instagram</span>
+            </button>
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                const shareText = getShareText();
+                window.open(`sms:?body=${encodeURIComponent(shareText)}`, "_blank");
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                <MessageCircle className="h-6 w-6" />
+              </div>
+              <span className="text-xs">Message</span>
+            </button>
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                const shareText = getShareText();
+                window.open(`mailto:?subject=${encodeURIComponent(editedTitle || dreamData.title)}&body=${encodeURIComponent(shareText)}`, "_blank");
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                <Send className="h-6 w-6" />
+              </div>
+              <span className="text-xs">Email</span>
+            </button>
+            <button
+              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+              onClick={() => {
+                navigator.clipboard.writeText(dreamData.imageUrl);
+                toast({
+                  title: "Link copied!",
+                  description: "Share it anywhere you like",
+                });
+                setShowShareSheet(false);
+              }}
+            >
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                <span className="text-xl">📋</span>
+              </div>
+              <span className="text-xs">Copy Link</span>
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };

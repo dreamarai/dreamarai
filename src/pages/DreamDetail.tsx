@@ -40,6 +40,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 const DreamDetail = () => {
   const { id } = useParams();
@@ -59,6 +65,7 @@ const DreamDetail = () => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [videoError, setVideoError] = useState(false);
   const [videoPurchaseSuccess, setVideoPurchaseSuccess] = useState(false);
+  const [showShareSheet, setShowShareSheet] = useState(false);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -671,39 +678,15 @@ const DreamDetail = () => {
                         "web"
                       );
                     } catch (error: any) {
-                      // If share was blocked by policy or user cancelled, fall back to clipboard
+                      // If share was blocked by policy, show share sheet with platform options
                       if (error.name === 'NotAllowedError') {
-                        const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
-                        try {
-                          await navigator.clipboard.writeText(shareText + " " + mediaUrl);
-                          toast({
-                            title: "Link copied!",
-                            description: "Share text copied to clipboard. Use the platform buttons below to share.",
-                          });
-                        } catch {
-                          toast({
-                            title: "Share not available",
-                            description: "Use the share buttons below",
-                          });
-                        }
+                        setShowShareSheet(true);
                       }
                       // AbortError means user cancelled - do nothing
                     }
                   } else {
-                    // No share API available - copy to clipboard
-                    const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
-                    try {
-                      await navigator.clipboard.writeText(shareText + " " + mediaUrl);
-                      toast({
-                        title: "Link copied!",
-                        description: "Share link copied to clipboard",
-                      });
-                    } catch {
-                      toast({
-                        title: "Share not available",
-                        description: "Use the share buttons below",
-                      });
-                    }
+                    // No share API available - show share sheet with platform options
+                    setShowShareSheet(true);
                   }
                 }}
                 className="w-full bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-glow"
@@ -1655,6 +1638,121 @@ const DreamDetail = () => {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+
+          {/* Share Sheet for web fallback */}
+          <Sheet open={showShareSheet} onOpenChange={setShowShareSheet}>
+            <SheetContent side="bottom" className="rounded-t-xl">
+              <SheetHeader className="pb-4">
+                <SheetTitle className="text-center">Share This Dream</SheetTitle>
+              </SheetHeader>
+              <div className="grid grid-cols-4 gap-4 pb-6">
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = (showVideo && dream.ai_video_url && !videoError) ? dream.ai_video_url : dream.ai_image_url;
+                    const shareText = `Check out my dream: "${dream.title}"`;
+                    window.open(`https://wa.me/?text=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-[#25D366] flex items-center justify-center">
+                    <MessageCircle className="h-6 w-6 text-white" />
+                  </div>
+                  <span className="text-xs">WhatsApp</span>
+                </button>
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = (showVideo && dream.ai_video_url && !videoError) ? dream.ai_video_url : dream.ai_image_url;
+                    const shareText = `Check out my dream: "${dream.title}"`;
+                    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(mediaUrl!)}&quote=${encodeURIComponent(shareText)}`, "_blank");
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-[#1877F2] flex items-center justify-center">
+                    <span className="text-white font-bold text-xl">f</span>
+                  </div>
+                  <span className="text-xs">Facebook</span>
+                </button>
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = (showVideo && dream.ai_video_url && !videoError) ? dream.ai_video_url : dream.ai_image_url;
+                    const shareText = `Check out my dream: "${dream.title}"`;
+                    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-black flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">𝕏</span>
+                  </div>
+                  <span className="text-xs">X</span>
+                </button>
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = (showVideo && dream.ai_video_url && !videoError) ? dream.ai_video_url : dream.ai_image_url;
+                    window.open(`https://www.instagram.com/`, "_blank");
+                    navigator.clipboard.writeText(mediaUrl!);
+                    toast({
+                      title: "Link copied!",
+                      description: "Paste it in Instagram to share",
+                    });
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#833AB4] via-[#FD1D1D] to-[#F77737] flex items-center justify-center">
+                    <span className="text-white text-xl">📷</span>
+                  </div>
+                  <span className="text-xs">Instagram</span>
+                </button>
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                    window.open(`sms:?body=${encodeURIComponent(`Check out my dream: "${dream.title}" ${mediaUrl}`)}`, "_blank");
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                    <MessageCircle className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs">Message</span>
+                </button>
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                    const shareText = `Check out my dream: "${dream.title}"`;
+                    window.open(`mailto:?subject=${encodeURIComponent(dream.title)}&body=${encodeURIComponent(shareText + " " + mediaUrl)}`, "_blank");
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                    <Send className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs">Email</span>
+                </button>
+                <button
+                  className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-muted transition-colors"
+                  onClick={() => {
+                    const mediaUrl = dream.ai_video_url || dream.ai_image_url;
+                    navigator.clipboard.writeText(mediaUrl!);
+                    toast({
+                      title: "Link copied!",
+                      description: "Share it anywhere you like",
+                    });
+                    setShowShareSheet(false);
+                  }}
+                >
+                  <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                    <span className="text-xl">📋</span>
+                  </div>
+                  <span className="text-xs">Copy Link</span>
+                </button>
+              </div>
+            </SheetContent>
+          </Sheet>
         </motion.div>
       </div>
     </div>
