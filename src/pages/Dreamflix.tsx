@@ -18,6 +18,7 @@ import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
 import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
 import { BannerAd } from "@/components/BannerAd";
+import { AIPatternInsights } from "@/components/dreamflix/AIPatternInsights";
 import logo from "@/assets/logo.png";
 import { groupDreamsByWorld, generateStoryArcs, WORLD_CATEGORIES, DreamWithThemes } from "@/lib/dreamThemes";
 
@@ -617,6 +618,9 @@ const Dreamflix = () => {
                 </div>
               </section>
             )}
+
+            {/* AI Pattern Insights */}
+            <AIPatternInsights dreams={dreams} />
 
             {/* Recurring Elements Preview */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
