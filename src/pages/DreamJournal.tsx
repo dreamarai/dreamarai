@@ -109,6 +109,8 @@ const DreamJournal = () => {
   const [selectedFacePack, setSelectedFacePack] = useState<string>("");
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [checkoutHelpOpen, setCheckoutHelpOpen] = useState(false);
+  const [showFaceDecisionModal, setShowFaceDecisionModal] = useState(false);
+  const [pendingGeneration, setPendingGeneration] = useState(false);
   const [streakData, setStreakData] = useState({
     streakCount: 0,
     streakFaceInsertions: 0,
@@ -486,10 +488,8 @@ const DreamJournal = () => {
       return;
     }
 
-    // Free tier needs to purchase - show the buy more faces modal with options
-    if (checked) {
-      setShowBuyMoreFaces(true);
-    }
+    // Free tier without credits - allow toggle, prompt at generation time
+    setInsertFace(checked);
   };
 
   // Handle ad completion - navigate to result
@@ -614,7 +614,22 @@ const DreamJournal = () => {
   };
 
 
-  const handleGenerateImage = async () => {
+  // Helper to check if free user has face insertion credits
+  const hasFaceInsertionCredits = (): boolean => {
+    // Ultra gets unlimited
+    if (userTier === "ultra") return true;
+    // Premium gets 3/day
+    if (userTier === "premium" && premiumFaceInsertionsRemaining > 0) return true;
+    // Active face pack
+    if (hasActiveFacePack) return true;
+    // Already paid this session or feature unlocked
+    if (hasPaidFace || faceFeatureUnlocked) return true;
+    // Free user with streak bonus
+    if (userTier === "free" && streakData.streakFaceInsertions > 0) return true;
+    return false;
+  };
+
+  const handleGenerateImage = async (skipFaceInsertion = false) => {
     if (!description) {
       toast({
         title: "Missing description",
@@ -624,13 +639,24 @@ const DreamJournal = () => {
       return;
     }
 
-    // Validate face selection if toggle is on
-    if (insertFace && selectedFaces.length === 0) {
+    // If skipping face insertion, clear the selections
+    const effectiveInsertFace = skipFaceInsertion ? false : insertFace;
+    const effectiveSelectedFaces = skipFaceInsertion ? [] : selectedFaces;
+
+    // Validate face selection if toggle is on and not skipping
+    if (effectiveInsertFace && effectiveSelectedFaces.length === 0) {
       toast({
         title: "No face selected",
         description: "Please select at least one face or turn off face insertion",
         variant: "destructive",
       });
+      return;
+    }
+
+    // Check if free user is trying to use face insertion without credits
+    if (effectiveInsertFace && effectiveSelectedFaces.length > 0 && !hasFaceInsertionCredits()) {
+      // Show the decision modal instead of proceeding
+      setShowFaceDecisionModal(true);
       return;
     }
 
@@ -648,7 +674,7 @@ const DreamJournal = () => {
     
     // Track generation started
     trackGeneration("started", "", {
-      hasFace: insertFace && selectedFaces.length > 0,
+      hasFace: effectiveInsertFace && effectiveSelectedFaces.length > 0,
       tier: userTier,
     });
     
@@ -707,15 +733,15 @@ const DreamJournal = () => {
 
       // Get face URLs if faces are selected - preserve order from selectedFaces
       let faceData: { url: string; name: string | null; number: number }[] = [];
-      if (insertFace && selectedFaces.length > 0) {
+      if (effectiveInsertFace && effectiveSelectedFaces.length > 0) {
         const { data: facesData } = await supabase
           .from("user_faces")
           .select("id, face_image_url, face_name")
-          .in("id", selectedFaces);
+          .in("id", effectiveSelectedFaces);
         
         if (facesData) {
           // Map faces in the order they were selected (matching the numbered display)
-          faceData = selectedFaces.map((faceId, index) => {
+          faceData = effectiveSelectedFaces.map((faceId, index) => {
             const face = facesData.find(f => f.id === faceId);
             return {
               url: face?.face_image_url || "",
@@ -801,8 +827,8 @@ const DreamJournal = () => {
         tier: data.tier,
         tags: tagsArray,
         title: finalTitle,
-        hasFace: insertFace && selectedFaces.length > 0,
-        faceId: insertFace && selectedFaces.length > 0 ? selectedFaces[0] : undefined,
+        hasFace: effectiveInsertFace && effectiveSelectedFaces.length > 0,
+        faceId: effectiveInsertFace && effectiveSelectedFaces.length > 0 ? effectiveSelectedFaces[0] : undefined,
       };
       
       setGenerationResult(result);
@@ -812,7 +838,7 @@ const DreamJournal = () => {
       const generationDuration = Date.now() - generationStartTime;
       if (data.dreamId) {
         trackGeneration("completed", data.dreamId, {
-          hasFace: insertFace && selectedFaces.length > 0,
+          hasFace: effectiveInsertFace && effectiveSelectedFaces.length > 0,
           durationMs: generationDuration,
           tier: userTier,
         });
@@ -1329,7 +1355,7 @@ const DreamJournal = () => {
                   />
                 </div>
                 
-                {insertFace && (userTier === "ultra" || userTier === "premium" || hasActiveFacePack || hasPaidFace || faceFeatureUnlocked || (userTier === "free" && streakData.streakFaceInsertions > 0)) && (
+                {insertFace && (
                   <div className="mt-4">
                     <FaceSelector 
                       selectedFaces={selectedFaces}
@@ -1351,6 +1377,15 @@ const DreamJournal = () => {
                         </p>
                       </div>
                     )}
+                    {/* Show warning for free users without credits */}
+                    {userTier === "free" && !hasFaceInsertionCredits() && (
+                      <div className="mt-3 p-2 rounded-lg bg-amber-500/20 border border-amber-500/30">
+                        <p className="text-xs text-amber-400 flex items-center gap-2">
+                          <Sparkles className="h-3 w-3" />
+                          Face insertion costs £0.49 - you'll be prompted at generation
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1358,7 +1393,7 @@ const DreamJournal = () => {
 
               <Button
                 type="button"
-                onClick={handleGenerateImage}
+                onClick={() => handleGenerateImage()}
                 disabled={generating}
                 className="w-full bg-primary hover:bg-primary/90 shadow-glow"
               >
@@ -1535,6 +1570,78 @@ const DreamJournal = () => {
                 <span className="text-muted-foreground text-sm">£{SUBSCRIPTION_TIERS.ultra.monthlyPrice}/mo</span>
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Face Insertion Decision Modal - shown when free user tries to generate with face but no credits */}
+      <Dialog open={showFaceDecisionModal} onOpenChange={setShowFaceDecisionModal}>
+        <DialogContent className="sm:max-w-md bg-gradient-to-br from-card via-card to-primary/5 border-primary/20">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              Face Insertion Required
+            </DialogTitle>
+            <DialogDescription>
+              You've selected a face but don't have face insertion credits. Choose how to proceed:
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* Pay for Face Insertion */}
+            <Button 
+              onClick={() => {
+                setShowFaceDecisionModal(false);
+                handleBuyMoreFaces();
+              }}
+              disabled={isCreatingFaceCheckout}
+              className="w-full bg-primary hover:bg-primary/90"
+            >
+              {isCreatingFaceCheckout ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Opening checkout...
+                </>
+              ) : (
+                <>
+                  <Users className="mr-2 h-4 w-4" />
+                  Continue with Face - £{FACE_PACKS.single.price.toFixed(2)}
+                </>
+              )}
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">or</span>
+              </div>
+            </div>
+
+            {/* Continue Without Face */}
+            <Button 
+              variant="outline"
+              onClick={() => {
+                setShowFaceDecisionModal(false);
+                // Clear face selection and generate without face
+                setInsertFace(false);
+                setSelectedFaces([]);
+                // Trigger generation without face
+                handleGenerateImage(true);
+              }}
+              className="w-full"
+            >
+              <Image className="mr-2 h-4 w-4" />
+              Continue Without Face
+            </Button>
+
+            <Button 
+              variant="ghost" 
+              onClick={() => setShowFaceDecisionModal(false)}
+              className="w-full text-muted-foreground"
+            >
+              Cancel
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
