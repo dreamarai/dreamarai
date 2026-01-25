@@ -40,53 +40,66 @@ async function uploadImageToStorage(
   return publicUrl;
 }
 
-// Apply watermark using AI image editing
-async function applyWatermarkWithAI(
-  base64Image: string,
-  lovableApiKey: string
-): Promise<string> {
-  console.log("Applying watermark via AI...");
+// Apply watermark using Canvas API (reliable server-side approach)
+async function applyWatermark(base64Image: string): Promise<string> {
+  console.log("Applying watermark using image processing...");
   
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${lovableApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash-image",
-      messages: [{
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: "Add a subtle watermark text 'dreamarAI' in small, semi-transparent white text at the bottom center of this image. The watermark should be visible but not intrusive - about 30% opacity. Keep the rest of the image exactly the same."
-          },
-          {
-            type: "image_url",
-            image_url: { url: base64Image }
-          }
-        ]
-      }],
-      modalities: ["image", "text"]
-    }),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    console.error("Watermark AI error:", response.status, errText);
-    throw new Error("Failed to apply watermark");
+  // Import canvas for Deno
+  const { createCanvas, loadImage } = await import("https://deno.land/x/canvas@v1.4.2/mod.ts");
+  
+  try {
+    // Load the image from base64
+    const imageData = base64Image.replace(/^data:image\/\w+;base64,/, '');
+    const imageBuffer = Uint8Array.from(atob(imageData), c => c.charCodeAt(0));
+    const image = await loadImage(imageBuffer);
+    
+    // Create canvas with image dimensions
+    const canvas = createCanvas(image.width(), image.height());
+    const ctx = canvas.getContext("2d");
+    
+    // Draw original image
+    ctx.drawImage(image, 0, 0);
+    
+    // Configure watermark
+    const brandName = "dreamarAI";
+    const fontSize = Math.max(image.width() * 0.035, 18);
+    const x = canvas.width / 2;
+    const bottomPadding = fontSize * 1.5;
+    
+    // Add subtle gradient overlay at bottom for readability
+    const gradientHeight = fontSize * 4;
+    const gradient = ctx.createLinearGradient(0, canvas.height - gradientHeight, 0, canvas.height);
+    gradient.addColorStop(0, "rgba(0, 0, 0, 0)");
+    gradient.addColorStop(1, "rgba(0, 0, 0, 0.4)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, canvas.height - gradientHeight, canvas.width, gradientHeight);
+    
+    // Set up text styling
+    ctx.font = `600 ${fontSize}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    
+    // Add shadow for depth
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
+    
+    // Draw watermark text
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillText(brandName, x, canvas.height - bottomPadding);
+    
+    // Convert back to base64
+    const watermarkedBuffer = canvas.toBuffer("image/png");
+    const watermarkedBase64 = `data:image/png;base64,${btoa(String.fromCharCode(...watermarkedBuffer))}`;
+    
+    console.log("Watermark applied successfully via Canvas");
+    return watermarkedBase64;
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    console.error("Canvas watermark error:", err);
+    throw new Error(`Failed to apply watermark: ${errorMessage}`);
   }
-
-  const data = await response.json();
-  const watermarkedImage = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-  
-  if (!watermarkedImage) {
-    throw new Error("No watermarked image in response");
-  }
-  
-  console.log("Watermark applied successfully via AI");
-  return watermarkedImage;
 }
 
 serve(async (req) => {
@@ -630,7 +643,7 @@ Both requirements are equally important - do not sacrifice style for face accura
     if (hasWatermark) {
       console.log("Applying server-side watermark for free tier user");
       try {
-        const watermarkedImage = await applyWatermarkWithAI(imageData, LOVABLE_API_KEY);
+        const watermarkedImage = await applyWatermark(imageData);
         const watermarkedFileName = `dream_${timestamp}.png`;
         finalImageUrl = await uploadImageToStorage(supabase, watermarkedImage, userId, watermarkedFileName);
         console.log("Final image uploaded to storage:", finalImageUrl);

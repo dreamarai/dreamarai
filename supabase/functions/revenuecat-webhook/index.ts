@@ -202,23 +202,46 @@ async function handleSubscriptionCancelled(supabase: any, userId: string, event:
 }
 
 async function handleSubscriptionEnded(supabase: any, userId: string, event: any) {
-  logStep("Handling subscription ended", { userId });
+  logStep("Handling subscription ended - resetting all premium features", { userId });
 
+  // Reset ALL premium features when subscription ends
+  // This ensures free tier restrictions apply correctly
   const { error } = await supabase
     .from('profiles')
     .update({
+      // Core subscription status
       subscription_tier: 'free',
       has_ads: true,
+      subscription_end_date: null,
+      scheduled_tier: null,
+      
+      // Reset feature unlocks (these are subscription-based, not purchased)
+      // Note: face_feature_unlocked and video_feature_unlocked are for legacy/purchased unlocks
+      // We keep them as-is if user purchased them separately
+      
+      // Reset monthly counters to free tier starting point
+      monthly_generations_used: 0,
+      monthly_videos_used: 0,
+      monthly_face_insertions_used: 0,
+      monthly_coach_analyses_used: 0,
+      monthly_reset_date: new Date().toISOString(),
+      
+      // Reset free videos to free tier amount (3 trial videos)
+      free_videos_remaining: 3,
+      
+      // Reset daily counters
+      daily_face_insertions_used: 0,
+      
       updated_at: new Date().toISOString(),
     })
     .eq('id', userId);
 
   if (error) {
-    logStep("ERROR updating profile for cancellation", { error: error.message });
+    logStep("ERROR updating profile for subscription end", { error: error.message });
     throw error;
   }
 
-  logStep("Profile reverted to free tier");
+  logStep("Profile fully reverted to free tier with all restrictions applied");
 }
 
 async function handleBillingIssue(supabase: any, userId: string, event: any) {
