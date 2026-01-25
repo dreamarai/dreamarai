@@ -8,6 +8,7 @@ import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { getVideoPriceForTier } from "@/lib/pricing";
+import { WORLD_CATEGORIES } from "@/lib/dreamThemes";
 
 interface Dream {
   id: string;
@@ -215,15 +216,15 @@ export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsP
             {/* World Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-white/10">
+                <div className={`w-10 h-10 rounded-lg overflow-hidden bg-gradient-to-br ${WORLD_CATEGORIES[world.name]?.color || 'from-gray-500 to-gray-700'} flex items-center justify-center`}>
                   {world.thumbnail ? (
                     <img src={world.thumbnail} alt={world.name} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-lg">🌍</div>
+                    <span className="text-lg">{WORLD_CATEGORIES[world.name]?.emoji || '🌍'}</span>
                   )}
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg">The {world.name}</h3>
+                  <h3 className="font-semibold text-lg">{world.name}</h3>
                   <p className="text-xs text-white/50">{world.count} dream{world.count !== 1 ? "s" : ""}</p>
                 </div>
               </div>
@@ -358,17 +359,18 @@ export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsP
       })}
 
       {/* Insight Card */}
-      <Card className="bg-gradient-to-r from-cyan-500/20 to-teal-500/20 border-cyan-500/30 p-6 mt-8">
+      <Card className="bg-gradient-to-r from-primary/20 to-accent/20 border-primary/30 p-6 mt-8">
         <div className="flex items-start gap-4">
-          <Compass className="h-8 w-8 text-cyan-400 flex-shrink-0" />
+          <Compass className="h-8 w-8 text-primary flex-shrink-0" />
           <div>
-            <h3 className="font-semibold mb-2">World Insight</h3>
+            <h3 className="font-semibold mb-2">Thematic World Insight</h3>
             <p className="text-sm text-white/80">
               {worlds.length > 0 && (
                 <>
-                  You frequently visit <strong>The {worlds[0].name}</strong> in your dreams 
-                  ({worlds[0].count} times). Select dreams from any world and stitch them together 
-                  into a cinematic video to see your recurring dreamscapes come to life.
+                  Your dreams frequently explore <strong>{worlds[0].name}</strong> themes 
+                  ({worlds[0].count} dreams). These worlds are detected using phrase-based 
+                  thematic analysis of your dream descriptions. Select dreams from any world 
+                  and stitch them together into a cinematic video.
                 </>
               )}
             </p>
