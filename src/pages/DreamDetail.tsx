@@ -612,25 +612,25 @@ const DreamDetail = () => {
                   const shareText = `✨ I just visualized my dream "${dream.title}" with dreamarAI!\n\nTurn your dreams into art → dreamarAI.app`;
                   const isVideo = showVideo && dream.ai_video_url && !videoError;
                   
-                  if (isNative) {
-                    try {
-                      let base64Data: string;
-                      let fileName: string;
-                      
-                      if (isVideo && dream.ai_video_url) {
-                        const response = await fetch(dream.ai_video_url);
-                        const blob = await response.blob();
-                        base64Data = await new Promise<string>((resolve) => {
-                          const reader = new FileReader();
-                          reader.onloadend = () => resolve(reader.result as string);
-                          reader.readAsDataURL(blob);
-                        });
-                        fileName = `dreamarAI-${Date.now()}.mp4`;
-                      } else {
-                        base64Data = await getImageBase64ForShare();
-                        fileName = `dreamarAI-${Date.now()}.png`;
-                      }
-                      
+                  try {
+                    let base64Data: string;
+                    let fileName: string;
+                    
+                    if (isVideo && dream.ai_video_url) {
+                      const response = await fetch(dream.ai_video_url);
+                      const blob = await response.blob();
+                      base64Data = await new Promise<string>((resolve) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(reader.result as string);
+                        reader.readAsDataURL(blob);
+                      });
+                      fileName = `dreamarAI-${Date.now()}.mp4`;
+                    } else {
+                      base64Data = await getImageBase64ForShare();
+                      fileName = `dreamarAI-${Date.now()}.png`;
+                    }
+                    
+                    if (isNative) {
                       const fileUri = await Filesystem.writeFile({
                         path: fileName,
                         data: base64Data.split(',')[1] || base64Data,
@@ -644,57 +644,40 @@ const DreamDetail = () => {
                         "Share your dream",
                         "native"
                       );
-                    } catch (error: any) {
-                      if (error.message !== 'Share canceled') {
-                        console.error("Share error:", error);
+                    } else {
+                      // Web: use navigator.share with bonus tracking
+                      if (navigator.share && !window.frameElement) {
+                        const blob = await fetch(base64Data).then(r => r.blob());
+                        const file = new File([blob], fileName, { type: isVideo ? "video/mp4" : "image/png" });
+                        
+                        await navigator.share({
+                          title: dream.title,
+                          text: shareText,
+                          files: [file],
+                        });
+                        
+                        // Record share with bonus for web
+                        await shareWithBonus(
+                          dream.id,
+                          { title: dream.title, text: shareText },
+                          "web"
+                        );
+                      } else {
+                        // Fallback for iframe - open share menu dropdown
                         toast({
-                          title: "Share failed",
-                          description: "Could not share file",
-                          variant: "destructive",
+                          title: "Choose a platform below",
+                          description: "Use the share buttons to share your dream",
                         });
                       }
                     }
-                  } else {
-                    // Web share with iframe fallback
-                    let shareSucceeded = false;
-                    
-                    if (navigator.share && !window.frameElement) {
-                      try {
-                        if (isVideo && dream.ai_video_url) {
-                          await navigator.share({
-                            title: dream.title,
-                            text: shareText,
-                            url: dream.ai_video_url,
-                          });
-                        } else {
-                          const base64Data = await getImageBase64ForShare();
-                          const blob = await fetch(base64Data).then(r => r.blob());
-                          const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
-                          await navigator.share({
-                            title: dream.title,
-                            text: shareText,
-                            files: [file],
-                          });
-                        }
-                        shareSucceeded = true;
-                      } catch (error) {
-                        console.log("Share cancelled or failed:", error);
-                      }
-                    }
-                    
-                    if (!shareSucceeded) {
-                      try {
-                        await navigator.clipboard.writeText(shareText);
-                        toast({
-                          title: "Share text copied! 📋",
-                          description: "Use the share options below to share your dream",
-                        });
-                      } catch (clipboardError) {
-                        toast({
-                          title: "Share",
-                          description: "Use the share options below to share to your favorite platform",
-                        });
-                      }
+                  } catch (error: any) {
+                    if (error.message !== 'Share canceled') {
+                      console.error("Share error:", error);
+                      toast({
+                        title: "Share failed",
+                        description: "Could not share file",
+                        variant: "destructive",
+                      });
                     }
                   }
                 }}
