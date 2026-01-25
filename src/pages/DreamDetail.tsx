@@ -1467,6 +1467,21 @@ const DreamDetail = () => {
                                   directory: Directory.Cache,
                                 });
                                 
+                                // Save to photo library so user doesn't lose it
+                                try {
+                                  if (isVideo) {
+                                    await Media.saveVideo({ path: fileUri.uri });
+                                  } else {
+                                    await Media.savePhoto({ path: fileUri.uri });
+                                  }
+                                  toast({
+                                    title: "Saved to Photos!",
+                                    description: "Image saved and ready to share",
+                                  });
+                                } catch (saveError) {
+                                  console.log("Could not save to photos:", saveError);
+                                }
+                                
                                 // Use shareWithBonus to track and award bonus images
                                 await handleShareWithBonus(
                                   fileUri.uri,
@@ -1518,6 +1533,17 @@ const DreamDetail = () => {
                                   data: base64Data,
                                   directory: Directory.Cache,
                                 });
+                                
+                                // Save to photo library so user doesn't lose it
+                                try {
+                                  await Media.savePhoto({ path: fileUri.uri });
+                                  toast({
+                                    title: "Saved to Photos!",
+                                    description: "Story image saved and ready to share",
+                                  });
+                                } catch (saveError) {
+                                  console.log("Could not save to photos:", saveError);
+                                }
                                 
                                 // Use shareWithBonus to track and award bonus images
                                 await handleShareWithBonus(
