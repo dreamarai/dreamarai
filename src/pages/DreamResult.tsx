@@ -583,30 +583,45 @@ const DreamResult = () => {
           });
         }
       }
-    } else if (navigator.share) {
-      try {
-        const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
-        // Always apply branded watermark for social sharing
-        const blob = await applyWatermark(sourceUrl, true);
-        const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
-        
-        await navigator.share({
-          title: editedTitle || dreamData.title,
-          text: getShareText(),
-          files: [file],
-        });
-        
-        // For web, we can't detect platform or success as reliably, 
-        // but we still track the share attempt
-        trackShare(undefined, "web");
-      } catch (error) {
-        console.log("Share cancelled or failed:", error);
-      }
     } else {
-      toast({
-        title: "Share",
-        description: "Use the menu below to share to your favorite platform",
-      });
+      // Web share - handle iframe restrictions and fallback to clipboard
+      let shareSucceeded = false;
+      
+      if (navigator.share && !window.frameElement) {
+        // Only attempt Web Share API if not in an iframe
+        try {
+          const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+          const blob = await applyWatermark(sourceUrl, true);
+          const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
+          
+          await navigator.share({
+            title: editedTitle || dreamData.title,
+            text: getShareText(),
+            files: [file],
+          });
+          
+          trackShare(undefined, "web");
+          shareSucceeded = true;
+        } catch (error) {
+          console.log("Share cancelled or failed:", error);
+        }
+      }
+      
+      if (!shareSucceeded) {
+        // Fallback: copy text to clipboard and show helpful message
+        try {
+          await navigator.clipboard.writeText(getShareText());
+          toast({
+            title: "Share text copied! 📋",
+            description: "Use the share options below to share your dream image",
+          });
+        } catch (clipboardError) {
+          toast({
+            title: "Share",
+            description: "Use the share options below to share to your favorite platform",
+          });
+        }
+      }
     }
   };
 
