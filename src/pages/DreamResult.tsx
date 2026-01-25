@@ -557,7 +557,6 @@ const DreamResult = () => {
         const fileUri = await getImageFileForShare();
         if (fileUri) {
           // Use shareWithBonus to track the share and award bonus images
-          // Note: Dream hasn't been saved yet from this page, so dreamId is undefined
           const result = await shareWithBonus(
             undefined, // Dream not saved yet
             {
@@ -573,68 +572,52 @@ const DreamResult = () => {
             trackShare(undefined, result.platform || "native");
           }
         }
-      } else {
-        // Web share - try navigator.share, but handle iframe/policy restrictions
-        let webShareWorked = false;
-        
-        if (navigator.share) {
-          try {
-            const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
-            const blob = await applyWatermark(sourceUrl, true);
-            const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
-            
-            await navigator.share({
-              title: editedTitle || dreamData.title,
-              text: getShareText(),
-              files: [file],
-            });
-            
-            webShareWorked = true;
-            
-            // Record share with bonus for web
-            const result = await shareWithBonus(
-              undefined,
-              { title: editedTitle || dreamData.title, text: getShareText() },
-              "web"
-            );
-            
-            if (result.shared) {
-              trackShare(undefined, "web");
-            }
-          } catch (shareErr: any) {
-            // NotAllowedError = iframe/policy restriction, AbortError = user canceled
-            if (shareErr.name === "AbortError") {
-              // User canceled - don't show error
-              return;
-            }
-            // For NotAllowedError or other errors, fall through to clipboard fallback
-            console.log("Web Share API blocked, using fallback:", shareErr.name);
+      } else if (navigator.share) {
+        // Web share - use URL-based sharing to avoid iframe file restrictions
+        try {
+          await navigator.share({
+            title: editedTitle || dreamData.title,
+            text: getShareText(),
+            url: "https://dreamarai.app",
+          });
+          
+          // Record share with bonus for web
+          const result = await shareWithBonus(
+            undefined,
+            { title: editedTitle || dreamData.title, text: getShareText() },
+            "web"
+          );
+          
+          if (result.shared) {
+            trackShare(undefined, "web");
           }
+        } catch (error) {
+          console.log("Share cancelled:", error);
         }
-        
-        if (!webShareWorked) {
-          // Fallback: copy text to clipboard and show guidance
-          try {
-            await navigator.clipboard.writeText(getShareText());
-            toast({
-              title: "Link copied!",
-              description: "Share text copied to clipboard. Use the platform buttons below to share your dream image.",
-            });
-          } catch {
-            toast({
-              title: "Share your dream",
-              description: "Use the platform buttons below to share your dream",
-            });
-          }
+      } else {
+        // No share API available - copy to clipboard
+        try {
+          await navigator.clipboard.writeText(getShareText());
+          toast({
+            title: "Link copied!",
+            description: "Share text copied to clipboard",
+          });
+        } catch {
+          toast({
+            title: "Share not available",
+            description: "Use the share buttons below",
+          });
         }
       }
     } catch (error: any) {
-      console.error("Share failed:", error);
-      // Final fallback - show platform options
-      toast({
-        title: "Use platform buttons",
-        description: "Choose a sharing option below",
-      });
+      if (error.message !== 'Share canceled') {
+        console.error("Share failed:", error);
+        toast({
+          title: "Share failed",
+          description: "Could not share image",
+          variant: "destructive",
+        });
+      }
     }
   };
 

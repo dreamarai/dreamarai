@@ -606,37 +606,38 @@ const DreamDetail = () => {
                 </div>
               )}
 
-              {/* Primary Share CTA - matching DreamResult */}
+              {/* Primary Share CTA - matching dropdown "Share via..." */}
               <Button
                 onClick={async () => {
-                  const shareText = `✨ I just visualized my dream "${dream.title}" with dreamarAI!\n\nTurn your dreams into art → dreamarAI.app`;
+                  const shareText = `Check out my dream: "${dream.title}"`;
                   const isVideo = showVideo && dream.ai_video_url && !videoError;
                   
-                  try {
-                    let base64Data: string;
-                    let fileName: string;
-                    
-                    if (isVideo && dream.ai_video_url) {
-                      const response = await fetch(dream.ai_video_url);
-                      const blob = await response.blob();
-                      base64Data = await new Promise<string>((resolve) => {
-                        const reader = new FileReader();
-                        reader.onloadend = () => resolve(reader.result as string);
-                        reader.readAsDataURL(blob);
-                      });
-                      fileName = `dreamarAI-${Date.now()}.mp4`;
-                    } else {
-                      base64Data = await getImageBase64ForShare();
-                      fileName = `dreamarAI-${Date.now()}.png`;
-                    }
-                    
-                    if (isNative) {
+                  if (isNative) {
+                    try {
+                      let base64Data: string;
+                      let fileName: string;
+                      
+                      if (isVideo && dream.ai_video_url) {
+                        const response = await fetch(dream.ai_video_url);
+                        const blob = await response.blob();
+                        base64Data = await new Promise<string>((resolve) => {
+                          const reader = new FileReader();
+                          reader.onloadend = () => resolve(reader.result as string);
+                          reader.readAsDataURL(blob);
+                        });
+                        fileName = `dream-${dream.id}.mp4`;
+                      } else {
+                        base64Data = await getImageBase64ForShare();
+                        fileName = `dream-${dream.id}.png`;
+                      }
+                      
                       const fileUri = await Filesystem.writeFile({
                         path: fileName,
-                        data: base64Data.split(',')[1] || base64Data,
+                        data: base64Data,
                         directory: Directory.Cache,
                       });
                       
+                      // Use shareWithBonus to track and award bonus images
                       await handleShareWithBonus(
                         fileUri.uri,
                         dream.title,
@@ -644,63 +645,59 @@ const DreamDetail = () => {
                         "Share your dream",
                         "native"
                       );
-                    } else {
-                      // Web: try navigator.share, but handle iframe/policy restrictions
-                      let webShareWorked = false;
-                      
-                      if (navigator.share) {
-                        try {
-                          const blob = await fetch(base64Data).then(r => r.blob());
-                          const file = new File([blob], fileName, { type: isVideo ? "video/mp4" : "image/png" });
-                          
-                          await navigator.share({
-                            title: dream.title,
-                            text: shareText,
-                            files: [file],
-                          });
-                          
-                          webShareWorked = true;
-                          
-                          // Record share with bonus for web
-                          await shareWithBonus(
-                            dream.id,
-                            { title: dream.title, text: shareText },
-                            "web"
-                          );
-                        } catch (shareErr: any) {
-                          // NotAllowedError = iframe/policy restriction, AbortError = user canceled
-                          if (shareErr.name === "AbortError") {
-                            // User canceled - don't show error
-                            return;
-                          }
-                          // For NotAllowedError or other errors, fall through to clipboard fallback
-                          console.log("Web Share API blocked, using fallback:", shareErr.name);
-                        }
-                      }
-                      
-                      if (!webShareWorked) {
-                        // Fallback: copy text to clipboard and show guidance
-                        try {
-                          await navigator.clipboard.writeText(shareText);
-                          toast({
-                            title: "Link copied!",
-                            description: "Share text copied to clipboard. Use the platform buttons below to share your dream image.",
-                          });
-                        } catch {
-                          toast({
-                            title: "Share your dream",
-                            description: "Use the platform buttons below to share your dream",
-                          });
-                        }
+                    } catch (error: any) {
+                      if (error.message !== 'Share canceled') {
+                        console.error("Share error:", error);
+                        toast({
+                          title: "Share failed",
+                          description: "Could not share file",
+                          variant: "destructive",
+                        });
                       }
                     }
-                  } catch (error: any) {
-                    console.error("Share error:", error);
-                    // Final fallback - show platform options
-                    toast({
-                      title: "Use platform buttons",
-                      description: "Choose a sharing option below",
-                    });
+                  } else if (navigator.share) {
+                    try {
+                      if (isVideo && dream.ai_video_url) {
+                        await navigator.share({
+                          title: dream.title,
+                          text: shareText,
+                          url: dream.ai_video_url,
+                        });
+                      } else {
+                        const base64Data = await getImageBase64ForShare();
+                        const blob = await fetch(base64Data).then(r => r.blob());
+                        const file = new File([blob], "dream.png", { type: "image/png" });
+                        await navigator.share({
+                          title: dream.title,
+                          text: shareText,
+                          files: [file],
+                        });
+                      }
+                      
+                      // Record share with bonus for web
+                      await shareWithBonus(
+                        dream.id,
+                        { title: dream.title, text: shareText },
+                        "web"
+                      );
+                    } catch (error) {
+                      console.log("Share cancelled:", error);
+                    }
+                  } else {
+                    // No share API available - copy to clipboard
+                    const mediaUrl = isVideo ? dream.ai_video_url : dream.ai_image_url;
+                    try {
+                      await navigator.clipboard.writeText(shareText + " " + mediaUrl);
+                      toast({
+                        title: "Link copied!",
+                        description: "Share link copied to clipboard",
+                      });
+                    } catch {
+                      toast({
+                        title: "Share not available",
+                        description: "Use the share buttons below",
+                      });
+                    }
                   }
                 }}
                 className="w-full bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-glow"
