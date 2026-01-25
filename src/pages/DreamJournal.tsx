@@ -1345,7 +1345,7 @@ const DreamJournal = () => {
                           )
                           : hasActiveFacePack || hasPaidFace || faceFeatureUnlocked
                           ? "Include specific people"
-                          : "£0.99 per image"}
+                          : "£0.49 per image"}
                       </p>
                     </div>
                   </div>
