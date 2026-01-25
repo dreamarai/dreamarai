@@ -357,18 +357,20 @@ const DreamJournal = () => {
         JSON.stringify({ description, emotion, imageStyle, selectedFaces })
       );
 
-      // Always show a manual fallback (helps when Stripe gets stuck on iOS / in-app browsers)
+      // Always show a manual fallback first (helps when Stripe gets stuck on iOS / in-app browsers)
       setCheckoutUrl(data.url);
       setCheckoutHelpOpen(true);
-
-      // Attempt automatic navigation
-      navigateToExternal(data.url);
-
       setShowBuyMoreFaces(false);
+
       toast({
-        title: "Redirecting to checkout",
-        description: "If the Stripe page gets stuck loading, use the link in the dialog to open it again.",
+        title: "Opening checkout...",
+        description: "Use the dialog button if the page doesn't open automatically",
       });
+
+      // Small delay to ensure dialog renders before attempting navigation
+      setTimeout(() => {
+        navigateToExternal(data.url);
+      }, 100);
     } catch (error) {
       console.error("Payment error:", error);
       toast({
