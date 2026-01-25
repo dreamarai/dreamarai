@@ -552,8 +552,8 @@ const DreamResult = () => {
   };
 
   const handleShare = async () => {
-    if (isNative) {
-      try {
+    try {
+      if (isNative) {
         const fileUri = await getImageFileForShare();
         if (fileUri) {
           // Use shareWithBonus to track the share and award bonus images
@@ -573,23 +573,9 @@ const DreamResult = () => {
             trackShare(undefined, result.platform || "native");
           }
         }
-      } catch (error: any) {
-        if (error.message !== 'Share canceled') {
-          console.error("Share failed:", error);
-          toast({
-            title: "Share failed",
-            description: "Could not share image",
-            variant: "destructive",
-          });
-        }
-      }
-    } else {
-      // Web share - handle iframe restrictions and fallback to clipboard
-      let shareSucceeded = false;
-      
-      if (navigator.share && !window.frameElement) {
-        // Only attempt Web Share API if not in an iframe
-        try {
+      } else {
+        // Web share - handle iframe restrictions
+        if (navigator.share && !window.frameElement) {
           const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
           const blob = await applyWatermark(sourceUrl, true);
           const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
@@ -600,27 +586,32 @@ const DreamResult = () => {
             files: [file],
           });
           
-          trackShare(undefined, "web");
-          shareSucceeded = true;
-        } catch (error) {
-          console.log("Share cancelled or failed:", error);
+          // Record share with bonus for web
+          const result = await shareWithBonus(
+            undefined,
+            { title: editedTitle || dreamData.title, text: getShareText() },
+            "web"
+          );
+          
+          if (result.shared) {
+            trackShare(undefined, "web");
+          }
+        } else {
+          // Fallback for iframe - prompt to use share buttons below
+          toast({
+            title: "Choose a platform below",
+            description: "Use the share buttons to share your dream",
+          });
         }
       }
-      
-      if (!shareSucceeded) {
-        // Fallback: copy text to clipboard and show helpful message
-        try {
-          await navigator.clipboard.writeText(getShareText());
-          toast({
-            title: "Share text copied! 📋",
-            description: "Use the share options below to share your dream image",
-          });
-        } catch (clipboardError) {
-          toast({
-            title: "Share",
-            description: "Use the share options below to share to your favorite platform",
-          });
-        }
+    } catch (error: any) {
+      if (error.message !== 'Share canceled') {
+        console.error("Share failed:", error);
+        toast({
+          title: "Share failed",
+          description: "Could not share image",
+          variant: "destructive",
+        });
       }
     }
   };
