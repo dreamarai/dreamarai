@@ -574,45 +574,67 @@ const DreamResult = () => {
           }
         }
       } else {
-        // Web share - handle iframe restrictions
-        if (navigator.share && !window.frameElement) {
-          const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
-          const blob = await applyWatermark(sourceUrl, true);
-          const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
-          
-          await navigator.share({
-            title: editedTitle || dreamData.title,
-            text: getShareText(),
-            files: [file],
-          });
-          
-          // Record share with bonus for web
-          const result = await shareWithBonus(
-            undefined,
-            { title: editedTitle || dreamData.title, text: getShareText() },
-            "web"
-          );
-          
-          if (result.shared) {
-            trackShare(undefined, "web");
+        // Web share - try navigator.share, but handle iframe/policy restrictions
+        let webShareWorked = false;
+        
+        if (navigator.share) {
+          try {
+            const sourceUrl = dreamData.imageUrlOriginal || dreamData.imageUrl;
+            const blob = await applyWatermark(sourceUrl, true);
+            const file = new File([blob], "dreamarAI-dream.png", { type: "image/png" });
+            
+            await navigator.share({
+              title: editedTitle || dreamData.title,
+              text: getShareText(),
+              files: [file],
+            });
+            
+            webShareWorked = true;
+            
+            // Record share with bonus for web
+            const result = await shareWithBonus(
+              undefined,
+              { title: editedTitle || dreamData.title, text: getShareText() },
+              "web"
+            );
+            
+            if (result.shared) {
+              trackShare(undefined, "web");
+            }
+          } catch (shareErr: any) {
+            // NotAllowedError = iframe/policy restriction, AbortError = user canceled
+            if (shareErr.name === "AbortError") {
+              // User canceled - don't show error
+              return;
+            }
+            // For NotAllowedError or other errors, fall through to clipboard fallback
+            console.log("Web Share API blocked, using fallback:", shareErr.name);
           }
-        } else {
-          // Fallback for iframe - prompt to use share buttons below
-          toast({
-            title: "Choose a platform below",
-            description: "Use the share buttons to share your dream",
-          });
+        }
+        
+        if (!webShareWorked) {
+          // Fallback: copy text to clipboard and show guidance
+          try {
+            await navigator.clipboard.writeText(getShareText());
+            toast({
+              title: "Link copied!",
+              description: "Share text copied to clipboard. Use the platform buttons below to share your dream image.",
+            });
+          } catch {
+            toast({
+              title: "Share your dream",
+              description: "Use the platform buttons below to share your dream",
+            });
+          }
         }
       }
     } catch (error: any) {
-      if (error.message !== 'Share canceled') {
-        console.error("Share failed:", error);
-        toast({
-          title: "Share failed",
-          description: "Could not share image",
-          variant: "destructive",
-        });
-      }
+      console.error("Share failed:", error);
+      // Final fallback - show platform options
+      toast({
+        title: "Use platform buttons",
+        description: "Choose a sharing option below",
+      });
     }
   };
 
