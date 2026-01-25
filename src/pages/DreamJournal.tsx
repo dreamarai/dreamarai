@@ -74,7 +74,7 @@ const DreamJournal = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { isNative, isIOS } = usePlatform();
+  const { isNative, isIOS, platform } = usePlatform();
   const { trackDreamCreated, trackImageGenerated, trackGeneration, trackBoltOn } = useDreamAnalytics();
   
   // Check for pre-populated data from recreate or retry
@@ -876,45 +876,53 @@ const DreamJournal = () => {
 
 
   const startRecording = async (opts?: { fromPermissionDialog?: boolean }) => {
-    console.log("[Mic] startRecording called, fromPermissionDialog:", opts?.fromPermissionDialog);
+    // Log at the very top so we can see isNative value
+    console.log("[Mic] startRecording – isNative:", isNative, "platform:", platform, "fromDialog:", opts?.fromPermissionDialog);
     try {
       // Haptic feedback on start
       if (isNative) {
         await Haptics.impact({ style: ImpactStyle.Medium });
       }
 
-      // Check if we're on native iOS/Android - use capacitor-voice-recorder
+      // Use the native capacitor-voice-recorder plugin on iOS / Android
       if (isNative) {
-        console.log("[Mic] Using native voice recorder plugin");
-        const { VoiceRecorder } = await import('capacitor-voice-recorder');
-        
-        // Check/request permission
-        const permResult = await VoiceRecorder.requestAudioRecordingPermission();
-        console.log("[Mic] Permission result:", permResult);
-        
-        if (!permResult.value) {
-          console.log("[Mic] Permission denied");
-          setMicPermissionOpen(true);
+        console.log("[Mic] Attempting native VoiceRecorder plugin...");
+        try {
+          const { VoiceRecorder } = await import('capacitor-voice-recorder');
+          console.log("[Mic] VoiceRecorder imported:", VoiceRecorder);
+
+          // Check/request permission
+          const permResult = await VoiceRecorder.requestAudioRecordingPermission();
+          console.log("[Mic] Permission result:", JSON.stringify(permResult));
+
+          if (!permResult.value) {
+            console.log("[Mic] Permission denied");
+            setMicPermissionOpen(true);
+            return;
+          }
+
+          // Permission granted - remember this
+          localStorage.setItem('micPermissionGranted', 'true');
+          micPermissionGranted.current = true;
+
+          // Start recording
+          console.log("[Mic] Calling VoiceRecorder.startRecording...");
+          const startResult = await VoiceRecorder.startRecording();
+          console.log("[Mic] startRecording result:", JSON.stringify(startResult));
+
+          setIsRecording(true);
+          toast({
+            title: "Recording started",
+            description: "Speak your dream clearly...",
+          });
           return;
+        } catch (nativeErr: any) {
+          console.error("[Mic] Native VoiceRecorder error:", nativeErr?.message ?? nativeErr, JSON.stringify(nativeErr));
+          // If native plugin fails, fall through to web fallback below
         }
-        
-        // Permission granted - remember this
-        localStorage.setItem('micPermissionGranted', 'true');
-        micPermissionGranted.current = true;
-        
-        // Start recording
-        const startResult = await VoiceRecorder.startRecording();
-        console.log("[Mic] Start result:", startResult);
-        
-        setIsRecording(true);
-        toast({
-          title: "Recording started",
-          description: "Speak your dream clearly...",
-        });
-        return;
       }
 
-      // Web fallback - check if getUserMedia is available
+      // Web fallback – only reachable on web OR if native plugin failed
       console.log("[Mic] navigator.mediaDevices:", typeof navigator.mediaDevices);
       console.log("[Mic] getUserMedia:", typeof navigator.mediaDevices?.getUserMedia);
       
