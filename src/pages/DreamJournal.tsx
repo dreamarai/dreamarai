@@ -876,13 +876,16 @@ const DreamJournal = () => {
 
 
   const startRecording = async (opts?: { fromPermissionDialog?: boolean }) => {
+    console.log("[Mic] startRecording called, fromPermissionDialog:", opts?.fromPermissionDialog);
     try {
       // Haptic feedback on start
       if (isNative) {
         await Haptics.impact({ style: ImpactStyle.Medium });
       }
 
+      console.log("[Mic] Requesting getUserMedia...");
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      console.log("[Mic] getUserMedia succeeded, stream:", stream);
       
       // Permission granted - remember this forever
       localStorage.setItem('micPermissionGranted', 'true');
@@ -893,25 +896,33 @@ const DreamJournal = () => {
       audioChunksRef.current = [];
 
       mediaRecorder.ondataavailable = (event) => {
+        console.log("[Mic] ondataavailable, size:", event.data.size);
         if (event.data.size > 0) {
           audioChunksRef.current.push(event.data);
         }
       };
 
       mediaRecorder.onstop = async () => {
+        console.log("[Mic] onstop, chunks:", audioChunksRef.current.length);
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         await transcribeAudio(audioBlob);
         stream.getTracks().forEach(track => track.stop());
       };
 
+      mediaRecorder.onerror = (event) => {
+        console.error("[Mic] MediaRecorder error:", event);
+      };
+
+      console.log("[Mic] Starting MediaRecorder...");
       mediaRecorder.start();
+      console.log("[Mic] MediaRecorder started, state:", mediaRecorder.state);
       setIsRecording(true);
       toast({
         title: "Recording started",
         description: "Speak your dream clearly...",
       });
     } catch (error: any) {
-      console.error("Error starting recording:", error);
+      console.error("[Mic] Error starting recording:", error, "name:", error?.name);
       // For NotAllowedError or any permission issue - show clean permission dialog.
       // IMPORTANT: If the user triggered this from within the dialog, do NOT immediately
       // reopen it on failure (it looks like it never closed). Instead, let the user
@@ -921,8 +932,10 @@ const DreamJournal = () => {
 
         if (opts?.fromPermissionDialog) {
           // Keep it closed; user can retry by tapping record again.
+          console.log("[Mic] Permission denied from dialog, closing dialog");
           setMicPermissionOpen(false);
         } else {
+          console.log("[Mic] Permission denied, opening dialog");
           setMicPermissionOpen(true);
         }
         return;
