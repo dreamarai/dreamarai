@@ -6,114 +6,100 @@ interface DreamPatternInsightProps {
   dreamText: string;
 }
 
-// Common dream pattern categories with rarity percentages
-const DREAM_PATTERNS = {
-  chase: { name: "Pursuit theme", rarity: 12 },
-  flying: { name: "Flight experience", rarity: 8 },
-  falling: { name: "Falling sensation", rarity: 15 },
-  death: { name: "Mortality theme", rarity: 6 },
-  public: { name: "Public exposure", rarity: 11 },
-  water: { name: "Water symbolism", rarity: 14 },
-  teeth: { name: "Teeth imagery", rarity: 4 },
-  exam: { name: "Test anxiety", rarity: 9 },
-  late: { name: "Being late theme", rarity: 10 },
-  lost: { name: "Lost/searching", rarity: 13 },
-  naked: { name: "Vulnerability", rarity: 5 },
-  car: { name: "Vehicle symbolism", rarity: 16 },
-  house: { name: "Home/shelter", rarity: 18 },
-  animal: { name: "Animal presence", rarity: 17 },
-  stranger: { name: "Unknown figures", rarity: 20 },
-};
+// Dream themes with rarity percentages and keywords (ordered by specificity)
+const DREAM_THEMES = [
+  { id: "teeth", name: "Teeth imagery", keywords: ["teeth", "tooth", "falling out", "crumbling"], rarity: 4 },
+  { id: "naked", name: "Vulnerability theme", keywords: ["naked", "nude", "undressed", "exposed in public"], rarity: 5 },
+  { id: "death", name: "Mortality theme", keywords: ["died", "death", "dead", "dying", "killed", "funeral"], rarity: 6 },
+  { id: "flying", name: "Flight experience", keywords: ["flying", "float", "soar", "levitat", "wings", "hovering"], rarity: 8 },
+  { id: "exam", name: "Test anxiety", keywords: ["exam", "test", "school", "unprepared", "class", "teacher", "failed"], rarity: 9 },
+  { id: "late", name: "Being late theme", keywords: ["late", "missed", "hurry", "rushing", "deadline", "behind"], rarity: 10 },
+  { id: "public", name: "Public exposure", keywords: ["embarrass", "crowd", "audience", "stage", "spotlight", "staring"], rarity: 11 },
+  { id: "chase", name: "Pursuit theme", keywords: ["chase", "running from", "pursued", "escaping", "following", "hunted", "fleeing"], rarity: 12 },
+  { id: "lost", name: "Lost/searching", keywords: ["lost", "searching", "couldn't find", "looking for", "maze", "wandering"], rarity: 13 },
+  { id: "water", name: "Water symbolism", keywords: ["water", "ocean", "swim", "drown", "flood", "river", "lake", "sea", "waves"], rarity: 14 },
+  { id: "falling", name: "Falling sensation", keywords: ["falling", "dropped", "plummet", "cliff", "edge", "slipping"], rarity: 15 },
+  { id: "car", name: "Vehicle journey", keywords: ["car", "driving", "vehicle", "road", "highway", "crash", "brake"], rarity: 16 },
+  { id: "animal", name: "Animal presence", keywords: ["dog", "cat", "bird", "snake", "spider", "animal", "creature", "wolf", "bear"], rarity: 17 },
+  { id: "house", name: "Home/shelter", keywords: ["house", "home", "room", "door", "building", "apartment", "mansion"], rarity: 18 },
+  { id: "family", name: "Family dynamics", keywords: ["mother", "father", "parent", "sibling", "brother", "sister", "family", "child", "baby"], rarity: 19 },
+  { id: "stranger", name: "Unknown figures", keywords: ["stranger", "unknown person", "mysterious", "shadow figure", "faceless"], rarity: 20 },
+];
 
-const detectPatterns = (tags: string[], dreamText: string): { patterns: string[]; rarity: number } => {
+// Emotional/abstract themes as fallback
+const ABSTRACT_THEMES = [
+  { name: "Transformation theme", keywords: ["change", "transform", "becoming", "morphing", "turning into"], rarity: 22 },
+  { name: "Freedom theme", keywords: ["free", "escape", "breaking", "liberation", "release"], rarity: 23 },
+  { name: "Journey theme", keywords: ["travel", "journey", "adventure", "destination", "path", "walking"], rarity: 24 },
+  { name: "Connection theme", keywords: ["friend", "love", "together", "meeting", "reunion"], rarity: 25 },
+  { name: "Discovery theme", keywords: ["discover", "find", "hidden", "secret", "treasure", "mystery"], rarity: 26 },
+];
+
+const detectMainTheme = (tags: string[], dreamText: string): { theme: string; rarity: number } => {
   const lowerText = dreamText.toLowerCase();
   const lowerTags = tags.map(t => t.toLowerCase());
-  const detected: string[] = [];
-  let totalRarity = 0;
-
-  // Check for chase/pursuit
-  if (lowerText.includes("chase") || lowerText.includes("running from") || lowerText.includes("pursued") || lowerTags.includes("chase")) {
-    detected.push(DREAM_PATTERNS.chase.name);
-    totalRarity += DREAM_PATTERNS.chase.rarity;
-  }
-
-  // Check for flying
-  if (lowerText.includes("flying") || lowerText.includes("float") || lowerText.includes("soar") || lowerTags.includes("flying")) {
-    detected.push(DREAM_PATTERNS.flying.name);
-    totalRarity += DREAM_PATTERNS.flying.rarity;
-  }
-
-  // Check for falling
-  if (lowerText.includes("falling") || lowerText.includes("dropped") || lowerText.includes("plummet") || lowerTags.includes("falling")) {
-    detected.push(DREAM_PATTERNS.falling.name);
-    totalRarity += DREAM_PATTERNS.falling.rarity;
-  }
-
-  // Check for public exposure
-  if (lowerText.includes("naked") || lowerText.includes("embarrass") || lowerText.includes("exposed") || lowerText.includes("crowd") || lowerTags.includes("public")) {
-    detected.push(DREAM_PATTERNS.public.name);
-    totalRarity += DREAM_PATTERNS.public.rarity;
-  }
-
-  // Check for water
-  if (lowerText.includes("water") || lowerText.includes("ocean") || lowerText.includes("swim") || lowerText.includes("drown") || lowerTags.includes("water")) {
-    detected.push(DREAM_PATTERNS.water.name);
-    totalRarity += DREAM_PATTERNS.water.rarity;
-  }
-
-  // Check for teeth
-  if (lowerText.includes("teeth") || lowerText.includes("tooth") || lowerTags.includes("teeth")) {
-    detected.push(DREAM_PATTERNS.teeth.name);
-    totalRarity += DREAM_PATTERNS.teeth.rarity;
-  }
-
-  // Check for exam/test
-  if (lowerText.includes("exam") || lowerText.includes("test") || lowerText.includes("school") || lowerTags.includes("exam")) {
-    detected.push(DREAM_PATTERNS.exam.name);
-    totalRarity += DREAM_PATTERNS.exam.rarity;
-  }
-
-  // Check for being late
-  if (lowerText.includes("late") || lowerText.includes("missed") || lowerText.includes("hurry")) {
-    detected.push(DREAM_PATTERNS.late.name);
-    totalRarity += DREAM_PATTERNS.late.rarity;
-  }
-
-  // Check for lost/searching
-  if (lowerText.includes("lost") || lowerText.includes("searching") || lowerText.includes("couldn't find") || lowerTags.includes("lost")) {
-    detected.push(DREAM_PATTERNS.lost.name);
-    totalRarity += DREAM_PATTERNS.lost.rarity;
-  }
-
-  // Check for death/mortality
-  if (lowerText.includes("died") || lowerText.includes("death") || lowerText.includes("dead") || lowerTags.includes("death")) {
-    detected.push(DREAM_PATTERNS.death.name);
-    totalRarity += DREAM_PATTERNS.death.rarity;
-  }
-
-  // If no specific patterns, look for general themes
-  if (detected.length === 0) {
-    if (lowerText.includes("house") || lowerText.includes("home")) {
-      detected.push(DREAM_PATTERNS.house.name);
-      totalRarity = DREAM_PATTERNS.house.rarity;
-    } else if (lowerText.includes("car") || lowerText.includes("driving")) {
-      detected.push(DREAM_PATTERNS.car.name);
-      totalRarity = DREAM_PATTERNS.car.rarity;
-    } else if (lowerText.match(/\b(dog|cat|bird|snake|animal)\b/)) {
-      detected.push(DREAM_PATTERNS.animal.name);
-      totalRarity = DREAM_PATTERNS.animal.rarity;
-    } else if (lowerText.includes("stranger") || lowerText.includes("unknown person")) {
-      detected.push(DREAM_PATTERNS.stranger.name);
-      totalRarity = DREAM_PATTERNS.stranger.rarity;
+  
+  // Score each theme by counting keyword matches and their positions
+  const themeScores: { theme: string; score: number; rarity: number }[] = [];
+  
+  for (const theme of DREAM_THEMES) {
+    let score = 0;
+    let matchCount = 0;
+    
+    for (const keyword of theme.keywords) {
+      // Check tags first (higher weight - tags represent main themes)
+      if (lowerTags.some(tag => tag.includes(keyword) || keyword.includes(tag))) {
+        score += 10;
+        matchCount++;
+      }
+      
+      // Check dream text
+      const regex = new RegExp(`\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'gi');
+      const matches = lowerText.match(regex);
+      if (matches) {
+        // Weight by number of occurrences
+        score += matches.length * 3;
+        matchCount++;
+        
+        // Bonus if keyword appears early in dream (likely more important)
+        const firstIndex = lowerText.indexOf(keyword);
+        if (firstIndex < lowerText.length * 0.3) {
+          score += 2;
+        }
+      }
+    }
+    
+    if (matchCount > 0) {
+      themeScores.push({ theme: theme.name, score, rarity: theme.rarity });
     }
   }
-
-  // Calculate combined rarity (rarer if multiple patterns combined)
-  const combinedRarity = detected.length > 1 
-    ? Math.max(2, Math.round(totalRarity / detected.length / 3))
-    : totalRarity || 15;
-
-  return { patterns: detected.slice(0, 2), rarity: combinedRarity };
+  
+  // Sort by score descending
+  themeScores.sort((a, b) => b.score - a.score);
+  
+  // Return the highest scoring theme
+  if (themeScores.length > 0) {
+    return { theme: themeScores[0].theme, rarity: themeScores[0].rarity };
+  }
+  
+  // Fallback to abstract themes
+  for (const theme of ABSTRACT_THEMES) {
+    for (const keyword of theme.keywords) {
+      if (lowerText.includes(keyword) || lowerTags.some(tag => tag.includes(keyword))) {
+        return { theme: theme.name, rarity: theme.rarity };
+      }
+    }
+  }
+  
+  // Ultimate fallback - analyze dream content for general theme
+  const wordCount = dreamText.split(/\s+/).length;
+  if (wordCount > 100) {
+    return { theme: "Vivid narrative dream", rarity: 28 };
+  } else if (wordCount > 50) {
+    return { theme: "Symbolic dream", rarity: 30 };
+  }
+  
+  return { theme: "Personal dream imagery", rarity: 35 };
 };
 
 const REFLECTIVE_PROMPTS = [
@@ -125,13 +111,11 @@ const REFLECTIVE_PROMPTS = [
 ];
 
 export const DreamPatternInsight = ({ tags, dreamText }: DreamPatternInsightProps) => {
-  const { patterns, rarity } = detectPatterns(tags, dreamText);
+  const { theme, rarity } = detectMainTheme(tags, dreamText);
   
-  // Don't show if no patterns detected
-  if (patterns.length === 0) return null;
-
-  const patternText = patterns.join(" + ");
-  const reflectivePrompt = REFLECTIVE_PROMPTS[Math.floor(Math.random() * REFLECTIVE_PROMPTS.length)];
+  // Use a stable reflective prompt based on dream text length
+  const promptIndex = dreamText.length % REFLECTIVE_PROMPTS.length;
+  const reflectivePrompt = REFLECTIVE_PROMPTS[promptIndex];
 
   return (
     <Card className="p-4 bg-accent/5 border-accent/20">
@@ -144,7 +128,7 @@ export const DreamPatternInsight = ({ tags, dreamText }: DreamPatternInsightProp
             Dream Pattern Detected
           </p>
           <p className="text-sm font-medium text-foreground">
-            {patternText}
+            {theme}
           </p>
           <p className="text-xs text-muted-foreground">
             ~{rarity}% of DreamarAI users report similar dreams
