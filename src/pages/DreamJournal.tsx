@@ -883,13 +883,40 @@ const DreamJournal = () => {
         await Haptics.impact({ style: ImpactStyle.Medium });
       }
 
+      // Check if getUserMedia is available
+      console.log("[Mic] navigator.mediaDevices:", typeof navigator.mediaDevices);
+      console.log("[Mic] getUserMedia:", typeof navigator.mediaDevices?.getUserMedia);
+      
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error("[Mic] getUserMedia not supported");
+        toast({
+          title: "Not Supported",
+          description: "Audio recording is not supported on this device.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       console.log("[Mic] Requesting getUserMedia...");
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      console.log("[Mic] getUserMedia succeeded, stream:", stream);
+      console.log("[Mic] getUserMedia succeeded, stream:", stream, "tracks:", stream?.getAudioTracks?.());
       
       // Permission granted - remember this forever
       localStorage.setItem('micPermissionGranted', 'true');
       micPermissionGranted.current = true;
+      
+      // Check MediaRecorder support
+      console.log("[Mic] MediaRecorder supported:", typeof MediaRecorder);
+      if (typeof MediaRecorder === 'undefined') {
+        console.error("[Mic] MediaRecorder not supported");
+        stream.getTracks().forEach(track => track.stop());
+        toast({
+          title: "Not Supported",
+          description: "Audio recording is not supported on this device.",
+          variant: "destructive",
+        });
+        return;
+      }
       
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
@@ -922,7 +949,7 @@ const DreamJournal = () => {
         description: "Speak your dream clearly...",
       });
     } catch (error: any) {
-      console.error("[Mic] Error starting recording:", error, "name:", error?.name);
+      console.error("[Mic] Error starting recording:", JSON.stringify(error), "name:", error?.name, "message:", error?.message, "stack:", error?.stack);
       // For NotAllowedError or any permission issue - show clean permission dialog.
       // IMPORTANT: If the user triggered this from within the dialog, do NOT immediately
       // reopen it on failure (it looks like it never closed). Instead, let the user
@@ -944,7 +971,7 @@ const DreamJournal = () => {
       // Only show toast for non-permission errors after permission was granted
       toast({
         title: "Microphone Error",
-        description: "Could not access microphone. Please check your settings.",
+        description: error?.message || "Could not access microphone. Please check your settings.",
         variant: "destructive",
       });
     }
