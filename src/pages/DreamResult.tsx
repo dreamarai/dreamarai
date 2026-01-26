@@ -564,6 +564,18 @@ const DreamResult = () => {
       if (isNative) {
         const fileUri = await getImageFileForShare();
         if (fileUri) {
+          // Save to photo library so user doesn't lose it
+          try {
+            await Media.savePhoto({ path: fileUri });
+          } catch (saveError) {
+            console.log("Could not save to photos:", saveError);
+          }
+          
+          // Also save to journal if not already saved
+          if (!saving) {
+            handleSave();
+          }
+          
           // Use shareWithBonus to track the share and award bonus images
           const result = await shareWithBonus(
             undefined, // Dream not saved yet
@@ -627,7 +639,7 @@ const DreamResult = () => {
       try {
         toast({
           title: "Preparing for Instagram...",
-          description: "Creating Stories format",
+          description: "Creating Stories format & saving dream",
         });
 
         // Create Stories format image (9:16 vertical)
@@ -642,8 +654,13 @@ const DreamResult = () => {
           albumIdentifier: undefined,
         });
 
+        // Also save to journal if not already saved
+        if (!saving) {
+          handleSave();
+        }
+
         toast({
-          title: "Saved to Camera Roll!",
+          title: "Saved to Photos & Journal!",
           description: "Opening Instagram Stories...",
         });
 
