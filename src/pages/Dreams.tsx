@@ -8,8 +8,9 @@ import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
 import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { BannerAd } from "@/components/BannerAd";
+import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Plus, Film, Play, Crown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
@@ -53,6 +54,7 @@ const Dreams = () => {
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
   const [dreamsWithVideos, setDreamsWithVideos] = useState<Dream[]>([]);
+  const [selectedRecap, setSelectedRecap] = useState<WeeklyRecap | null>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -401,7 +403,7 @@ const Dreams = () => {
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       className="flex-shrink-0 w-40 cursor-pointer group"
-                      onClick={() => navigate("/dreamflix")}
+                      onClick={() => setSelectedRecap(recap)}
                     >
                       <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
                         <div className="relative aspect-video">
@@ -547,6 +549,16 @@ const Dreams = () => {
             </>
           )}
         </motion.div>
+
+        {/* Weekly Recap Player Modal */}
+        <AnimatePresence>
+          {selectedRecap && (
+            <WeeklyRecapPlayer
+              recap={selectedRecap}
+              onClose={() => setSelectedRecap(null)}
+            />
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

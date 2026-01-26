@@ -135,8 +135,16 @@ const Dreamflix = () => {
         setSubscriptionTier(profile.subscription_tier);
       }
 
-      // Note: All users can access Dreamflix to view their existing content
-      // Ultra-only features (generating recaps, stitching) are gated within components
+      // Check if user has ultra access
+      if (profile?.subscription_tier !== "ultra") {
+        navigate("/subscriptions");
+        toast({
+          title: "Ultra Required",
+          description: "DreamFlix is exclusively available for Ultra members.",
+          variant: "destructive",
+        });
+        return;
+      }
 
       // Fetch initial page of dreams (include face_id for character grouping)
       const { data: dreamsData, error } = await supabase
