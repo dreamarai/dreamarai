@@ -2,7 +2,7 @@
  * Apply branded watermark to image using Canvas API
  * Watermark: "dreamarAI" with tagline - bottom center, styled for brand recognition
  */
-export async function applyWatermark(imageUrl: string, includeTagline = true): Promise<Blob> {
+export async function applyWatermark(imageUrl: string, includeTagline = false): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
