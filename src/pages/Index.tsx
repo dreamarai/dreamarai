@@ -15,6 +15,7 @@ const Index = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
+  const [dreamCount, setDreamCount] = useState<number | null>(null);
   const navigate = useNavigate();
   
   const showAds = shouldShowAds(subscriptionTier);
@@ -40,15 +41,27 @@ const Index = () => {
       setSession(currentSession);
       setLoading(false);
       
-      // Fetch subscription tier
+      // Fetch subscription tier and dream count
       if (currentSession?.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("subscription_tier")
-          .eq("id", currentSession.user.id)
-          .maybeSingle();
-        if (mounted && profile?.subscription_tier) {
-          setSubscriptionTier(profile.subscription_tier);
+        const [profileResult, dreamCountResult] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("subscription_tier")
+            .eq("id", currentSession.user.id)
+            .maybeSingle(),
+          supabase
+            .from("dreams")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", currentSession.user.id)
+        ]);
+        
+        if (mounted) {
+          if (profileResult.data?.subscription_tier) {
+            setSubscriptionTier(profileResult.data.subscription_tier);
+          }
+          if (dreamCountResult.count !== null) {
+            setDreamCount(dreamCountResult.count);
+          }
         }
       }
     });
@@ -65,13 +78,25 @@ const Index = () => {
         if (currentSession?.user) {
           setTimeout(async () => {
             if (!mounted) return;
-            const { data: profile } = await supabase
-              .from("profiles")
-              .select("subscription_tier")
-              .eq("id", currentSession.user.id)
-              .maybeSingle();
-            if (mounted && profile?.subscription_tier) {
-              setSubscriptionTier(profile.subscription_tier);
+            const [profileResult, dreamCountResult] = await Promise.all([
+              supabase
+                .from("profiles")
+                .select("subscription_tier")
+                .eq("id", currentSession.user.id)
+                .maybeSingle(),
+              supabase
+                .from("dreams")
+                .select("id", { count: "exact", head: true })
+                .eq("user_id", currentSession.user.id)
+            ]);
+            
+            if (mounted) {
+              if (profileResult.data?.subscription_tier) {
+                setSubscriptionTier(profileResult.data.subscription_tier);
+              }
+              if (dreamCountResult.count !== null) {
+                setDreamCount(dreamCountResult.count);
+              }
             }
           }, 0);
         }
@@ -161,7 +186,9 @@ const Index = () => {
     {
       icon: BookOpen,
       title: "My Journal",
-      description: "View your collection",
+      description: dreamCount !== null 
+        ? `${dreamCount} dream${dreamCount !== 1 ? 's' : ''} saved`
+        : "View your collection",
       path: "/dreams",
       gradient: "from-accent to-secondary",
     },
