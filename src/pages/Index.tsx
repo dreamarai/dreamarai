@@ -296,7 +296,7 @@ const Index = () => {
               {
                 icon: Film,
                 title: "Dreamflix",
-                description: "Stream your dream videos",
+                description: "Your dreams, reimagined",
                 path: "/dreamflix",
                 gradient: "from-rose-500 to-pink-600",
               },
