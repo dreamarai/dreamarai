@@ -119,10 +119,12 @@ const WorldMapSVG: React.FC<WorldMapSVGProps> = ({ countryData, onCountryClick, 
     }
   };
 
-  // Calculate pan limits based on zoom level
+  // Calculate pan limits based on zoom level - generous limits for full map exploration
   const getPanLimits = useCallback((currentZoom: number) => {
-    const maxPan = (currentZoom - 1) * 50; // Allows more pan as zoom increases
-    return { maxX: maxPan, maxY: maxPan * 0.6 };
+    // Allow much wider panning to explore the entire map when zoomed
+    const maxPanX = (currentZoom - 1) * 200; // Horizontal: allows reaching USA/Alaska from center
+    const maxPanY = (currentZoom - 1) * 120; // Vertical: allows reaching poles
+    return { maxX: maxPanX, maxY: maxPanY };
   }, []);
 
   // Constrain pan within limits
