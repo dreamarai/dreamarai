@@ -214,8 +214,22 @@ const Index = () => {
                 <motion.div
                   key={feature.path}
                   initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  animate={feature.primary ? {
+                    opacity: 1,
+                    y: 0,
+                    scale: [1, 1.03, 1],
+                    boxShadow: [
+                      "0 0 0px hsl(271 100% 68% / 0)",
+                      "0 0 20px hsl(271 100% 68% / 0.4)",
+                      "0 0 0px hsl(271 100% 68% / 0)"
+                    ]
+                  } : { opacity: 1, y: 0 }}
+                  transition={feature.primary ? {
+                    opacity: { duration: 0.5, delay: index * 0.1 },
+                    y: { duration: 0.5, delay: index * 0.1 },
+                    scale: { duration: 1.2, delay: 2, repeat: Infinity, repeatDelay: 6, ease: "easeInOut" },
+                    boxShadow: { duration: 1.2, delay: 2, repeat: Infinity, repeatDelay: 6, ease: "easeInOut" }
+                  } : { duration: 0.5, delay: index * 0.1 }}
                   className="h-full"
                 >
                   <Card
