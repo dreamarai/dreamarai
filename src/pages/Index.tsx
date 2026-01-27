@@ -204,7 +204,7 @@ const Index = () => {
     {
       icon: Crown,
       title: "Subscriptions",
-      description: "Plans & bolt-ons",
+      description: "Go deeper into your subconscious",
       path: "/subscriptions",
       gradient: "from-primary to-accent",
     },
