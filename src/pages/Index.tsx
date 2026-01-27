@@ -289,7 +289,7 @@ const Index = () => {
               {
                 icon: Brain,
                 title: "Dream Coach",
-                description: "AI-powered dream analysis",
+                description: "Dream Companion",
                 path: "/dream-coach",
                 gradient: "from-violet-500 to-purple-600",
               },
