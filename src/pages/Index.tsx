@@ -10,6 +10,7 @@ import { ProfileCompletionBanner } from "@/components/ProfileCompletionBanner";
 import { CloudEyeLogo } from "@/components/CloudEyeLogo";
 import { Session } from "@supabase/supabase-js";
 import { shouldShowAds } from "@/lib/pricing";
+import { useHomeTrending } from "@/hooks/useHomeTrending";
 
 const Index = () => {
   const [session, setSession] = useState<Session | null>(null);
@@ -17,6 +18,7 @@ const Index = () => {
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const [dreamCount, setDreamCount] = useState<number | null>(null);
   const navigate = useNavigate();
+  const { trendingDescription } = useHomeTrending();
   
   const showAds = shouldShowAds(subscriptionTier);
 
@@ -195,7 +197,7 @@ const Index = () => {
     {
       icon: Map,
       title: "Trending Map",
-      description: "Global dream insights",
+      description: trendingDescription,
       path: "/map",
       gradient: "from-secondary to-primary",
     },
