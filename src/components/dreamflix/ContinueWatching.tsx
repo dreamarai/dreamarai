@@ -125,7 +125,7 @@ export const ContinueWatching = ({
       )}
 
       {/* Section Header - Netflix Style */}
-      <h2 className="text-xl font-semibold text-foreground">Continue Your Dream</h2>
+      <h2 className="text-xl font-semibold text-foreground">Continue Dreaming…</h2>
 
       {/* Hero - Latest Dream */}
       {latestDream && (
@@ -152,20 +152,7 @@ export const ContinueWatching = ({
           {/* Content */}
           <div className="relative p-8 md:p-12 min-h-[300px] md:min-h-[400px] flex flex-col justify-end">
             <div className="max-w-xl">
-              <h3 className="text-3xl md:text-4xl font-bold mb-3">{latestDream.title}</h3>
-              <p className="text-foreground/70 text-sm md:text-base line-clamp-2 mb-4">
-                {latestDream.description.slice(0, 150)}...
-              </p>
-              <div className="flex items-center gap-2 text-muted-foreground text-sm mb-6">
-                <Clock className="h-4 w-4" />
-                <span>{format(new Date(latestDream.created_at), "MMM d, yyyy")}</span>
-                {latestDream.tags && latestDream.tags.length > 0 && (
-                  <>
-                    <span className="mx-2">•</span>
-                    <span>{latestDream.tags.slice(0, 3).join(", ")}</span>
-                  </>
-                )}
-              </div>
+              <h3 className="text-3xl md:text-4xl font-bold mb-6">{latestDream.title}</h3>
               <div className="flex flex-wrap gap-3">
                 {latestDream.ai_video_url ? (
                   <Button 
