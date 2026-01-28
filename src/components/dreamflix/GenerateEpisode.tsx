@@ -423,14 +423,14 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
           </div>
 
           {/* Dream Selection - Scrollable - Show 3-4 dreams at a time */}
-          <div className="flex-1 overflow-hidden min-h-0">
+          <div className="flex-1 min-h-0">
             <label className="text-sm text-white/70 mb-2 block">
-              All Dreams
+              {searchQuery ? `Search Results` : `All Dreams`}
             </label>
             <div 
               ref={scrollContainerRef}
-              className="h-full overflow-y-auto space-y-2 pr-2"
-              style={{ maxHeight: "400px" }}
+              className="overflow-y-auto space-y-2 pr-2"
+              style={{ height: "320px" }}
             >
               {dreams.map((dream) => (
                 <button
