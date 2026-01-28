@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Play, Sparkles, Clock, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus } from "lucide-react";
+import { Play, Sparkles, Clock, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus, Brain } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -91,6 +91,8 @@ const Dreamflix = () => {
   const [selectedArcForVideo, setSelectedArcForVideo] = useState<StoryArc | null>(null);
   const [scanningFaces, setScanningFaces] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const aiAnalystRef = useRef<HTMLDivElement>(null);
+  const aiAnalystTriggerRef = useRef<(() => void) | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -453,16 +455,9 @@ const Dreamflix = () => {
       <div className="relative z-10 overflow-x-hidden">
         {/* Header */}
         <header className="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/5 pt-safe">
-          <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigate("/")}
-                className="text-white/60 hover:text-white hover:bg-white/10"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
+          <div className="max-w-7xl mx-auto px-4 py-3">
+            {/* Title Row */}
+            <div className="flex items-center justify-center">
               <div className="flex items-center gap-3">
                 <Film className="h-8 w-8 text-primary" />
                 <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">
@@ -470,46 +465,40 @@ const Dreamflix = () => {
                 </h1>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate("/journal")}
-                className="text-white/60 hover:text-white hover:bg-white/10 gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Add Dream
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleGenerateRecap}
-                disabled={generatingRecap}
-                className="border-primary/30 text-primary hover:bg-primary/10 gap-2"
-              >
-                {generatingRecap ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className="h-4 w-4" />
-                    Generate Recap
-                  </>
-                )}
-              </Button>
-              <span className="text-xs text-primary/80 bg-primary/10 px-2 py-1 rounded-full flex items-center gap-1">
-                <Crown className="h-3 w-3" />
-                Ultra
-              </span>
-            </div>
           </div>
         </header>
 
+        {/* Action Buttons */}
+        <div className="max-w-7xl mx-auto px-4 pt-3 flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/journal")}
+            className="text-white/70 hover:text-white hover:bg-white/10 gap-1.5 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Dream
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setActiveTab("hub");
+              setTimeout(() => {
+                aiAnalystRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                aiAnalystTriggerRef.current?.();
+              }, 100);
+            }}
+            className="text-white/70 hover:text-white hover:bg-white/10 gap-1.5 text-xs"
+          >
+            <Brain className="h-3.5 w-3.5" />
+            AI Analyst
+          </Button>
+        </div>
+
         {/* Navigation Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto px-4">
-          <TabsList className="bg-white/5 border border-white/10 mt-4 h-auto flex-wrap gap-1 p-1">
+          <TabsList className="bg-white/5 border border-white/10 mt-3 h-auto flex-wrap gap-1 p-1">
             <TabsTrigger value="hub" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Hub
             </TabsTrigger>
@@ -610,7 +599,9 @@ const Dreamflix = () => {
             )}
 
             {/* AI Pattern Insights */}
-            <AIPatternInsights dreams={dreams} />
+            <div ref={aiAnalystRef}>
+              <AIPatternInsights dreams={dreams} onTriggerRef={(fn) => { aiAnalystTriggerRef.current = fn; }} />
+            </div>
 
             {/* Recurring Worlds Preview */}
             {worlds.length > 0 && (
