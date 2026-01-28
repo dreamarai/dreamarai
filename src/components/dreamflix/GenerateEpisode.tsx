@@ -429,13 +429,21 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             </label>
             <div 
               ref={scrollContainerRef}
-              className="overflow-y-auto space-y-2 pr-2"
-              style={{ height: "320px" }}
+              className="overflow-y-auto space-y-2 pr-2 touch-pan-y overscroll-contain"
+              style={{ height: "320px", WebkitOverflowScrolling: "touch" }}
             >
               {dreams.map((dream) => (
-                <button
+                <div
                   key={dream.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => toggleDream(dream.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleDream(dream.id);
+                    }
+                  }}
                   className={`relative w-full flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
                     selectedDreams.includes(dream.id)
                       ? "bg-primary/20 border-primary"
@@ -469,7 +477,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
                       <Check className="h-4 w-4 text-white" />
                     </div>
                   )}
-                </button>
+                </div>
               ))}
               
               {/* Load More Trigger */}
