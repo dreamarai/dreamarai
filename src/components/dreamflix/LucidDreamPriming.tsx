@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
-import { Moon, Sparkles, Eye } from "lucide-react";
+import { Moon, Sparkles, Eye, Brain } from "lucide-react";
 import { motion } from "framer-motion";
 import { scoreDreamThemes, DREAM_THEME_RULES } from "@/lib/dreamThemes";
 
@@ -24,6 +24,7 @@ interface PrimingContent {
   whisper: string;
   tonightPrompt: string;
   linkedDreamsCount: number;
+  dreamReview: string; // 4-5 sentence coach review
 }
 
 // Known dream location vocabulary for reliable extraction
@@ -305,7 +306,7 @@ function generatePrimingContent(
       tonightPrompt = `Tonight, if the ${location} appears... take your time to look around`;
     }
   }
-  // Priority 4: Key action from latest dream (now using proper object structure)
+  // Priority 4: Key action from latest dream
   else if (elements.actions.length > 0) {
     const action = elements.actions[0];
     tonightPrompt = `Tonight, if you find yourself ${action.present}... let it carry you somewhere new`;
@@ -323,13 +324,106 @@ function generatePrimingContent(
     tonightPrompt = `Tonight: See if "${shortTitle}" continues`;
   }
   
+  // Generate 4-5 sentence dream coach review based on elements
+  const dreamReview = generateDreamReview(latestDream, elements, linkedDreams, hasLinkedDreams);
+  
   return {
     title,
     seed,
     whisper,
     tonightPrompt,
     linkedDreamsCount: linkedDreams.length,
+    dreamReview,
   };
+}
+
+// Generate a 4-5 sentence dream coach review
+function generateDreamReview(
+  dream: Dream,
+  elements: ReturnType<typeof extractDreamElements>,
+  linkedDreams: Dream[],
+  hasLinkedDreams: boolean
+): string {
+  const sentences: string[] = [];
+  const emotion = dream.emotion?.toLowerCase();
+  
+  // Sentence 1: Opening observation about the dream's emotional/thematic core
+  if (emotion) {
+    const emotionContexts: Record<string, string> = {
+      happy: "This dream carries a sense of joy and lightness",
+      peaceful: "There's a calm, grounded quality to this dream",
+      anxious: "Your subconscious seems to be processing tension or uncertainty",
+      scared: "This dream reflects something your mind is working through with heightened awareness",
+      sad: "There's a reflective, perhaps melancholic undercurrent here",
+      confused: "Your dream mind appears to be sorting through complexity",
+      excited: "This dream buzzes with anticipation and possibility",
+      neutral: "This dream presents itself with quiet observation",
+    };
+    sentences.push(emotionContexts[emotion] || "Your dream holds meaningful threads worth exploring.");
+  } else {
+    sentences.push("Your dream holds meaningful threads worth exploring.");
+  }
+  
+  // Sentence 2: Key setting/location insight
+  if (elements.locations.length > 0) {
+    const loc = elements.locations[0];
+    const locationInsights: Record<string, string> = {
+      house: "The house often represents your sense of self—each room a different aspect of your psyche.",
+      home: "Home in dreams typically reflects your inner foundation and core identity.",
+      ocean: "Water, especially vast bodies like the ocean, often symbolizes the depths of emotion and the unconscious.",
+      sea: "The sea represents the vast unknown within you—emotions not yet fully understood.",
+      forest: "Forests in dreams can symbolize the unknown parts of yourself waiting to be discovered.",
+      mountain: "Mountains often represent challenges, aspirations, or the journey toward a goal.",
+      city: "Urban settings may reflect your social self and how you navigate complexity.",
+      school: "School settings often surface when your mind is processing learning or feeling evaluated.",
+      sky: "The sky represents boundless potential and your higher perspective.",
+      space: "Space and cosmic settings often appear when you're contemplating life's bigger questions.",
+    };
+    sentences.push(locationInsights[loc] || `The ${loc} setting is worth paying attention to—it may represent something familiar yet unexplored.`);
+  }
+  
+  // Sentence 3: People/relationship insight or action insight
+  if (elements.people.length > 0) {
+    const person = elements.people[0];
+    sentences.push(`The presence of your ${person} suggests this dream may be touching on themes of connection, memory, or unresolved feelings in that relationship.`);
+  } else if (elements.actions.length > 0) {
+    const action = elements.actions[0];
+    const actionInsights: Record<string, string> = {
+      flying: "Flying dreams often emerge when you're experiencing freedom, ambition, or a desire to rise above limitations.",
+      falling: "Falling typically reflects moments of transition, letting go, or feeling out of control in waking life.",
+      running: "Running can indicate pursuit—either chasing something you want or avoiding something unresolved.",
+      chasing: "Chase dynamics often reflect goals you're pursuing or anxieties you're working to outpace.",
+      "being chased": "Being chased may point to something in your life you're avoiding or not ready to face directly.",
+      swimming: "Swimming suggests you're navigating emotions—how easily you move may reflect how you're handling feelings.",
+      climbing: "Climbing represents effort and progress—your subconscious is tracking your journey upward.",
+      hiding: "Hiding in dreams can reflect a desire for protection or parts of yourself you're keeping private.",
+      escaping: "Escape themes often surface when you're processing stress or seeking freedom from constraints.",
+    };
+    sentences.push(actionInsights[action.present] || `The act of ${action.present} in your dream suggests movement and transformation.`);
+  }
+  
+  // Sentence 4: Pattern/continuity insight
+  if (hasLinkedDreams) {
+    sentences.push(`This dream connects to ${linkedDreams.length} previous dream${linkedDreams.length > 1 ? 's' : ''} through shared themes—your subconscious is building a narrative across nights.`);
+  } else if (elements.objects.length > 0) {
+    const obj = elements.objects[0];
+    sentences.push(`The ${obj} appearing here may be a symbol worth tracking—recurring objects often carry personal significance.`);
+  } else {
+    sentences.push("Each dream adds to your personal mythology. Pay attention to what repeats over time.");
+  }
+  
+  // Sentence 5: Forward-looking/application prompt
+  const closings = [
+    "Consider what aspect of your waking life this dream might be reflecting back to you.",
+    "The elements here are your subconscious vocabulary—learning them deepens self-understanding.",
+    "Dreams like this are invitations to notice what matters to you beneath the surface.",
+    "There's wisdom in this dream if you stay curious about its symbols.",
+    "Your dreams are speaking—this one asks you to listen with openness.",
+  ];
+  const closingIndex = Math.abs(dream.title.length % closings.length);
+  sentences.push(closings[closingIndex]);
+  
+  return sentences.join(" ");
 }
 
 export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
@@ -345,56 +439,81 @@ export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
   if (!primingContent || dreams.length === 0) return null;
   
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
-    >
-      <Card className="p-5 bg-gradient-to-br from-indigo-950/60 via-violet-950/40 to-slate-950/60 border-indigo-500/20 backdrop-blur-sm">
-        {/* Header */}
-        <div className="flex items-center gap-2 mb-4">
-          <div className="h-8 w-8 rounded-full bg-indigo-500/20 flex items-center justify-center">
-            <Moon className="h-4 w-4 text-indigo-400" />
+    <div className="space-y-4">
+      {/* Dream Coach Review - Above Lucid Priming */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+      >
+        <Card className="p-5 bg-gradient-to-br from-primary/20 via-accent/10 to-primary/10 border-primary/30 backdrop-blur-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="h-8 w-8 rounded-full bg-primary/30 flex items-center justify-center">
+              <Brain className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-primary">Dream Assessment</h3>
+              <p className="text-xs text-muted-foreground">Based on your latest dream</p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-indigo-200">Lucid Priming</h3>
-            {primingContent.linkedDreamsCount > 0 && (
-              <p className="text-xs text-white/40">
-                Connected to {primingContent.linkedDreamsCount} previous dream{primingContent.linkedDreamsCount > 1 ? 's' : ''}
-              </p>
-            )}
-          </div>
-        </div>
-        
-        {/* Intriguing Title */}
-        <h2 className="text-xl font-bold text-white mb-3 tracking-wide">
-          {primingContent.title}
-        </h2>
-        
-        {/* Seed Prompt */}
-        <div className="flex items-start gap-2 mb-4 p-3 rounded-lg bg-white/5 border border-white/10">
-          <Eye className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-amber-200/90 italic">
-            "{primingContent.seed}"
+          <p className="text-sm text-foreground/90 leading-relaxed">
+            {primingContent.dreamReview}
           </p>
-        </div>
-        
-        {/* Tonight's Personalized Prompt */}
-        <div className="p-3 rounded-lg bg-gradient-to-r from-violet-500/10 to-indigo-500/10 border border-violet-500/20 mb-3">
-          <div className="flex items-center gap-2 mb-1">
-            <Sparkles className="h-3.5 w-3.5 text-violet-400" />
-            <span className="text-xs font-medium text-violet-300 uppercase tracking-wider">Tonight</span>
+        </Card>
+      </motion.div>
+
+      {/* Lucid Priming Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+      >
+        <Card className="p-5 bg-gradient-to-br from-indigo-950/60 via-violet-950/40 to-slate-950/60 border-indigo-500/20 backdrop-blur-sm">
+          {/* Header */}
+          <div className="flex items-center gap-2 mb-4">
+            <div className="h-8 w-8 rounded-full bg-indigo-500/20 flex items-center justify-center">
+              <Moon className="h-4 w-4 text-indigo-400" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-indigo-200">Lucid Priming</h3>
+              {primingContent.linkedDreamsCount > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Connected to {primingContent.linkedDreamsCount} previous dream{primingContent.linkedDreamsCount > 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
           </div>
-          <p className="text-sm text-white/90">
-            {primingContent.tonightPrompt}
+          
+          {/* Intriguing Title */}
+          <h2 className="text-xl font-bold text-foreground mb-3 tracking-wide">
+            {primingContent.title}
+          </h2>
+          
+          {/* Seed Prompt */}
+          <div className="flex items-start gap-2 mb-4 p-3 rounded-lg bg-white/5 border border-white/10">
+            <Eye className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
+            <p className="text-sm text-amber-200/90 italic">
+              "{primingContent.seed}"
+            </p>
+          </div>
+          
+          {/* Tonight's Personalized Prompt */}
+          <div className="p-3 rounded-lg bg-gradient-to-r from-violet-500/10 to-indigo-500/10 border border-violet-500/20 mb-3">
+            <div className="flex items-center gap-2 mb-1">
+              <Sparkles className="h-3.5 w-3.5 text-violet-400" />
+              <span className="text-xs font-medium text-violet-300 uppercase tracking-wider">Tonight</span>
+            </div>
+            <p className="text-sm text-foreground/90">
+              {primingContent.tonightPrompt}
+            </p>
+          </div>
+          
+          {/* Whisper */}
+          <p className="text-xs text-muted-foreground italic text-center mt-4 px-4">
+            {primingContent.whisper}
           </p>
-        </div>
-        
-        {/* Whisper */}
-        <p className="text-xs text-white/40 italic text-center mt-4 px-4">
-          {primingContent.whisper}
-        </p>
-      </Card>
-    </motion.div>
+        </Card>
+      </motion.div>
+    </div>
   );
 };
