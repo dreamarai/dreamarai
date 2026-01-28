@@ -285,16 +285,40 @@ serve(async (req) => {
         const user = authUser?.users.find(u => u.email === customerEmail);
         
         if (user) {
+          // Reset all subscription-based features while preserving purchased bolt-ons
+          // This matches RevenueCat webhook behavior for consistency
           await supabase
             .from("profiles")
             .update({
+              // Core subscription status
               subscription_tier: "free",
               has_ads: true,
+              subscription_end_date: null,
               scheduled_tier: null,
+              
+              // Reset monthly usage counters to free tier starting point
+              monthly_generations_used: 0,
+              monthly_videos_used: 0,
+              monthly_face_insertions_used: 0,
+              monthly_coach_analyses_used: 0,
+              monthly_reset_date: new Date().toISOString(),
+              
+              // Reset daily counters
+              daily_face_insertions_used: 0,
+              
+              // Reset free videos to free tier amount (trial videos)
+              free_videos_remaining: 3,
+              
+              // NOTE: We intentionally do NOT reset these (purchased bolt-ons):
+              // - extra_images (purchased image packs)
+              // - face_pack_expires_at (purchased face packs)
+              // - streak_face_insertions (earned via streaks)
+              // - face_feature_unlocked (legacy/purchased)
+              // - video_feature_unlocked (legacy/purchased)
             })
             .eq("id", user.id);
 
-          logStep("User downgraded to free tier", { userId: user.id });
+          logStep("User fully reverted to free tier with usage reset, bolt-ons preserved", { userId: user.id });
         }
         break;
       }
