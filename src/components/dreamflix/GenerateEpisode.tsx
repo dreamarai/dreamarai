@@ -85,7 +85,9 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
         .order("created_at", { ascending: false })
         .range(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE - 1);
 
+      // Smart search: search title, description, and tags
       if (search) {
+        const searchLower = search.toLowerCase();
         query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
       }
 
@@ -93,10 +95,21 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
       if (error) throw error;
 
+      // If searching, also filter by tags client-side (Supabase array search is limited)
+      let filteredData = data || [];
+      if (search) {
+        const searchLower = search.toLowerCase();
+        filteredData = filteredData.filter(dream => 
+          dream.title?.toLowerCase().includes(searchLower) ||
+          dream.description?.toLowerCase().includes(searchLower) ||
+          dream.tags?.some(tag => tag.toLowerCase().includes(searchLower))
+        );
+      }
+
       if (reset) {
-        setDreams(data || []);
+        setDreams(filteredData);
       } else {
-        setDreams(prev => [...prev, ...(data || [])]);
+        setDreams(prev => [...prev, ...filteredData]);
       }
       
       setHasMore((data?.length || 0) === PAGE_SIZE);
@@ -409,15 +422,15 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             />
           </div>
 
-          {/* Dream Selection - Scrollable */}
-          <div className="flex-1 overflow-hidden">
+          {/* Dream Selection - Scrollable - Show 3-4 dreams at a time */}
+          <div className="flex-1 overflow-hidden min-h-0">
             <label className="text-sm text-white/70 mb-2 block">
               All Dreams
             </label>
             <div 
               ref={scrollContainerRef}
               className="h-full overflow-y-auto space-y-2 pr-2"
-              style={{ maxHeight: "300px" }}
+              style={{ maxHeight: "400px" }}
             >
               {dreams.map((dream) => (
                 <button
@@ -476,35 +489,10 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             </div>
           </div>
 
-          {/* Pricing Info */}
-          <Card className="bg-white/5 border-white/10 p-4 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Sparkles className="h-5 w-5 text-primary" />
-                <div>
-                  <p className="font-medium">Episode Cost</p>
-                  {isUltra && freeVideosRemaining > 0 && (
-                    <p className="text-xs text-white/60">
-                      {freeVideosRemaining} free videos remaining this month
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-xl font-bold text-primary">{getPrice()}</p>
-                {!isUltra && (
-                  <p className="text-xs text-white/60">
-                    <Crown className="h-3 w-3 inline mr-1" />
-                    Ultra: £1.49
-                  </p>
-                )}
-              </div>
-            </div>
-          </Card>
         </div>
 
         {/* Footer */}
-        <div className="p-6 border-t border-white/10 bg-white/5 flex-shrink-0">
+        <div className="p-6 border-t border-white/10 bg-white/5 flex-shrink-0 space-y-2">
           <Button
             onClick={handleGenerate}
             disabled={isGenerating || selectedDreams.length === 0}
@@ -513,20 +501,27 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             {isGenerating ? (
               <>
                 <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                {isUltra && freeVideosRemaining > 0 ? "Generating..." : "Processing..."}
+                Generating...
               </>
-            ) : isUltra && freeVideosRemaining > 0 ? (
+            ) : freeVideosRemaining > 0 ? (
               <>
                 <Film className="h-5 w-5 mr-2" />
-                Generate Free Episode ({selectedDreams.length} dreams)
+                Generate Free Episode
               </>
             ) : (
               <>
                 <CreditCard className="h-5 w-5 mr-2" />
-                Pay {getPrice()} & Generate ({selectedDreams.length} dreams)
+                Generate Episode - £1.99
               </>
             )}
           </Button>
+          {/* Free videos remaining indicator */}
+          <p className="text-xs text-center text-white/50">
+            {freeVideosRemaining > 0 
+              ? `${freeVideosRemaining}/${isUltra ? '4' : '2'} free videos remain`
+              : "Free videos used up this month"
+            }
+          </p>
         </div>
       </motion.div>
     </motion.div>
