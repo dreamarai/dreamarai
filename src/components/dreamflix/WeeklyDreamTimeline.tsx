@@ -8,6 +8,7 @@ import { format, startOfWeek, endOfWeek, subWeeks, addDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { getVideoPriceForTier, STRIPE_PRICES } from "@/lib/pricing";
+import { WeekDetailModal } from "./WeekDetailModal";
 
 interface Dream {
   id: string;
@@ -61,6 +62,7 @@ export const WeeklyDreamTimeline = ({
   const [selectingWeek, setSelectingWeek] = useState<string | null>(null);
   const [selectedDreams, setSelectedDreams] = useState<Set<string>>(new Set());
   const [stitching, setStitching] = useState(false);
+  const [detailModalWeek, setDetailModalWeek] = useState<WeekData | null>(null);
   const { toast } = useToast();
 
   const toggleDreamSelection = (dreamId: string) => {
@@ -402,12 +404,10 @@ export const WeeklyDreamTimeline = ({
                     ${isSelecting ? "ring-2 ring-primary/50" : ""}
                   `}
                 >
-                  {/* Week Visual */}
-                  <div className="relative aspect-video">
+                  <div className="relative aspect-video" onClick={() => setDetailModalWeek(week)}>
                     {recapIsValid ? (
                       <div
                         className="w-full h-full cursor-pointer group"
-                        onClick={() => week.recap && recapIsValid && onWatchRecap(week.recap)}
                       >
                         {thumbnail ? (
                           <img
@@ -565,6 +565,28 @@ export const WeeklyDreamTimeline = ({
           })}
         </div>
       </HorizontalScroll>
+
+      {/* Week Detail Modal */}
+      {detailModalWeek && (
+        <WeekDetailModal
+          open={!!detailModalWeek}
+          onClose={() => setDetailModalWeek(null)}
+          weekStart={detailModalWeek.weekStart}
+          weekEnd={detailModalWeek.weekEnd}
+          dreams={detailModalWeek.dreams}
+          recap={detailModalWeek.recap}
+          recapIsValid={
+            detailModalWeek.recap?.status === "completed" &&
+            (detailModalWeek.recap?.dream_ids?.length ?? 0) > 0 &&
+            detailModalWeek.dreams.length > 0
+          }
+          isUltra={isUltra}
+          onWatchRecap={onWatchRecap}
+          onWatchDream={onWatchDream}
+          onGenerateRecap={handleGenerateRecap}
+          isGenerating={generatingWeek === format(detailModalWeek.weekStart, "yyyy-MM-dd")}
+        />
+      )}
     </section>
   );
 };
