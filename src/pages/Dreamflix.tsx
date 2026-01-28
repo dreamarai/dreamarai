@@ -19,6 +19,7 @@ import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
 import { BannerAd } from "@/components/BannerAd";
 import { AIPatternInsights } from "@/components/dreamflix/AIPatternInsights";
+import { LucidDreamPriming } from "@/components/dreamflix/LucidDreamPriming";
 import logo from "@/assets/logo.png";
 import { groupDreamsByWorld, generateStoryArcs, WORLD_CATEGORIES, DreamWithThemes } from "@/lib/dreamThemes";
 
@@ -530,6 +531,9 @@ const Dreamflix = () => {
               onWatchWeeklyRecap={(recap) => setSelectedWeeklyRecap(recap)}
               onGenerate={() => setShowGenerateModal(true)}
             />
+
+            {/* Lucid Dream Priming - Personalized tonight prompts */}
+            <LucidDreamPriming dreams={dreams} />
 
             {/* Weekly Highlight Reel */}
             <WeeklyDreamTimeline
