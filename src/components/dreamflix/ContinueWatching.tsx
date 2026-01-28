@@ -132,10 +132,10 @@ export const ContinueWatching = ({
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="relative rounded-2xl overflow-hidden"
+          className="rounded-2xl overflow-hidden bg-white/5 border border-white/10"
         >
-          {/* Background Image */}
-          <div className="absolute inset-0">
+          {/* Image - Full visibility */}
+          <div className="relative aspect-video">
             {latestDream.ai_image_url ? (
               <img 
                 src={latestDream.ai_image_url} 
@@ -143,45 +143,45 @@ export const ContinueWatching = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-primary/30 to-accent/30" />
+              <div className="w-full h-full bg-gradient-to-br from-primary/30 to-accent/30 flex items-center justify-center">
+                <span className="text-6xl">🌙</span>
+              </div>
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-transparent to-transparent" />
+            {/* Subtle bottom gradient for text legibility if needed */}
+            <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-black/40 to-transparent" />
           </div>
 
-          {/* Content */}
-          <div className="relative p-8 md:p-12 min-h-[300px] md:min-h-[400px] flex flex-col justify-end">
-            <div className="max-w-xl">
-              <h3 className="text-3xl md:text-4xl font-bold mb-6">{latestDream.title}</h3>
-              <div className="flex flex-wrap gap-3">
-                {latestDream.ai_video_url ? (
-                  <Button 
-                    size="lg" 
-                    onClick={() => onWatch(latestDream)}
-                    className="bg-white text-black hover:bg-white/90"
-                  >
-                    <Play className="h-5 w-5 mr-2 fill-current" />
-                    Watch Recap
-                  </Button>
-                ) : (
-                  <Button 
-                    size="lg" 
-                    onClick={onGenerate}
-                    className="bg-primary hover:bg-primary/90"
-                  >
-                    <Plus className="h-5 w-5 mr-2" />
-                    Generate Episode
-                  </Button>
-                )}
+          {/* Content - Below the image */}
+          <div className="p-5 md:p-6 space-y-4">
+            <h3 className="text-2xl md:text-3xl font-bold">{latestDream.title}</h3>
+            <div className="flex flex-wrap gap-3">
+              {latestDream.ai_video_url ? (
                 <Button 
                   size="lg" 
-                  variant="outline" 
-                  className="border-white/30 text-foreground hover:bg-white/10"
-                  onClick={() => navigate(`/dream/${latestDream.id}?from=dreamflix`)}
+                  onClick={() => onWatch(latestDream)}
+                  className="bg-white text-black hover:bg-white/90"
                 >
-                  View Details
+                  <Play className="h-5 w-5 mr-2 fill-current" />
+                  Watch Recap
                 </Button>
-              </div>
+              ) : (
+                <Button 
+                  size="lg" 
+                  onClick={onGenerate}
+                  className="bg-primary hover:bg-primary/90"
+                >
+                  <Plus className="h-5 w-5 mr-2" />
+                  Generate Episode
+                </Button>
+              )}
+              <Button 
+                size="lg" 
+                variant="outline" 
+                className="border-white/30 text-foreground hover:bg-white/10"
+                onClick={() => navigate(`/dream/${latestDream.id}?from=dreamflix`)}
+              >
+                View Details
+              </Button>
             </div>
           </div>
         </motion.div>
