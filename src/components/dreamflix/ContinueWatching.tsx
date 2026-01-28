@@ -90,7 +90,9 @@ export const ContinueWatching = ({
   }
 
   return (
-    <section className="space-y-8">
+    <section className="space-y-6">
+      {/* Section Header - Netflix Style */}
+      <h2 className="text-xl font-semibold text-white">Continue Your Dream</h2>
       {/* Weekly Recap Banner */}
       {latestRecap && (
         <motion.div
