@@ -547,24 +547,15 @@ const Dreamflix = () => {
             {/* Series Preview */}
             {storyArcs.length > 0 && (
               <section>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-xl font-semibold">Series</h2>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="text-white/60 hover:text-white"
-                    onClick={() => setActiveTab("series")}
-                  >
-                    View All <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {storyArcs.slice(0, 3).map((arc) => (
+                <h2 className="text-xl font-semibold mb-4">Series</h2>
+                <HorizontalScroll gap="gap-4" className="pb-2">
+                  {storyArcs.map((arc) => (
                     <motion.div
                       key={arc.id}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       whileHover={{ scale: 1.02 }}
+                      className="flex-shrink-0 w-[280px] md:w-[320px]"
                     >
                       <Card className="bg-white/5 border-white/10 overflow-hidden">
                         {/* Episode Thumbnails Grid */}
@@ -614,7 +605,7 @@ const Dreamflix = () => {
                       </Card>
                     </motion.div>
                   ))}
-                </div>
+                </HorizontalScroll>
               </section>
             )}
 
@@ -624,26 +615,15 @@ const Dreamflix = () => {
             {/* Recurring Worlds Preview */}
             {worlds.length > 0 && (
               <section>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <Globe className="h-5 w-5 text-accent" />
-                    <h2 className="text-lg font-semibold">Recurring Worlds</h2>
-                  </div>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="text-white/60 hover:text-white text-xs"
-                    onClick={() => setActiveTab("worlds")}
-                  >
-                    View All
-                  </Button>
+                <div className="flex items-center gap-2 mb-4">
+                  <Globe className="h-5 w-5 text-accent" />
+                  <h2 className="text-lg font-semibold">Recurring Worlds</h2>
                 </div>
                 <HorizontalScroll gap="gap-3" className="pb-2">
-                  {worlds.slice(0, 6).map((world) => (
+                  {worlds.map((world) => (
                     <div 
                       key={world.name}
-                      className="flex-shrink-0 text-center cursor-pointer"
-                      onClick={() => setActiveTab("worlds")}
+                      className="flex-shrink-0 text-center"
                     >
                       <div className="w-16 h-16 rounded-lg bg-white/10 border border-white/20 overflow-hidden mb-2">
                         {world.thumbnail ? (
