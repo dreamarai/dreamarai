@@ -91,8 +91,6 @@ export const ContinueWatching = ({
 
   return (
     <section className="space-y-6">
-      {/* Section Header - Netflix Style */}
-      <h2 className="text-xl font-semibold text-white">Continue Your Dream</h2>
       {/* Weekly Recap Banner */}
       {latestRecap && (
         <motion.div
@@ -112,7 +110,7 @@ export const ContinueWatching = ({
                   <span className="text-xs uppercase tracking-wider text-primary font-medium">Weekly Recap Ready</span>
                 </div>
                 <h3 className="text-lg font-semibold">Your DreamFlix Movie</h3>
-                <p className="text-sm text-white/60">Week of {format(new Date(latestRecap.week_start), "MMM d, yyyy")}</p>
+                <p className="text-sm text-muted-foreground">Week of {format(new Date(latestRecap.week_start), "MMM d, yyyy")}</p>
               </div>
             </div>
             <Button 
@@ -126,7 +124,10 @@ export const ContinueWatching = ({
         </motion.div>
       )}
 
-      {/* Hero - Continue Your Dream */}
+      {/* Section Header - Netflix Style */}
+      <h2 className="text-xl font-semibold text-foreground">Continue Your Dream</h2>
+
+      {/* Hero - Latest Dream */}
       {latestDream && (
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
@@ -151,14 +152,11 @@ export const ContinueWatching = ({
           {/* Content */}
           <div className="relative p-8 md:p-12 min-h-[300px] md:min-h-[400px] flex flex-col justify-end">
             <div className="max-w-xl">
-              <p className="text-primary text-sm font-medium mb-2 tracking-wider uppercase">
-                Continue Your Dream Tonight
-              </p>
-              <h2 className="text-3xl md:text-4xl font-bold mb-3">{latestDream.title}</h2>
-              <p className="text-white/70 text-sm md:text-base line-clamp-2 mb-4">
+              <h3 className="text-3xl md:text-4xl font-bold mb-3">{latestDream.title}</h3>
+              <p className="text-foreground/70 text-sm md:text-base line-clamp-2 mb-4">
                 {latestDream.description.slice(0, 150)}...
               </p>
-              <div className="flex items-center gap-2 text-white/50 text-sm mb-6">
+              <div className="flex items-center gap-2 text-muted-foreground text-sm mb-6">
                 <Clock className="h-4 w-4" />
                 <span>{format(new Date(latestDream.created_at), "MMM d, yyyy")}</span>
                 {latestDream.tags && latestDream.tags.length > 0 && (
@@ -191,7 +189,7 @@ export const ContinueWatching = ({
                 <Button 
                   size="lg" 
                   variant="outline" 
-                  className="border-white/30 text-white hover:bg-white/10"
+                  className="border-white/30 text-foreground hover:bg-white/10"
                   onClick={() => navigate(`/dream/${latestDream.id}?from=dreamflix`)}
                 >
                   View Details
@@ -202,95 +200,104 @@ export const ContinueWatching = ({
         </motion.div>
       )}
 
-      {/* Lucid Dream Priming - Right after Continue Your Dream */}
-      {lucidPrimingSlot}
+      {/* Combined Section: Lucid Priming + Previously On + Previous Recaps */}
+      {(lucidPrimingSlot || recentDreams.length > 1 || weeklyRecaps.filter(r => r.status === "completed").length > 1) && (
+        <div className="space-y-6 pt-2">
+          {/* Lucid Dream Priming */}
+          {lucidPrimingSlot && (
+            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
+              {lucidPrimingSlot}
+            </div>
+          )}
 
-      {/* Previous Weekly Recaps */}
-      {weeklyRecaps.filter(r => r.status === "completed").length > 1 && (
-        <div>
-          <h3 className="text-lg font-semibold mb-4 text-white/90 flex items-center gap-2">
-            <Film className="h-5 w-5 text-primary" />
-            Previous Weekly Recaps
-          </h3>
-          <HorizontalScroll className="pb-2">
-            {weeklyRecaps
-              .filter(r => r.status === "completed")
-              .slice(1, 5)
-              .map((recap, index) => (
-                <motion.div
-                  key={recap.id}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                  className="flex-shrink-0 w-48 cursor-pointer group"
-                  onClick={() => onWatchWeeklyRecap?.(recap)}
-                >
-                  <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
-                    <div className="relative aspect-video flex items-center justify-center">
-                      <Film className="h-10 w-10 text-primary/50" />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
-                          <Play className="h-5 w-5 text-white fill-white" />
+          {/* Previously On Your Dream Series */}
+          {recentDreams.length > 1 && (
+            <div>
+              <h3 className="text-lg font-semibold mb-4 text-foreground">Previously On</h3>
+              <HorizontalScroll className="pb-2">
+                {recentDreams.slice(1).map((dream, index) => (
+                  <motion.div
+                    key={dream.id}
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    className="flex-shrink-0 w-64 cursor-pointer group"
+                    onClick={() => onWatch(dream)}
+                  >
+                    <Card className="bg-white/5 border-white/10 overflow-hidden hover:border-primary/50 transition-colors">
+                      <div className="relative aspect-video">
+                        {dream.ai_image_url ? (
+                          <img 
+                            src={dream.ai_image_url} 
+                            alt={dream.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                            <span className="text-3xl">🌙</span>
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
+                            <Play className="h-6 w-6 text-white fill-white" />
+                          </div>
                         </div>
+                        {dream.ai_video_url && (
+                          <div className="absolute top-2 right-2 bg-primary/80 px-2 py-0.5 rounded text-xs">
+                            Video
+                          </div>
+                        )}
                       </div>
-                    </div>
-                    <div className="p-3">
-                      <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
-                      <p className="text-xs text-white/50">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
-                    </div>
-                  </Card>
-                </motion.div>
-              ))}
-          </HorizontalScroll>
-        </div>
-      )}
+                      <div className="p-3">
+                        <h4 className="font-medium text-sm truncate">{dream.title}</h4>
+                        <p className="text-xs text-muted-foreground">{format(new Date(dream.created_at), "MMM d")}</p>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </HorizontalScroll>
+            </div>
+          )}
 
-      {/* Previously On */}
-      {recentDreams.length > 1 && (
-        <div>
-          <h3 className="text-lg font-semibold mb-4 text-white/90">Previously on Your Dream Series</h3>
-          <HorizontalScroll className="pb-2">
-            {recentDreams.slice(1).map((dream, index) => (
-              <motion.div
-                key={dream.id}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className="flex-shrink-0 w-64 cursor-pointer group"
-                onClick={() => onWatch(dream)}
-              >
-                <Card className="bg-white/5 border-white/10 overflow-hidden hover:border-primary/50 transition-colors">
-                  <div className="relative aspect-video">
-                    {dream.ai_image_url ? (
-                      <img 
-                        src={dream.ai_image_url} 
-                        alt={dream.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                        <span className="text-3xl">🌙</span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
-                        <Play className="h-6 w-6 text-white fill-white" />
-                      </div>
-                    </div>
-                    {dream.ai_video_url && (
-                      <div className="absolute top-2 right-2 bg-primary/80 px-2 py-0.5 rounded text-xs">
-                        Video
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <h4 className="font-medium text-sm truncate">{dream.title}</h4>
-                    <p className="text-xs text-white/50">{format(new Date(dream.created_at), "MMM d")}</p>
-                  </div>
-                </Card>
-              </motion.div>
-            ))}
-          </HorizontalScroll>
+          {/* Previous Weekly Recaps */}
+          {weeklyRecaps.filter(r => r.status === "completed").length > 1 && (
+            <div>
+              <h3 className="text-lg font-semibold mb-4 text-foreground flex items-center gap-2">
+                <Film className="h-5 w-5 text-primary" />
+                Previous Weekly Recaps
+              </h3>
+              <HorizontalScroll className="pb-2">
+                {weeklyRecaps
+                  .filter(r => r.status === "completed")
+                  .slice(1, 5)
+                  .map((recap, index) => (
+                    <motion.div
+                      key={recap.id}
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                      className="flex-shrink-0 w-48 cursor-pointer group"
+                      onClick={() => onWatchWeeklyRecap?.(recap)}
+                    >
+                      <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
+                        <div className="relative aspect-video flex items-center justify-center">
+                          <Film className="h-10 w-10 text-primary/50" />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                              <Play className="h-5 w-5 text-white fill-white" />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="p-3">
+                          <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                          <p className="text-xs text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  ))}
+              </HorizontalScroll>
+            </div>
+          )}
         </div>
       )}
     </section>
