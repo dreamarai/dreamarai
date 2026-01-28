@@ -188,16 +188,12 @@ export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsP
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold flex items-center gap-3">
-          <Globe className="h-7 w-7 text-accent" />
+        <h2 className="text-xl font-semibold flex items-center gap-2">
+          <Globe className="h-5 w-5 text-accent" />
           Recurring Worlds
         </h2>
-        <p className="text-white/60 text-sm">{worlds.length} worlds discovered</p>
+        <span className="text-sm text-white/50">{worlds.length} worlds discovered</span>
       </div>
-
-      <p className="text-white/70">
-        These dreamscapes appear across multiple dreams. Select dreams within a world to stitch them into a cinematic video.
-      </p>
 
       {/* Netflix-style rows for each world */}
       {worlds.map((world, index) => {
@@ -284,7 +280,7 @@ export const RecurringWorlds = ({ worlds, userTier = "ultra" }: RecurringWorldsP
                     <motion.div
                       key={dream.id}
                       className={`
-                        flex-shrink-0 w-44 cursor-pointer group relative
+                        flex-shrink-0 w-48 cursor-pointer group relative
                         ${isSelecting ? "cursor-pointer" : ""}
                       `}
                       onClick={() => {
