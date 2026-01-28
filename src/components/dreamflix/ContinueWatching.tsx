@@ -247,10 +247,9 @@ export const ContinueWatching = ({
                             Video
                           </div>
                         )}
-                      </div>
-                      <div className="p-3">
-                        <h4 className="font-medium text-sm truncate">{dream.title}</h4>
-                        <p className="text-xs text-muted-foreground">{format(new Date(dream.created_at), "MMM d")}</p>
+                        <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded text-xs text-white/80">
+                          {format(new Date(dream.created_at), "MMM d")}
+                        </div>
                       </div>
                     </Card>
                   </motion.div>
