@@ -81,8 +81,8 @@ const detectDreamTypes = (text: string, tags: string[]): string[] => {
 };
 
 const emotionMap: Record<number, string> = {
-  0: 'terrified', 10: 'fearful', 20: 'anxious', 30: 'worried', 40: 'uneasy',
-  50: 'neutral', 60: 'content', 70: 'happy', 80: 'joyful', 90: 'euphoric', 100: 'blissful'
+  0: 'nightmare', 10: 'nightmare', 20: 'intense', 30: 'intense', 40: 'intense',
+  50: 'neutral', 60: 'peaceful', 70: 'peaceful', 80: 'joyful', 90: 'joyful', 100: 'joyful'
 };
 
 const calculateSentimentScore = (mood: string, emotionValue: string): number => {

@@ -2,11 +2,11 @@ import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
 const emotions = [
-  { value: 0, label: "Scary", emoji: "😱", color: "hsl(271 70% 35%)" },
-  { value: 25, label: "Sad", emoji: "😢", color: "hsl(220 70% 45%)" },
+  { value: 0, label: "Nightmare", emoji: "😨", color: "hsl(0 70% 40%)" },
+  { value: 25, label: "Intense", emoji: "😰", color: "hsl(30 70% 45%)" },
   { value: 50, label: "Neutral", emoji: "😐", color: "hsl(240 20% 60%)" },
-  { value: 75, label: "Calm", emoji: "😌", color: "hsl(200 70% 55%)" },
-  { value: 100, label: "Happy", emoji: "😊", color: "hsl(271 100% 68%)" },
+  { value: 75, label: "Peaceful", emoji: "😌", color: "hsl(200 70% 55%)" },
+  { value: 100, label: "Joyful", emoji: "😊", color: "hsl(45 80% 55%)" },
 ];
 
 interface EmotionSliderProps {

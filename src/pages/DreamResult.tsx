@@ -291,11 +291,11 @@ const DreamResult = () => {
 
       // First, save the dream to get a dreamId for video generation
       const emotionMap: Record<number, string> = {
-        0: "scary",
-        25: "sad",
+        0: "nightmare",
+        25: "intense",
         50: "neutral",
-        75: "calm",
-        100: "happy",
+        75: "peaceful",
+        100: "joyful",
       };
 
       // Calculate enhanced metrics if not provided

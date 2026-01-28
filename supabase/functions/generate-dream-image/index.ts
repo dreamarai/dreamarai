@@ -233,11 +233,11 @@ serve(async (req) => {
 
     // Build the dream image prompt based on style and emotion
     const emotionDescriptors: Record<string, string> = {
-      happy: "bright natural lighting, warm golden hour tones, joyful atmosphere",
-      calm: "soft diffused lighting, peaceful ambiance, serene natural colors",
+      joyful: "bright natural lighting, warm golden hour tones, joyful celebratory atmosphere",
+      peaceful: "soft diffused lighting, peaceful ambiance, serene tranquil colors",
       neutral: "balanced natural lighting, clear and realistic",
-      sad: "overcast lighting, muted natural colors, melancholic mood",
-      scary: "dramatic shadows, intense contrast, moody atmosphere",
+      intense: "dramatic lighting, high contrast, emotionally charged atmosphere",
+      nightmare: "dark oppressive shadows, unsettling contrast, eerie nightmarish atmosphere",
     };
 
     const emotionDesc = emotionDescriptors[emotion as string] || "natural lighting";

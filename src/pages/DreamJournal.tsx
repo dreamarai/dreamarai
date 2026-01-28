@@ -120,6 +120,7 @@ const DreamJournal = () => {
   const [lastFaceInsertionDate, setLastFaceInsertionDate] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const generateButtonRef = useRef<HTMLButtonElement>(null);
   
   // Check if microphone permission was already granted (stored in localStorage)
   const micPermissionGranted = useRef(localStorage.getItem('micPermissionGranted') === 'true');
@@ -445,9 +446,17 @@ const DreamJournal = () => {
   const hasActiveFacePack = !!facePackExpiresAt && new Date(facePackExpiresAt) > new Date();
   
   const handleFaceToggle = async (checked: boolean) => {
+    // Helper to scroll to generate button after enabling faces
+    const scrollToGenerateButton = () => {
+      setTimeout(() => {
+        generateButtonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    };
+
     // Ultra tier gets unlimited free face insertions
     if (userTier === "ultra") {
       setInsertFace(checked);
+      if (checked) scrollToGenerateButton();
       return;
     }
 
@@ -456,6 +465,7 @@ const DreamJournal = () => {
       const refreshed = await checkUserTier();
       if (refreshed?.hasActiveFacePack) {
         setInsertFace(true);
+        scrollToGenerateButton();
         return;
       }
     }
@@ -463,6 +473,7 @@ const DreamJournal = () => {
     // Active face pack overrides purchase prompts
     if (hasActiveFacePack) {
       setInsertFace(checked);
+      if (checked) scrollToGenerateButton();
       return;
     }
 
@@ -470,6 +481,7 @@ const DreamJournal = () => {
     if (userTier === "premium") {
       if (premiumFaceInsertionsRemaining > 0) {
         setInsertFace(checked);
+        if (checked) scrollToGenerateButton();
         return;
       } else if (checked) {
         // Show buy more faces popup
@@ -481,17 +493,20 @@ const DreamJournal = () => {
     // If already paid for this session or feature unlocked
     if (hasPaidFace || faceFeatureUnlocked) {
       setInsertFace(checked);
+      if (checked) scrollToGenerateButton();
       return;
     }
 
     // Check if free user has streak-earned free face insertions
     if (userTier === "free" && streakData.streakFaceInsertions > 0) {
       setInsertFace(checked);
+      if (checked) scrollToGenerateButton();
       return;
     }
 
     // Free tier without credits - allow toggle, prompt at generation time
     setInsertFace(checked);
+    if (checked) scrollToGenerateButton();
   };
 
   // Handle ad completion - navigate to result
@@ -1394,6 +1409,7 @@ const DreamJournal = () => {
               </div>
 
               <Button
+                ref={generateButtonRef}
                 type="button"
                 onClick={() => handleGenerateImage()}
                 disabled={generating}
