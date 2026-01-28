@@ -1325,16 +1325,6 @@ const DreamJournal = () => {
 
               <div className="space-y-4">
                 <Label className="mb-3 block">Insert Face</Label>
-                
-                {/* Show streak info for free users */}
-                {userTier === "free" && (
-                  <DreamStreak
-                    streakCount={streakData.streakCount}
-                    streakFaceInsertions={streakData.streakFaceInsertions}
-                    lastDreamDate={streakData.lastDreamDate}
-                    variant="compact"
-                  />
-                )}
 
                 <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
                   <div className="flex items-center gap-3">
@@ -1373,7 +1363,17 @@ const DreamJournal = () => {
                 </div>
                 
                 {insertFace && (
-                  <div className="mt-4">
+                  <div className="mt-4 space-y-4">
+                    {/* Show streak info for free users when face toggle is on */}
+                    {userTier === "free" && (
+                      <DreamStreak
+                        streakCount={streakData.streakCount}
+                        streakFaceInsertions={streakData.streakFaceInsertions}
+                        lastDreamDate={streakData.lastDreamDate}
+                        variant="compact"
+                      />
+                    )}
+                    
                     <FaceSelector 
                       selectedFaces={selectedFaces}
                       onFacesChange={setSelectedFaces}
