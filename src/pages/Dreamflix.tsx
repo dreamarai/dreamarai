@@ -530,10 +530,8 @@ const Dreamflix = () => {
               onWatch={(dream) => setSelectedRecap(dream)}
               onWatchWeeklyRecap={(recap) => setSelectedWeeklyRecap(recap)}
               onGenerate={() => setShowGenerateModal(true)}
+              lucidPrimingSlot={<LucidDreamPriming dreams={dreams} />}
             />
-
-            {/* Lucid Dream Priming - Personalized tonight prompts */}
-            <LucidDreamPriming dreams={dreams} />
 
             {/* Weekly Highlight Reel */}
             <WeeklyDreamTimeline
