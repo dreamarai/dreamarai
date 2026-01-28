@@ -37,9 +37,8 @@ serve(async (req) => {
   );
 
   // Test user ID that should always be forced to free tier (for testing)
-  const FORCE_FREE_USER_IDS = [
-    "6d65368e-c787-4870-8e5c-62aac92fb60c", // Testing account
-  ];
+  // Currently empty - add user IDs here to force them to free tier for testing
+  const FORCE_FREE_USER_IDS: string[] = [];
 
   try {
     logStep("Function started");
