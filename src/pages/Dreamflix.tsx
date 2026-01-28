@@ -460,11 +460,12 @@ const Dreamflix = () => {
             <div className="flex items-center justify-between">
               <Button
                 variant="ghost"
-                size="icon"
-                onClick={() => navigate(-1)}
-                className="text-white/70 hover:text-white hover:bg-white/10"
+                size="sm"
+                onClick={() => navigate("/")}
+                className="text-white/70 hover:text-white hover:bg-white/10 gap-1"
               >
-                <ChevronLeft className="h-6 w-6" />
+                <ChevronLeft className="h-5 w-5" />
+                Back
               </Button>
               <div className="flex items-center gap-3">
                 <Film className="h-8 w-8 text-primary" />
