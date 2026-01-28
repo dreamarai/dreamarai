@@ -78,16 +78,22 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
+      const isSearching = !!search.trim();
+
       let query = supabase
         .from("dreams")
         .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
-        .range(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE - 1);
+        // When searching, fetch a larger slice and filter client-side to include tags.
+        // This avoids infinite-scroll loops when results are sparse.
+        .range(
+          isSearching ? 0 : pageNum * PAGE_SIZE,
+          isSearching ? 199 : (pageNum + 1) * PAGE_SIZE - 1
+        );
 
-      // Smart search: search title, description, and tags
-      if (search) {
-        const searchLower = search.toLowerCase();
+      // Smart search: search title & description server-side
+      if (isSearching) {
         query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
       }
 
@@ -95,9 +101,9 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
       if (error) throw error;
 
-      // If searching, also filter by tags client-side (Supabase array search is limited)
+      // Also filter by tags client-side (arrays are limited server-side)
       let filteredData = data || [];
-      if (search) {
+      if (isSearching) {
         const searchLower = search.toLowerCase();
         filteredData = filteredData.filter(dream => 
           dream.title?.toLowerCase().includes(searchLower) ||
@@ -112,7 +118,8 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
         setDreams(prev => [...prev, ...filteredData]);
       }
       
-      setHasMore((data?.length || 0) === PAGE_SIZE);
+      // Only allow infinite scroll when not searching; searching fetches a larger slice.
+      setHasMore(!isSearching && (data?.length || 0) === PAGE_SIZE);
     } catch (error) {
       console.error("Error fetching dreams:", error);
       toast({
@@ -139,6 +146,11 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
   useEffect(() => {
     if (observerRef.current) observerRef.current.disconnect();
+
+    // Disable infinite scroll while searching to avoid repeated loads/freeze.
+    if (searchQuery.trim()) {
+      return;
+    }
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
@@ -354,7 +366,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-hidden flex flex-col p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-hidden flex flex-col p-6 space-y-4">
           {/* Video Type Selection */}
           <div className="flex-shrink-0">
             <label className="text-sm text-white/70 mb-3 block">Video Type</label>
@@ -423,14 +435,14 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
           </div>
 
           {/* Dream Selection - Scrollable - Show 3-4 dreams at a time */}
-          <div className="flex-1 min-h-0">
+          <div className="flex-1 min-h-0 overflow-hidden">
             <label className="text-sm text-white/70 mb-2 block">
               {searchQuery ? `Search Results` : `All Dreams`}
             </label>
             <div 
               ref={scrollContainerRef}
-              className="overflow-y-auto space-y-2 pr-2 touch-pan-y overscroll-contain"
-              style={{ height: "320px", WebkitOverflowScrolling: "touch" }}
+              className="h-full overflow-y-auto space-y-2 pr-2 pb-24 touch-pan-y overscroll-contain"
+              style={{ WebkitOverflowScrolling: "touch" }}
             >
               {dreams.map((dream) => (
                 <div
