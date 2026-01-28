@@ -24,7 +24,8 @@ interface PrimingContent {
   whisper: string;
   tonightPrompt: string;
   linkedDreamsCount: number;
-  dreamReview: string; // 4-5 sentence coach review
+  dreamReview: string[]; // "Previously on..." narrative beats
+  dreamTitle: string; // Title for the "Previously on..." section
 }
 
 // Known dream location vocabulary for reliable extraction
@@ -327,6 +328,11 @@ function generatePrimingContent(
   // Generate 4-5 sentence dream coach review based on elements
   const dreamReview = generateDreamReview(latestDream, elements, linkedDreams, hasLinkedDreams);
   
+  // Get a short title for "Previously on..."
+  const shortTitle = latestDream.title.length > 25 
+    ? latestDream.title.slice(0, 25).trim() + "..." 
+    : latestDream.title;
+  
   return {
     title,
     seed,
@@ -334,96 +340,107 @@ function generatePrimingContent(
     tonightPrompt,
     linkedDreamsCount: linkedDreams.length,
     dreamReview,
+    dreamTitle: shortTitle,
   };
 }
 
-// Generate a 4-5 sentence dream coach review
+// Generate a "Previously on..." style narrative recap
 function generateDreamReview(
   dream: Dream,
   elements: ReturnType<typeof extractDreamElements>,
   linkedDreams: Dream[],
   hasLinkedDreams: boolean
-): string {
+): string[] {
   const sentences: string[] = [];
-  const emotion = dream.emotion?.toLowerCase();
+  const desc = dream.description;
   
-  // Sentence 1: Opening observation about the dream's emotional/thematic core
-  if (emotion) {
-    const emotionContexts: Record<string, string> = {
-      happy: "This dream carries a sense of joy and lightness",
-      peaceful: "There's a calm, grounded quality to this dream",
-      anxious: "Your subconscious seems to be processing tension or uncertainty",
-      scared: "This dream reflects something your mind is working through with heightened awareness",
-      sad: "There's a reflective, perhaps melancholic undercurrent here",
-      confused: "Your dream mind appears to be sorting through complexity",
-      excited: "This dream buzzes with anticipation and possibility",
-      neutral: "This dream presents itself with quiet observation",
-    };
-    sentences.push(emotionContexts[emotion] || "Your dream holds meaningful threads worth exploring.");
-  } else {
-    sentences.push("Your dream holds meaningful threads worth exploring.");
-  }
+  // Extract key narrative beats from the dream
+  // Split into sentences and pick visually interesting ones
+  const rawSentences = desc
+    .split(/[.!?]+/)
+    .map(s => s.trim())
+    .filter(s => s.length > 10 && s.length < 150);
   
-  // Sentence 2: Key setting/location insight
+  // Build narrative sentences from extracted elements and description
+  
+  // Location-based opening
   if (elements.locations.length > 0) {
     const loc = elements.locations[0];
-    const locationInsights: Record<string, string> = {
-      house: "The house often represents your sense of self—each room a different aspect of your psyche.",
-      home: "Home in dreams typically reflects your inner foundation and core identity.",
-      ocean: "Water, especially vast bodies like the ocean, often symbolizes the depths of emotion and the unconscious.",
-      sea: "The sea represents the vast unknown within you—emotions not yet fully understood.",
-      forest: "Forests in dreams can symbolize the unknown parts of yourself waiting to be discovered.",
-      mountain: "Mountains often represent challenges, aspirations, or the journey toward a goal.",
-      city: "Urban settings may reflect your social self and how you navigate complexity.",
-      school: "School settings often surface when your mind is processing learning or feeling evaluated.",
-      sky: "The sky represents boundless potential and your higher perspective.",
-      space: "Space and cosmic settings often appear when you're contemplating life's bigger questions.",
-    };
-    sentences.push(locationInsights[loc] || `The ${loc} setting is worth paying attention to—it may represent something familiar yet unexplored.`);
+    const locationOpeners = [
+      `You found yourself in ${loc === "house" || loc === "home" ? "the " : "a "}${loc}.`,
+      `You returned to the ${loc}.`,
+      `The ${loc} appeared again.`,
+    ];
+    const idx = Math.abs(dream.id.charCodeAt(0) % locationOpeners.length);
+    sentences.push(locationOpeners[idx]);
   }
   
-  // Sentence 3: People/relationship insight or action insight
+  // Person-based beat
   if (elements.people.length > 0) {
     const person = elements.people[0];
-    sentences.push(`The presence of your ${person} suggests this dream may be touching on themes of connection, memory, or unresolved feelings in that relationship.`);
-  } else if (elements.actions.length > 0) {
+    const personBeats = [
+      `Your ${person} was there.`,
+      `Someone who looked like your ${person} appeared.`,
+      `You saw your ${person} in the distance.`,
+    ];
+    const idx = Math.abs((dream.id.charCodeAt(1) || 0) % personBeats.length);
+    sentences.push(personBeats[idx]);
+  }
+  
+  // Action-based beat
+  if (elements.actions.length > 0) {
     const action = elements.actions[0];
-    const actionInsights: Record<string, string> = {
-      flying: "Flying dreams often emerge when you're experiencing freedom, ambition, or a desire to rise above limitations.",
-      falling: "Falling typically reflects moments of transition, letting go, or feeling out of control in waking life.",
-      running: "Running can indicate pursuit—either chasing something you want or avoiding something unresolved.",
-      chasing: "Chase dynamics often reflect goals you're pursuing or anxieties you're working to outpace.",
-      "being chased": "Being chased may point to something in your life you're avoiding or not ready to face directly.",
-      swimming: "Swimming suggests you're navigating emotions—how easily you move may reflect how you're handling feelings.",
-      climbing: "Climbing represents effort and progress—your subconscious is tracking your journey upward.",
-      hiding: "Hiding in dreams can reflect a desire for protection or parts of yourself you're keeping private.",
-      escaping: "Escape themes often surface when you're processing stress or seeking freedom from constraints.",
+    const actionBeats: Record<string, string[]> = {
+      flying: ["You were flying.", "You lifted off the ground."],
+      falling: ["You started falling.", "The ground gave way beneath you."],
+      running: ["You were running.", "Something made you run."],
+      swimming: ["You swam through dark water.", "Water surrounded you."],
+      climbing: ["You climbed higher.", "There was only one way: up."],
+      hiding: ["You hid from something.", "You pressed yourself into the shadows."],
+      "being chased": ["Something was following you.", "You couldn't see what was behind you."],
+      chasing: ["You pursued something.", "It stayed just ahead of you."],
+      escaping: ["You needed to escape.", "There had to be a way out."],
+      floating: ["You floated weightlessly.", "Gravity had no hold on you."],
     };
-    sentences.push(actionInsights[action.present] || `The act of ${action.present} in your dream suggests movement and transformation.`);
+    const beats = actionBeats[action.present] || [`You found yourself ${action.present}.`];
+    const idx = Math.abs((dream.id.charCodeAt(2) || 0) % beats.length);
+    sentences.push(beats[idx]);
   }
   
-  // Sentence 4: Pattern/continuity insight
-  if (hasLinkedDreams) {
-    sentences.push(`This dream connects to ${linkedDreams.length} previous dream${linkedDreams.length > 1 ? 's' : ''} through shared themes—your subconscious is building a narrative across nights.`);
-  } else if (elements.objects.length > 0) {
+  // Object-based mystery beat
+  if (elements.objects.length > 0) {
     const obj = elements.objects[0];
-    sentences.push(`The ${obj} appearing here may be a symbol worth tracking—recurring objects often carry personal significance.`);
-  } else {
-    sentences.push("Each dream adds to your personal mythology. Pay attention to what repeats over time.");
+    const objectBeats = [
+      `A ${obj} caught your attention.`,
+      `There was something about the ${obj}.`,
+      `The ${obj} was waiting.`,
+    ];
+    const idx = Math.abs((dream.id.charCodeAt(3) || 0) % objectBeats.length);
+    sentences.push(objectBeats[idx]);
   }
   
-  // Sentence 5: Forward-looking/application prompt
-  const closings = [
-    "Consider what aspect of your waking life this dream might be reflecting back to you.",
-    "The elements here are your subconscious vocabulary—learning them deepens self-understanding.",
-    "Dreams like this are invitations to notice what matters to you beneath the surface.",
-    "There's wisdom in this dream if you stay curious about its symbols.",
-    "Your dreams are speaking—this one asks you to listen with openness.",
-  ];
-  const closingIndex = Math.abs(dream.title.length % closings.length);
-  sentences.push(closings[closingIndex]);
+  // If we have linked dreams, add a continuity beat
+  if (hasLinkedDreams && linkedDreams.length > 0) {
+    const linkedElements = extractDreamElements(linkedDreams[0].description);
+    if (linkedElements.locations.length > 0 && elements.locations.includes(linkedElements.locations[0])) {
+      sentences.push(`The ${linkedElements.locations[0]} felt familiar.`);
+    }
+  }
   
-  return sentences.join(" ");
+  // Add a cliffhanger ending if we don't have enough sentences
+  if (sentences.length < 3) {
+    const cliffhangers = [
+      "Something was about to happen.",
+      "You woke before you could see what came next.",
+      "The dream ended there.",
+      "Everything shifted.",
+    ];
+    const idx = Math.abs(dream.title.length % cliffhangers.length);
+    sentences.push(cliffhangers[idx]);
+  }
+  
+  // Limit to 4 sentences max
+  return sentences.slice(0, 4);
 }
 
 export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
@@ -446,19 +463,23 @@ export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
       >
-        <Card className="p-5 bg-gradient-to-br from-primary/20 via-accent/10 to-primary/10 border-primary/30 backdrop-blur-sm">
+        <Card className="p-5 bg-gradient-to-br from-slate-900/80 via-slate-800/60 to-slate-900/80 border-white/10 backdrop-blur-sm">
           <div className="flex items-center gap-2 mb-4">
-            <div className="h-8 w-8 rounded-full bg-primary/30 flex items-center justify-center">
-              <Brain className="h-4 w-4 text-primary" />
+            <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center">
+              <Brain className="h-4 w-4 text-white/70" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-primary">Dream Assessment</h3>
-              <p className="text-xs text-muted-foreground">Based on your latest dream</p>
+              <h3 className="text-sm font-semibold text-white/90">Previously on...</h3>
+              <p className="text-xs text-white/50 italic">{primingContent.dreamTitle}</p>
             </div>
           </div>
-          <p className="text-sm text-foreground/90 leading-relaxed">
-            {primingContent.dreamReview}
-          </p>
+          <div className="space-y-2">
+            {primingContent.dreamReview.map((sentence, idx) => (
+              <p key={idx} className="text-sm text-white/80 leading-relaxed">
+                {sentence}
+              </p>
+            ))}
+          </div>
         </Card>
       </motion.div>
 
