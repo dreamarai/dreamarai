@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, Film, Play, Loader2, Sparkles, Calendar } from "lucide-react";
+import { motion } from "framer-motion";
+import { X, Check, Film, Play, Loader2, Sparkles, Calendar, Eye, Grid3X3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -46,6 +45,8 @@ interface WeekDetailModalProps {
   isGenerating: boolean;
 }
 
+type Mode = "select" | "view";
+
 export const WeekDetailModal = ({
   open,
   onClose,
@@ -62,9 +63,9 @@ export const WeekDetailModal = ({
 }: WeekDetailModalProps) => {
   const [selectedDreams, setSelectedDreams] = useState<Set<string>>(new Set());
   const [stitching, setStitching] = useState(false);
+  const [mode, setMode] = useState<Mode>("select");
   const { toast } = useToast();
 
-  const isSelecting = selectedDreams.size > 0;
   const dreamsWithImages = dreams.filter((d) => d.ai_image_url).length;
   const canGenerate = isUltra && dreamsWithImages >= 3 && !recapIsValid && !isGenerating;
 
@@ -82,6 +83,14 @@ export const WeekDetailModal = ({
 
   const clearSelection = () => {
     setSelectedDreams(new Set());
+  };
+
+  const handleDreamClick = (dream: Dream) => {
+    if (mode === "select") {
+      toggleDreamSelection(dream.id);
+    } else {
+      onWatchDream(dream);
+    }
   };
 
   const handleStitchSelected = async () => {
@@ -116,7 +125,6 @@ export const WeekDetailModal = ({
         return;
       }
 
-      // Check free video credits for Ultra users
       if (isUltra) {
         const { data: profile } = await supabase
           .from("profiles")
@@ -149,7 +157,7 @@ export const WeekDetailModal = ({
         }
       }
 
-      const { data, error } = await supabase.functions.invoke("generate-story-arc-video", {
+      const { error } = await supabase.functions.invoke("generate-story-arc-video", {
         body: {
           userId: user.id,
           dreamIds,
@@ -181,219 +189,221 @@ export const WeekDetailModal = ({
 
   const handleClose = () => {
     clearSelection();
+    setMode("select");
     onClose();
   };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-2xl bg-background/95 backdrop-blur-xl border-white/10 p-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-4 border-b border-white/10">
-          <div className="flex items-center justify-between">
+      <DialogContent className="max-w-lg w-[95vw] bg-background border-border p-0 overflow-hidden max-h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
+          <div className="flex items-center gap-3">
+            <Calendar className="h-5 w-5 text-primary" />
             <div>
-              <DialogTitle className="text-xl font-bold flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-primary" />
-                Week of {format(weekStart, "MMM d, yyyy")}
-              </DialogTitle>
-              <p className="text-sm text-muted-foreground mt-1">
-                {format(weekStart, "MMM d")} – {format(weekEnd, "MMM d")} • {dreams.length} dream{dreams.length !== 1 ? "s" : ""}
+              <h2 className="font-bold text-base">Week of {format(weekStart, "MMM d")}</h2>
+              <p className="text-xs text-muted-foreground">
+                {dreams.length} dream{dreams.length !== 1 ? "s" : ""}
               </p>
             </div>
-            <Button variant="ghost" size="icon" onClick={handleClose} className="text-muted-foreground">
+          </div>
+          <div className="flex items-center gap-2">
+            {/* Mode Toggle */}
+            <div className="flex bg-muted rounded-lg p-0.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setMode("select")}
+                className={`h-7 px-2 rounded-md ${mode === "select" ? "bg-background shadow-sm" : ""}`}
+              >
+                <Grid3X3 className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setMode("view")}
+                className={`h-7 px-2 rounded-md ${mode === "view" ? "bg-background shadow-sm" : ""}`}
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            </div>
+            <Button variant="ghost" size="icon" onClick={handleClose} className="h-8 w-8">
               <X className="h-5 w-5" />
             </Button>
           </div>
-        </DialogHeader>
+        </div>
 
-        <div className="p-6 space-y-6">
-          {/* Existing Recap Banner */}
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* Recap Banner */}
           {recapIsValid && recap && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl bg-gradient-to-r from-primary/20 via-accent/10 to-primary/20 border border-primary/30 p-4"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-full bg-primary/30 border border-primary/50">
-                    <Film className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <h4 className="font-semibold">Weekly Recap Ready</h4>
-                    <p className="text-sm text-muted-foreground">Watch your cinematic dream movie</p>
-                  </div>
+            <div className="rounded-xl bg-gradient-to-r from-primary/20 to-accent/10 border border-primary/30 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Film className="h-5 w-5 text-primary shrink-0" />
+                  <span className="font-medium text-sm">Weekly Recap Ready</span>
                 </div>
                 <Button 
+                  size="sm"
                   onClick={() => {
                     onWatchRecap(recap);
                     handleClose();
                   }}
-                  className="bg-primary hover:bg-primary/90 gap-2"
+                  className="bg-primary hover:bg-primary/90 h-8 gap-1"
                 >
-                  <Play className="h-4 w-4 fill-current" />
+                  <Play className="h-3 w-3 fill-current" />
                   Watch
                 </Button>
               </div>
-            </motion.div>
+            </div>
           )}
 
           {/* Generate Recap CTA */}
           {canGenerate && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl bg-gradient-to-r from-accent/20 via-primary/10 to-accent/20 border border-accent/30 p-4"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-full bg-accent/30 border border-accent/50">
-                    <Sparkles className="h-5 w-5 text-accent" />
-                  </div>
-                  <div>
-                    <h4 className="font-semibold">Generate Weekly Recap</h4>
-                    <p className="text-sm text-muted-foreground">{dreamsWithImages} dreams with images ready</p>
-                  </div>
+            <div className="rounded-xl bg-gradient-to-r from-accent/20 to-primary/10 border border-accent/30 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-accent shrink-0" />
+                  <span className="font-medium text-sm">Generate Recap</span>
                 </div>
                 <Button 
+                  size="sm"
                   onClick={() => onGenerateRecap(weekStart, dreamsWithImages)}
                   disabled={isGenerating}
-                  className="bg-accent hover:bg-accent/90 gap-2"
+                  className="bg-accent hover:bg-accent/90 h-8 gap-1"
                 >
                   {isGenerating ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Generating...
-                    </>
+                    <Loader2 className="h-3 w-3 animate-spin" />
                   ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      Generate
-                    </>
+                    <Sparkles className="h-3 w-3" />
                   )}
+                  {isGenerating ? "..." : "Create"}
                 </Button>
               </div>
-            </motion.div>
+            </div>
           )}
 
-          {/* Selection Controls */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-semibold">Dreams this week</h3>
-              <p className="text-sm text-muted-foreground">
-                {isSelecting 
-                  ? `${selectedDreams.size} selected – tap dreams to add/remove` 
-                  : "Tap dreams to select for stitching"
-                }
-              </p>
-            </div>
-            {isSelecting && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearSelection}
-                  className="text-muted-foreground"
-                >
-                  Clear
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={handleStitchSelected}
-                  disabled={selectedDreams.size < 2 || stitching}
-                  className="bg-primary hover:bg-primary/90 gap-1"
-                >
-                  {stitching ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    <>
-                      <Film className="h-4 w-4" />
-                      Create Reel ({selectedDreams.size})
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
+          {/* Mode Instructions */}
+          <div className="text-center text-xs text-muted-foreground">
+            {mode === "select" 
+              ? `Tap to select dreams for stitching${selectedDreams.size > 0 ? ` • ${selectedDreams.size} selected` : ""}`
+              : "Tap to view dream details"
+            }
           </div>
 
-          {/* Dreams Grid */}
-          <ScrollArea className="max-h-[400px]">
-            {dreams.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <p>No dreams logged this week</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {dreams.map((dream, index) => {
-                  const isSelected = selectedDreams.has(dream.id);
-                  return (
-                    <motion.div
-                      key={dream.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: index * 0.05 }}
-                      className={`
-                        relative rounded-xl overflow-hidden cursor-pointer group transition-all
-                        ${isSelected 
-                          ? "ring-2 ring-primary ring-offset-2 ring-offset-background" 
-                          : "hover:ring-1 hover:ring-white/30"
-                        }
-                      `}
-                      onClick={() => toggleDreamSelection(dream.id)}
-                    >
-                      {/* Thumbnail */}
-                      <div className="aspect-video relative">
-                        {dream.ai_image_url ? (
-                          <img
-                            src={dream.ai_image_url}
-                            alt={dream.title}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                            <span className="text-3xl">🌙</span>
-                          </div>
-                        )}
-                        
-                        {/* Selection overlay */}
-                        <div className={`
-                          absolute inset-0 transition-opacity flex items-center justify-center
-                          ${isSelected ? "bg-primary/40" : "bg-black/0 group-hover:bg-black/30"}
-                        `}>
-                          {isSelected && (
-                            <motion.div
-                              initial={{ scale: 0 }}
-                              animate={{ scale: 1 }}
-                              className="bg-primary rounded-full p-1"
-                            >
-                              <Check className="h-5 w-5 text-primary-foreground" />
-                            </motion.div>
-                          )}
-                        </div>
-
-                        {/* Video badge */}
-                        {dream.ai_video_url && (
-                          <div className="absolute top-2 right-2 bg-primary/80 px-2 py-0.5 rounded text-xs">
-                            Video
-                          </div>
+          {/* Dreams Grid - Square Thumbnails */}
+          {dreams.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p>No dreams logged this week</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {dreams.map((dream, index) => {
+                const isSelected = selectedDreams.has(dream.id);
+                return (
+                  <motion.div
+                    key={dream.id}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.03 }}
+                    className={`
+                      relative aspect-square rounded-lg overflow-hidden cursor-pointer
+                      ${mode === "select" && isSelected 
+                        ? "ring-2 ring-primary ring-offset-1 ring-offset-background" 
+                        : ""
+                      }
+                    `}
+                    onClick={() => handleDreamClick(dream)}
+                  >
+                    {/* Square Thumbnail */}
+                    {dream.ai_image_url ? (
+                      <img
+                        src={dream.ai_image_url}
+                        alt={dream.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                        <span className="text-2xl">🌙</span>
+                      </div>
+                    )}
+                    
+                    {/* Selection Overlay */}
+                    {mode === "select" && (
+                      <div className={`
+                        absolute inset-0 transition-all flex items-center justify-center
+                        ${isSelected ? "bg-primary/40" : ""}
+                      `}>
+                        {isSelected && (
+                          <motion.div
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            className="bg-primary rounded-full p-1.5"
+                          >
+                            <Check className="h-4 w-4 text-primary-foreground" />
+                          </motion.div>
                         )}
                       </div>
+                    )}
 
-                      {/* Dream info */}
-                      <div className="p-2 bg-card/80 backdrop-blur-sm">
-                        <h4 className="font-medium text-sm truncate">{dream.title}</h4>
-                        <p className="text-xs text-muted-foreground">
-                          {format(new Date(dream.created_at), "EEE, MMM d")}
-                        </p>
+                    {/* View Mode Overlay */}
+                    {mode === "view" && (
+                      <div className="absolute inset-0 bg-black/0 hover:bg-black/40 transition-colors flex items-center justify-center opacity-0 hover:opacity-100">
+                        <Eye className="h-5 w-5 text-white" />
                       </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
-          </ScrollArea>
+                    )}
+
+                    {/* Video Badge */}
+                    {dream.ai_video_url && (
+                      <div className="absolute top-1 right-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                        Video
+                      </div>
+                    )}
+
+                    {/* Title Overlay */}
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-1.5 pt-4">
+                      <p className="text-[10px] text-white font-medium truncate leading-tight">
+                        {dream.title}
+                      </p>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
         </div>
+
+        {/* Footer - Selection Actions */}
+        {mode === "select" && selectedDreams.size > 0 && (
+          <div className="shrink-0 border-t border-border p-3 flex items-center justify-between gap-2 bg-background">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearSelection}
+              className="text-muted-foreground"
+            >
+              Clear ({selectedDreams.size})
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleStitchSelected}
+              disabled={selectedDreams.size < 2 || stitching}
+              className="bg-primary hover:bg-primary/90 gap-1"
+            >
+              {stitching ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Film className="h-4 w-4" />
+                  Create Reel
+                </>
+              )}
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
