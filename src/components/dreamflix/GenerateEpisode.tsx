@@ -355,9 +355,9 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
         {/* Content */}
         <div className="flex-1 overflow-hidden flex flex-col p-6 space-y-4">
-          {/* Duration Selection */}
+          {/* Video Type Selection */}
           <div className="flex-shrink-0">
-            <label className="text-sm text-white/70 mb-3 block">Video Duration</label>
+            <label className="text-sm text-white/70 mb-3 block">Video Type</label>
             <div className="flex gap-3">
               <button
                 onClick={() => setDuration(15)}
@@ -367,8 +367,8 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
                     : "bg-white/5 border-white/10 hover:border-white/20"
                 }`}
               >
-                <p className="font-semibold">15 seconds</p>
-                <p className="text-xs text-white/60">Quick recap</p>
+                <p className="font-semibold">Trailer</p>
+                <p className="text-xs text-white/60">15 seconds</p>
               </button>
               <button
                 onClick={() => setDuration(30)}
@@ -378,8 +378,8 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
                     : "bg-white/5 border-white/10 hover:border-white/20"
                 }`}
               >
-                <p className="font-semibold">30 seconds</p>
-                <p className="text-xs text-white/60">Full episode</p>
+                <p className="font-semibold">Episode</p>
+                <p className="text-xs text-white/60">30 seconds</p>
               </button>
             </div>
           </div>
