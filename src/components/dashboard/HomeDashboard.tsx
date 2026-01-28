@@ -212,26 +212,26 @@ export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
   };
 
   const getWarning = () => {
-    if (streaks.scary.count >= 3) {
+    if (streaks.nightmare?.count >= 3) {
       return {
-        type: "scary",
-        message: `You've had ${streaks.scary.count} nights of scary dreams — common when the brain processes stress. Try the sleep tips below to reset your REM cycle.`,
+        type: "nightmare",
+        message: `You've had ${streaks.nightmare.count} nights of nightmare dreams — common when the brain processes stress. Try the sleep tips below to reset your REM cycle.`,
       };
     }
-    if (streaks.sad.count >= 3) {
+    if (streaks.intense?.count >= 3) {
       return {
-        type: "sad",
-        message: `You've had ${streaks.sad.count} nights of sad dreams — this can happen during periods of emotional processing. Gentle self-care can help.`,
+        type: "intense",
+        message: `You've had ${streaks.intense.count} nights of intense dreams — this can happen during periods of emotional processing. Gentle self-care can help.`,
       };
     }
     return null;
   };
 
   const getDominantStreakType = (): string => {
-    if (streaks.scary.count >= 2) return "scary";
-    if (streaks.sad.count >= 2) return "sad";
-    if (streaks.happy.count >= 1) return "happy";
-    return "happy";
+    if (streaks.nightmare?.count >= 2) return "nightmare";
+    if (streaks.intense?.count >= 2) return "intense";
+    if (streaks.joyful?.count >= 1) return "joyful";
+    return "joyful";
   };
 
   const lastDream = dreams[0];
