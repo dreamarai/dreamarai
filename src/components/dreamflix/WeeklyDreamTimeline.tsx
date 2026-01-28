@@ -397,14 +397,16 @@ export const WeeklyDreamTimeline = ({
                 className="flex-shrink-0 w-48"
               >
                 <Card
+                  onClick={() => hasDreams && setDetailModalWeek(week)}
                   className={`
-                    overflow-hidden transition-all
+                    overflow-hidden transition-all cursor-pointer
                     ${isCurrentWeek ? "border-primary/50 bg-primary/10" : "border-white/10 bg-white/5"}
-                    ${hasDreams ? "hover:border-primary/40" : "opacity-60"}
+                    ${hasDreams ? "hover:border-primary/40" : "opacity-60 cursor-default"}
                     ${isSelecting ? "ring-2 ring-primary/50" : ""}
                   `}
                 >
-                  <div className="relative aspect-video" onClick={() => setDetailModalWeek(week)}>
+                  {/* Week Visual */}
+                  <div className="relative aspect-video">
                     {recapIsValid ? (
                       <div
                         className="w-full h-full cursor-pointer group"
