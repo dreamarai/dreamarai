@@ -34,6 +34,7 @@ interface ContinueWatchingProps {
   onWatch: (dream: Dream) => void;
   onWatchWeeklyRecap?: (recap: WeeklyRecap) => void;
   onGenerate: () => void;
+  lucidPrimingSlot?: React.ReactNode;
 }
 
 export const ContinueWatching = ({ 
@@ -41,7 +42,8 @@ export const ContinueWatching = ({
   weeklyRecaps = [], 
   onWatch, 
   onWatchWeeklyRecap,
-  onGenerate 
+  onGenerate,
+  lucidPrimingSlot 
 }: ContinueWatchingProps) => {
   const navigate = useNavigate();
   const recentDreams = dreams.slice(0, 5);
@@ -197,6 +199,9 @@ export const ContinueWatching = ({
           </div>
         </motion.div>
       )}
+
+      {/* Lucid Dream Priming - Right after Continue Your Dream */}
+      {lucidPrimingSlot}
 
       {/* Previous Weekly Recaps */}
       {weeklyRecaps.filter(r => r.status === "completed").length > 1 && (
