@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Sparkles, Clock, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus, Brain } from "lucide-react";
+import { Play, Sparkles, Clock, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus, Brain, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -457,13 +457,22 @@ const Dreamflix = () => {
         <header className="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/5 pt-safe">
           <div className="max-w-7xl mx-auto px-4 py-3">
             {/* Title Row */}
-            <div className="flex items-center justify-center">
+            <div className="flex items-center justify-between">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigate(-1)}
+                className="text-white/70 hover:text-white hover:bg-white/10"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </Button>
               <div className="flex items-center gap-3">
                 <Film className="h-8 w-8 text-primary" />
                 <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">
                   DreamFlix
                 </h1>
               </div>
+              <div className="w-10" /> {/* Spacer for centering */}
             </div>
           </div>
         </header>
