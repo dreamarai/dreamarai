@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Brain, Sparkles, RefreshCw, ChevronDown, ChevronUp, Heart, Lightbulb, Layers } from "lucide-react";
@@ -43,13 +43,21 @@ interface PatternAnalysis {
 
 interface AIPatternInsightsProps {
   dreams: Dream[];
+  onTriggerRef?: (fn: () => void) => void;
 }
 
-export const AIPatternInsights = ({ dreams }: AIPatternInsightsProps) => {
+export const AIPatternInsights = ({ dreams, onTriggerRef }: AIPatternInsightsProps) => {
   const [analysis, setAnalysis] = useState<PatternAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [analyzedCount, setAnalyzedCount] = useState(0);
+
+  // Expose the runAnalysis function to parent via ref callback
+  useEffect(() => {
+    if (onTriggerRef) {
+      onTriggerRef(runAnalysis);
+    }
+  }, [onTriggerRef, dreams.length]);
 
   const runAnalysis = async () => {
     if (dreams.length < 3) {
