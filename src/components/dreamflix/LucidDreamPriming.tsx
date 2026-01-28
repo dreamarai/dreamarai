@@ -1,0 +1,345 @@
+import { useMemo } from "react";
+import { Card } from "@/components/ui/card";
+import { Moon, Sparkles, Eye } from "lucide-react";
+import { motion } from "framer-motion";
+import { scoreDreamThemes, DREAM_THEME_RULES } from "@/lib/dreamThemes";
+
+interface Dream {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[] | null;
+  emotion: string | null;
+  created_at: string;
+  ai_image_url?: string | null;
+}
+
+interface LucidDreamPrimingProps {
+  dreams: Dream[];
+}
+
+interface PrimingContent {
+  title: string;
+  seed: string;
+  whisper: string;
+  tonightPrompt: string;
+  linkedDreamsCount: number;
+}
+
+// Extract key elements from dream text for personalization
+function extractDreamElements(text: string): {
+  locations: string[];
+  people: string[];
+  objects: string[];
+  actions: string[];
+} {
+  const lowerText = text.toLowerCase();
+  
+  const locationPatterns = [
+    /(?:in|at|to|inside|within|through)\s+(?:the\s+)?([a-z]+(?:\s+[a-z]+)?)/gi,
+    /(?:house|home|building|room|forest|ocean|beach|city|street|mountain|cave|garden|office|school|hospital|church|castle|planet|space|base camp|camp)/gi
+  ];
+  
+  const peoplePatterns = [
+    /(?:my\s+)?(mother|father|mum|dad|mom|brother|sister|friend|grandma|grandfather|grandmother|grandpa|wife|husband|partner|boss|teacher|stranger|child|baby)/gi,
+  ];
+  
+  const objectPatterns = [
+    /(?:a\s+|the\s+)?(door|key|mirror|book|phone|car|boat|ship|wormhole|portal|light|shadow|water|fire|sword|gun|animal|dog|cat|bird)/gi,
+  ];
+  
+  const actionPatterns = [
+    /(flying|falling|running|swimming|climbing|searching|hiding|fighting|exploring|discovering|escaping)/gi,
+  ];
+  
+  const locations: Set<string> = new Set();
+  const people: Set<string> = new Set();
+  const objects: Set<string> = new Set();
+  const actions: Set<string> = new Set();
+  
+  locationPatterns.forEach(pattern => {
+    let match;
+    while ((match = pattern.exec(lowerText)) !== null) {
+      const loc = match[1] || match[0];
+      if (loc && loc.length > 2) locations.add(loc.trim());
+    }
+  });
+  
+  peoplePatterns.forEach(pattern => {
+    let match;
+    while ((match = pattern.exec(lowerText)) !== null) {
+      people.add(match[1] || match[0]);
+    }
+  });
+  
+  objectPatterns.forEach(pattern => {
+    let match;
+    while ((match = pattern.exec(lowerText)) !== null) {
+      objects.add(match[1] || match[0]);
+    }
+  });
+  
+  actionPatterns.forEach(pattern => {
+    let match;
+    while ((match = pattern.exec(lowerText)) !== null) {
+      actions.add(match[1] || match[0]);
+    }
+  });
+  
+  return {
+    locations: Array.from(locations).slice(0, 3),
+    people: Array.from(people).slice(0, 3),
+    objects: Array.from(objects).slice(0, 3),
+    actions: Array.from(actions).slice(0, 3),
+  };
+}
+
+// Find dreams that share themes with the anchor dream
+function findLinkedDreams(anchorDream: Dream, allDreams: Dream[]): Dream[] {
+  const anchorThemes = scoreDreamThemes(
+    anchorDream.description,
+    anchorDream.tags || []
+  );
+  const anchorThemeIds = new Set(anchorThemes.slice(0, 3).map(t => t.themeId));
+  const anchorTags = new Set((anchorDream.tags || []).map(t => t.toLowerCase()));
+  
+  return allDreams
+    .filter(d => d.id !== anchorDream.id)
+    .filter(dream => {
+      const dreamThemes = scoreDreamThemes(dream.description, dream.tags || []);
+      const dreamThemeIds = dreamThemes.map(t => t.themeId);
+      const dreamTags = (dream.tags || []).map(t => t.toLowerCase());
+      
+      // Check for theme overlap
+      const themeOverlap = dreamThemeIds.some(id => anchorThemeIds.has(id));
+      
+      // Check for tag overlap
+      const tagOverlap = dreamTags.some(tag => anchorTags.has(tag));
+      
+      return themeOverlap || tagOverlap;
+    })
+    .slice(0, 5);
+}
+
+// Generate intriguing titles (not instructional)
+const INTRIGUING_TITLES = [
+  "The Thread Continues",
+  "Echoes Await",
+  "The Door Reopens",
+  "Unfinished Corridors",
+  "Whispers from Last Night",
+  "The Dream Returns",
+  "Where You Left Off",
+  "The Story Deepens",
+  "Night's Invitation",
+  "The Veil Lifts Again",
+];
+
+// Seed prompts based on dream elements
+const SEED_TEMPLATES = {
+  wormhole: "If you see a wormhole, pause before diving in",
+  portal: "If a portal opens, notice what's on the other side first",
+  door: "If you find a door, try the handle slowly",
+  person: "If you see {person}, ask them something you've always wanted to know",
+  sky: "Notice the sky — does it look familiar?",
+  water: "If you reach water, dip your hand in and feel its temperature",
+  animal: "If an animal appears, follow where it leads",
+  mirror: "If you see a mirror, look closely at your reflection",
+  light: "If you see a light, walk toward it without rushing",
+  falling: "If you start falling, spread your arms and feel the air",
+  flying: "If you begin to fly, look down at what you're leaving behind",
+  chase: "If something chases you, try stopping and turning around",
+  location: "When you arrive at {location}, explore the edges first",
+  general: "Notice your hands — are they yours?",
+};
+
+// Whispers (mindset reminders)
+const WHISPERS = [
+  "You're not trying to control the dream. You're just noticing it more closely.",
+  "The dream already knows where it wants to take you.",
+  "Curiosity, not force.",
+  "Every detail is a doorway.",
+  "The strange things are the most interesting.",
+  "You don't need to change anything. Just observe.",
+  "Trust what appears.",
+  "The dream is telling you something. Listen.",
+];
+
+// Tonight prompt templates
+const TONIGHT_TEMPLATES = {
+  location: "Tonight, if you return to {location}... explore what lies beyond the familiar",
+  newPlace: "Tonight, if {location} appears again... look for what you missed before",
+  person: "Tonight, if {person} appears... ask them something only they would know",
+  action: "Tonight, if you find yourself {action} again... notice where it leads",
+  continuation: "Tonight's seed: Pick up where {title} left off",
+  explore: "Tonight, if the {element} returns... go closer",
+};
+
+function generatePrimingContent(
+  latestDream: Dream,
+  linkedDreams: Dream[]
+): PrimingContent {
+  const elements = extractDreamElements(latestDream.description);
+  const hasLinkedDreams = linkedDreams.length > 0;
+  
+  // Combine elements from linked dreams for richer context
+  const linkedElements = linkedDreams.map(d => extractDreamElements(d.description));
+  const recurringLocations = new Set<string>();
+  const recurringPeople = new Set<string>();
+  
+  linkedElements.forEach(el => {
+    el.locations.forEach(loc => {
+      if (elements.locations.includes(loc)) recurringLocations.add(loc);
+    });
+    el.people.forEach(person => {
+      if (elements.people.includes(person)) recurringPeople.add(person);
+    });
+  });
+  
+  // Select intriguing title
+  const titleIndex = Math.abs(latestDream.description.length % INTRIGUING_TITLES.length);
+  const title = INTRIGUING_TITLES[titleIndex];
+  
+  // Generate seed based on dream elements
+  let seed = SEED_TEMPLATES.general;
+  const descLower = latestDream.description.toLowerCase();
+  
+  if (descLower.includes("wormhole")) {
+    seed = SEED_TEMPLATES.wormhole;
+  } else if (descLower.includes("portal")) {
+    seed = SEED_TEMPLATES.portal;
+  } else if (descLower.includes("door")) {
+    seed = SEED_TEMPLATES.door;
+  } else if (elements.people.length > 0 && elements.people[0]) {
+    const person = elements.people[0];
+    seed = SEED_TEMPLATES.person.replace("{person}", person);
+  } else if (descLower.includes("sky") || descLower.includes("cloud")) {
+    seed = SEED_TEMPLATES.sky;
+  } else if (descLower.includes("water") || descLower.includes("ocean") || descLower.includes("sea")) {
+    seed = SEED_TEMPLATES.water;
+  } else if (descLower.includes("mirror")) {
+    seed = SEED_TEMPLATES.mirror;
+  } else if (descLower.includes("flying") || descLower.includes("flew")) {
+    seed = SEED_TEMPLATES.flying;
+  } else if (descLower.includes("falling") || descLower.includes("fell")) {
+    seed = SEED_TEMPLATES.falling;
+  } else if (descLower.includes("chasing") || descLower.includes("chased")) {
+    seed = SEED_TEMPLATES.chase;
+  } else if (elements.locations.length > 0) {
+    seed = SEED_TEMPLATES.location.replace("{location}", elements.locations[0]);
+  }
+  
+  // Select whisper
+  const whisperIndex = Math.abs((latestDream.id.charCodeAt(0) || 0) % WHISPERS.length);
+  const whisper = WHISPERS[whisperIndex];
+  
+  // Generate tonight's personalized prompt
+  let tonightPrompt = "";
+  
+  // Priority 1: Recurring location from linked dreams
+  if (recurringLocations.size > 0) {
+    const location = Array.from(recurringLocations)[0];
+    tonightPrompt = `Tonight, if you return to the ${location}... explore what's changed`;
+  }
+  // Priority 2: Recurring person from linked dreams
+  else if (recurringPeople.size > 0) {
+    const person = Array.from(recurringPeople)[0];
+    tonightPrompt = TONIGHT_TEMPLATES.person.replace("{person}", person);
+  }
+  // Priority 3: Key location from latest dream
+  else if (elements.locations.length > 0) {
+    const location = elements.locations[0];
+    if (hasLinkedDreams) {
+      tonightPrompt = `Tonight, if you return to ${location}... go further than before`;
+    } else {
+      tonightPrompt = `Tonight, if ${location} appears... stay a little longer`;
+    }
+  }
+  // Priority 4: Key action from latest dream
+  else if (elements.actions.length > 0) {
+    const action = elements.actions[0];
+    tonightPrompt = `Tonight, if you find yourself ${action}... notice where it takes you`;
+  }
+  // Priority 5: Based on title
+  else {
+    const shortTitle = latestDream.title.length > 25 
+      ? latestDream.title.slice(0, 25) + "..." 
+      : latestDream.title;
+    tonightPrompt = `Tonight's seed: Continue the story of "${shortTitle}"`;
+  }
+  
+  return {
+    title,
+    seed,
+    whisper,
+    tonightPrompt,
+    linkedDreamsCount: linkedDreams.length,
+  };
+}
+
+export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
+  const primingContent = useMemo(() => {
+    if (dreams.length === 0) return null;
+    
+    const latestDream = dreams[0];
+    const linkedDreams = findLinkedDreams(latestDream, dreams.slice(1));
+    
+    return generatePrimingContent(latestDream, linkedDreams);
+  }, [dreams]);
+  
+  if (!primingContent || dreams.length === 0) return null;
+  
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.2 }}
+    >
+      <Card className="p-5 bg-gradient-to-br from-indigo-950/60 via-violet-950/40 to-slate-950/60 border-indigo-500/20 backdrop-blur-sm">
+        {/* Header */}
+        <div className="flex items-center gap-2 mb-4">
+          <div className="h-8 w-8 rounded-full bg-indigo-500/20 flex items-center justify-center">
+            <Moon className="h-4 w-4 text-indigo-400" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-indigo-200">Lucid Priming</h3>
+            {primingContent.linkedDreamsCount > 0 && (
+              <p className="text-xs text-white/40">
+                Connected to {primingContent.linkedDreamsCount} previous dream{primingContent.linkedDreamsCount > 1 ? 's' : ''}
+              </p>
+            )}
+          </div>
+        </div>
+        
+        {/* Intriguing Title */}
+        <h2 className="text-xl font-bold text-white mb-3 tracking-wide">
+          {primingContent.title}
+        </h2>
+        
+        {/* Seed Prompt */}
+        <div className="flex items-start gap-2 mb-4 p-3 rounded-lg bg-white/5 border border-white/10">
+          <Eye className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-amber-200/90 italic">
+            "{primingContent.seed}"
+          </p>
+        </div>
+        
+        {/* Tonight's Personalized Prompt */}
+        <div className="p-3 rounded-lg bg-gradient-to-r from-violet-500/10 to-indigo-500/10 border border-violet-500/20 mb-3">
+          <div className="flex items-center gap-2 mb-1">
+            <Sparkles className="h-3.5 w-3.5 text-violet-400" />
+            <span className="text-xs font-medium text-violet-300 uppercase tracking-wider">Tonight</span>
+          </div>
+          <p className="text-sm text-white/90">
+            {primingContent.tonightPrompt}
+          </p>
+        </div>
+        
+        {/* Whisper */}
+        <p className="text-xs text-white/40 italic text-center mt-4 px-4">
+          {primingContent.whisper}
+        </p>
+      </Card>
+    </motion.div>
+  );
+};
