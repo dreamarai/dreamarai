@@ -26,71 +26,121 @@ interface PrimingContent {
   linkedDreamsCount: number;
 }
 
-// Extract key elements from dream text for personalization
+// Known dream location vocabulary for reliable extraction
+const KNOWN_LOCATIONS = [
+  // Buildings & Structures
+  "house", "home", "building", "room", "bedroom", "bathroom", "kitchen", "basement", "attic",
+  "hallway", "corridor", "staircase", "elevator", "tower", "castle", "mansion", "cabin",
+  "apartment", "hotel", "motel", "hospital", "school", "classroom", "office", "church",
+  "temple", "library", "museum", "mall", "store", "shop", "restaurant", "bar", "cafe",
+  "warehouse", "factory", "prison", "jail", "bunker", "shelter",
+  // Nature
+  "forest", "woods", "jungle", "mountain", "hill", "valley", "cave", "cavern", "cliff",
+  "beach", "shore", "ocean", "sea", "lake", "river", "stream", "waterfall", "pond",
+  "desert", "field", "meadow", "garden", "park", "island", "swamp", "marsh",
+  // Urban
+  "city", "town", "village", "street", "road", "highway", "bridge", "tunnel", "subway",
+  "train station", "airport", "bus stop", "parking lot", "alley", "plaza", "square",
+  // Celestial/Abstract
+  "space", "planet", "moon", "stars", "sky", "clouds", "universe", "void", "dimension",
+  "world", "realm", "kingdom", "land", "country", "border",
+  // Camp/Travel
+  "camp", "campsite", "base camp", "tent", "campfire", "trail", "path",
+];
+
+// Known people/relationship vocabulary
+const KNOWN_PEOPLE = [
+  "mother", "mom", "mum", "father", "dad", "parent", "parents",
+  "brother", "sister", "sibling", "grandmother", "grandma", "grandfather", "grandpa",
+  "aunt", "uncle", "cousin", "nephew", "niece", "wife", "husband", "spouse", "partner",
+  "girlfriend", "boyfriend", "fiancé", "fiancee", "ex", "child", "son", "daughter", "baby",
+  "friend", "best friend", "stranger", "neighbor", "boss", "coworker", "colleague",
+  "teacher", "professor", "student", "doctor", "nurse", "therapist", "guide",
+];
+
+// Known significant objects
+const KNOWN_OBJECTS = [
+  "door", "doorway", "gate", "key", "lock", "window", "mirror", "glass",
+  "car", "vehicle", "bus", "train", "plane", "airplane", "boat", "ship",
+  "phone", "computer", "book", "letter", "map", "compass", "clock", "watch",
+  "knife", "sword", "gun", "weapon", "shield", "armor",
+  "wormhole", "portal", "vortex", "tunnel", "passage", "gateway",
+  "light", "shadow", "darkness", "fire", "flame", "water", "ice", "snow",
+  "box", "chest", "bag", "suitcase", "package",
+  "animal", "dog", "cat", "bird", "snake", "spider", "wolf", "bear", "horse",
+];
+
+// Known dream actions
+const KNOWN_ACTIONS = [
+  { verb: "flying", present: "flying", context: "through the air" },
+  { verb: "flew", present: "flying", context: "through the air" },
+  { verb: "falling", present: "falling", context: "downward" },
+  { verb: "fell", present: "falling", context: "downward" },
+  { verb: "running", present: "running", context: "from or toward something" },
+  { verb: "ran", present: "running", context: "from or toward something" },
+  { verb: "swimming", present: "swimming", context: "through water" },
+  { verb: "swam", present: "swimming", context: "through water" },
+  { verb: "climbing", present: "climbing", context: "upward" },
+  { verb: "climbed", present: "climbing", context: "upward" },
+  { verb: "hiding", present: "hiding", context: "from something" },
+  { verb: "hid", present: "hiding", context: "from something" },
+  { verb: "chasing", present: "chasing", context: "after something" },
+  { verb: "chased", present: "being chased", context: "by something" },
+  { verb: "searching", present: "searching", context: "for something" },
+  { verb: "exploring", present: "exploring", context: "new places" },
+  { verb: "escaping", present: "escaping", context: "from danger" },
+  { verb: "escaped", present: "escaping", context: "from danger" },
+  { verb: "drowning", present: "drowning", context: "in water" },
+  { verb: "driving", present: "driving", context: "a vehicle" },
+  { verb: "fighting", present: "fighting", context: "with someone" },
+  { verb: "dancing", present: "dancing", context: "with movement" },
+  { verb: "singing", present: "singing", context: "with voice" },
+  { verb: "floating", present: "floating", context: "weightlessly" },
+];
+
+// Extract key elements from dream text using vocabulary matching
 function extractDreamElements(text: string): {
   locations: string[];
   people: string[];
   objects: string[];
-  actions: string[];
+  actions: Array<{ present: string; context: string }>;
 } {
   const lowerText = text.toLowerCase();
   
-  const locationPatterns = [
-    /(?:in|at|to|inside|within|through)\s+(?:the\s+)?([a-z]+(?:\s+[a-z]+)?)/gi,
-    /(?:house|home|building|room|forest|ocean|beach|city|street|mountain|cave|garden|office|school|hospital|church|castle|planet|space|base camp|camp)/gi
-  ];
-  
-  const peoplePatterns = [
-    /(?:my\s+)?(mother|father|mum|dad|mom|brother|sister|friend|grandma|grandfather|grandmother|grandpa|wife|husband|partner|boss|teacher|stranger|child|baby)/gi,
-  ];
-  
-  const objectPatterns = [
-    /(?:a\s+|the\s+)?(door|key|mirror|book|phone|car|boat|ship|wormhole|portal|light|shadow|water|fire|sword|gun|animal|dog|cat|bird)/gi,
-  ];
-  
-  const actionPatterns = [
-    /(flying|falling|running|swimming|climbing|searching|hiding|fighting|exploring|discovering|escaping)/gi,
-  ];
-  
-  const locations: Set<string> = new Set();
-  const people: Set<string> = new Set();
-  const objects: Set<string> = new Set();
-  const actions: Set<string> = new Set();
-  
-  locationPatterns.forEach(pattern => {
-    let match;
-    while ((match = pattern.exec(lowerText)) !== null) {
-      const loc = match[1] || match[0];
-      if (loc && loc.length > 2) locations.add(loc.trim());
-    }
+  // Find locations - match whole words only
+  const locations = KNOWN_LOCATIONS.filter(loc => {
+    const regex = new RegExp(`\\b${loc.replace(/\s+/g, '\\s+')}\\b`, 'i');
+    return regex.test(lowerText);
   });
   
-  peoplePatterns.forEach(pattern => {
-    let match;
-    while ((match = pattern.exec(lowerText)) !== null) {
-      people.add(match[1] || match[0]);
-    }
+  // Find people - match whole words only
+  const people = KNOWN_PEOPLE.filter(person => {
+    const regex = new RegExp(`\\b${person}\\b`, 'i');
+    return regex.test(lowerText);
   });
   
-  objectPatterns.forEach(pattern => {
-    let match;
-    while ((match = pattern.exec(lowerText)) !== null) {
-      objects.add(match[1] || match[0]);
-    }
+  // Find objects - match whole words only
+  const objects = KNOWN_OBJECTS.filter(obj => {
+    const regex = new RegExp(`\\b${obj}\\b`, 'i');
+    return regex.test(lowerText);
   });
   
-  actionPatterns.forEach(pattern => {
-    let match;
-    while ((match = pattern.exec(lowerText)) !== null) {
-      actions.add(match[1] || match[0]);
-    }
-  });
+  // Find actions with context
+  const actions = KNOWN_ACTIONS.filter(action => {
+    const regex = new RegExp(`\\b${action.verb}\\b`, 'i');
+    return regex.test(lowerText);
+  }).map(a => ({ present: a.present, context: a.context }));
+  
+  // Deduplicate actions by present tense
+  const uniqueActions = actions.filter((action, index, self) =>
+    index === self.findIndex(a => a.present === action.present)
+  );
   
   return {
-    locations: Array.from(locations).slice(0, 3),
-    people: Array.from(people).slice(0, 3),
-    objects: Array.from(objects).slice(0, 3),
-    actions: Array.from(actions).slice(0, 3),
+    locations: locations.slice(0, 3),
+    people: people.slice(0, 3),
+    objects: objects.slice(0, 3),
+    actions: uniqueActions.slice(0, 3),
   };
 }
 
@@ -233,39 +283,44 @@ function generatePrimingContent(
   const whisperIndex = Math.abs((latestDream.id.charCodeAt(0) || 0) % WHISPERS.length);
   const whisper = WHISPERS[whisperIndex];
   
-  // Generate tonight's personalized prompt
+  // Generate tonight's personalized prompt based on dream content
   let tonightPrompt = "";
   
-  // Priority 1: Recurring location from linked dreams
+  // Priority 1: Recurring location from linked dreams (strongest signal)
   if (recurringLocations.size > 0) {
     const location = Array.from(recurringLocations)[0];
-    tonightPrompt = `Tonight, if you return to the ${location}... explore what's changed`;
+    tonightPrompt = `Tonight, if you return to the ${location}... notice what's different`;
   }
   // Priority 2: Recurring person from linked dreams
   else if (recurringPeople.size > 0) {
     const person = Array.from(recurringPeople)[0];
-    tonightPrompt = TONIGHT_TEMPLATES.person.replace("{person}", person);
+    tonightPrompt = `Tonight, if your ${person} appears... ask what they're trying to tell you`;
   }
   // Priority 3: Key location from latest dream
   else if (elements.locations.length > 0) {
     const location = elements.locations[0];
     if (hasLinkedDreams) {
-      tonightPrompt = `Tonight, if you return to ${location}... go further than before`;
+      tonightPrompt = `Tonight, if you find yourself in the ${location} again... explore beyond where you've been`;
     } else {
-      tonightPrompt = `Tonight, if ${location} appears... stay a little longer`;
+      tonightPrompt = `Tonight, if the ${location} appears... take your time to look around`;
     }
   }
-  // Priority 4: Key action from latest dream
+  // Priority 4: Key action from latest dream (now using proper object structure)
   else if (elements.actions.length > 0) {
     const action = elements.actions[0];
-    tonightPrompt = `Tonight, if you find yourself ${action}... notice where it takes you`;
+    tonightPrompt = `Tonight, if you find yourself ${action.present}... let it carry you somewhere new`;
   }
-  // Priority 5: Based on title
+  // Priority 5: Key object from latest dream
+  else if (elements.objects.length > 0) {
+    const object = elements.objects[0];
+    tonightPrompt = `Tonight, if you see the ${object} again... look at it more closely`;
+  }
+  // Priority 6: Based on dream title as fallback
   else {
-    const shortTitle = latestDream.title.length > 25 
-      ? latestDream.title.slice(0, 25) + "..." 
+    const shortTitle = latestDream.title.length > 30 
+      ? latestDream.title.slice(0, 30).trim() + "..." 
       : latestDream.title;
-    tonightPrompt = `Tonight's seed: Continue the story of "${shortTitle}"`;
+    tonightPrompt = `Tonight: See if "${shortTitle}" continues`;
   }
   
   return {
