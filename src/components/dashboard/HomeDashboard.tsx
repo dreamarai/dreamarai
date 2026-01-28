@@ -28,33 +28,34 @@ interface EmotionStreak {
   trend: "up" | "down" | "stable";
 }
 
+// Updated emotion labels to match the emotion slider (Nightmare, Intense, Neutral, Peaceful, Joyful)
 const emotionConfig = {
-  happy: { emoji: "😊", color: "text-green-400", bg: "bg-green-500/20", border: "border-green-500/30", label: "Happy", filter: "happy" },
-  calm: { emoji: "😌", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Calm", filter: "calm" },
-  neutral: { emoji: "😐", color: "text-gray-400", bg: "bg-gray-500/20", border: "border-gray-500/30", label: "Neutral", filter: "neutral" },
-  sad: { emoji: "😢", color: "text-indigo-400", bg: "bg-indigo-500/20", border: "border-indigo-500/30", label: "Sad", filter: "sad" },
-  scary: { emoji: "😱", color: "text-red-400", bg: "bg-red-500/20", border: "border-red-500/30", label: "Scary", filter: "scary" },
+  joyful: { emoji: "😊", color: "text-green-400", bg: "bg-green-500/20", border: "border-green-500/30", label: "Joyful", filter: "Joyful" },
+  peaceful: { emoji: "😌", color: "text-blue-400", bg: "bg-blue-500/20", border: "border-blue-500/30", label: "Peaceful", filter: "Peaceful" },
+  neutral: { emoji: "😐", color: "text-gray-400", bg: "bg-gray-500/20", border: "border-gray-500/30", label: "Neutral", filter: "Neutral" },
+  intense: { emoji: "😰", color: "text-orange-400", bg: "bg-orange-500/20", border: "border-orange-500/30", label: "Intense", filter: "Intense" },
+  nightmare: { emoji: "😨", color: "text-red-400", bg: "bg-red-500/20", border: "border-red-500/30", label: "Nightmare", filter: "Nightmare" },
 };
 
 const emotionToEmoji = (emotion: string | null): string => {
   if (!emotion) return "💭";
   const lower = emotion.toLowerCase();
-  if (lower.includes("happy") || lower.includes("joy")) return "😊";
-  if (lower.includes("sad") || lower.includes("melancholy")) return "😢";
-  if (lower.includes("scary") || lower.includes("fear") || lower.includes("nightmare")) return "😱";
-  if (lower.includes("calm") || lower.includes("peaceful")) return "😌";
-  if (lower.includes("excited") || lower.includes("wild")) return "🤯";
+  if (lower.includes("joyful") || lower.includes("happy") || lower.includes("joy")) return "😊";
+  if (lower.includes("intense") || lower.includes("sad") || lower.includes("melancholy")) return "😰";
+  if (lower.includes("nightmare") || lower.includes("scary") || lower.includes("fear")) return "😨";
+  if (lower.includes("peaceful") || lower.includes("calm")) return "😌";
+  if (lower.includes("neutral")) return "😐";
   return "😴";
 };
 
 const getEmotionCategory = (emotion: string | null): string | null => {
   if (!emotion) return null;
   const lower = emotion.toLowerCase();
-  if (lower.includes("scary") || lower.includes("fear") || lower.includes("nightmare")) return "scary";
-  if (lower.includes("sad") || lower.includes("melancholy")) return "sad";
+  if (lower.includes("nightmare") || lower.includes("scary") || lower.includes("fear")) return "nightmare";
+  if (lower.includes("intense") || lower.includes("sad") || lower.includes("melancholy")) return "intense";
   if (lower.includes("neutral") || lower.includes("mixed") || lower.includes("uncertain")) return "neutral";
-  if (lower.includes("calm") || lower.includes("peaceful")) return "calm";
-  if (lower.includes("happy") || lower.includes("joy") || lower.includes("excited")) return "happy";
+  if (lower.includes("peaceful") || lower.includes("calm")) return "peaceful";
+  if (lower.includes("joyful") || lower.includes("happy") || lower.includes("joy") || lower.includes("excited")) return "joyful";
   return null;
 };
 
@@ -70,17 +71,17 @@ const sleepTips = [
 ];
 
 const emotionInsights: Record<string, string[]> = {
-  sad: [
+  intense: [
     "Elevated stress hormones may affect dream content",
     "Irregular sleep timing can influence emotional processing",
-    "REM fragmentation often correlates with melancholic dreams",
+    "REM fragmentation often correlates with intense dreams",
   ],
-  scary: [
+  nightmare: [
     "Anxiety spikes can trigger vivid nightmares",
     "Sleep deprivation affects fear processing during REM",
-    "Overstimulation before bed may increase scary dreams",
+    "Overstimulation before bed may increase nightmare frequency",
   ],
-  happy: [
+  joyful: [
     "Positive dreams often follow good sleep quality",
     "Regular sleep patterns support joyful dream content",
     "Low stress levels correlate with pleasant dreams",
@@ -116,8 +117,8 @@ export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
           .order("created_at", { ascending: false })
       ]);
 
-      // Process emotion counts
-      const counts: Record<string, number> = { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
+      // Process emotion counts with new labels
+      const counts: Record<string, number> = { nightmare: 0, intense: 0, neutral: 0, peaceful: 0, joyful: 0 };
       if (allDreamsResult.data) {
         allDreamsResult.data.forEach((dream) => {
           const category = getEmotionCategory(dream.emotion);
@@ -137,18 +138,18 @@ export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
   });
 
   const dreams = dashboardData?.dreams || [];
-  const emotionCounts = dashboardData?.emotionCounts || { scary: 0, sad: 0, neutral: 0, calm: 0, happy: 0 };
+  const emotionCounts = dashboardData?.emotionCounts || { nightmare: 0, intense: 0, neutral: 0, peaceful: 0, joyful: 0 };
 
   const getDominantEmotion = (dayDreams: Dream[]): string | null => {
     if (dayDreams.length === 0) return null;
     
     for (const dream of dayDreams) {
       const emotion = dream.emotion?.toLowerCase() || "";
-      if (emotion.includes("scary") || emotion.includes("fear") || emotion.includes("nightmare")) return "scary";
-      if (emotion.includes("sad") || emotion.includes("melancholy")) return "sad";
+      if (emotion.includes("nightmare") || emotion.includes("scary") || emotion.includes("fear")) return "nightmare";
+      if (emotion.includes("intense") || emotion.includes("sad") || emotion.includes("melancholy")) return "intense";
       if (emotion.includes("neutral") || emotion.includes("mixed") || emotion.includes("uncertain")) return "neutral";
-      if (emotion.includes("calm") || emotion.includes("peaceful")) return "calm";
-      if (emotion.includes("happy") || emotion.includes("joy") || emotion.includes("excited")) return "happy";
+      if (emotion.includes("peaceful") || emotion.includes("calm")) return "peaceful";
+      if (emotion.includes("joyful") || emotion.includes("happy") || emotion.includes("joy") || emotion.includes("excited")) return "joyful";
     }
     return null;
   };
@@ -156,11 +157,11 @@ export const HomeDashboard = ({ subscriptionTier }: HomeDashboardProps) => {
   // Calculate streaks from dreams data
   const streaks = useMemo(() => {
     const emotionDays: Record<string, number[]> = {
-      scary: [],
-      sad: [],
+      nightmare: [],
+      intense: [],
       neutral: [],
-      calm: [],
-      happy: [],
+      peaceful: [],
+      joyful: [],
     };
 
     const last14Days = Array.from({ length: 14 }, (_, i) => subDays(new Date(), i));
