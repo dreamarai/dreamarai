@@ -462,18 +462,18 @@ const Dreamflix = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate("/")}
-                className="text-white/70 hover:text-white hover:bg-white/10 gap-1"
+                className="text-white/70 hover:text-white hover:bg-white/10 gap-1 min-w-[70px]"
               >
                 <ChevronLeft className="h-5 w-5" />
                 Back
               </Button>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 absolute left-1/2 transform -translate-x-1/2">
                 <Film className="h-8 w-8 text-primary" />
                 <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">
                   DreamFlix
                 </h1>
               </div>
-              <div className="w-10" /> {/* Spacer for centering */}
+              <div className="w-[70px]" /> {/* Spacer for centering */}
             </div>
           </div>
         </header>
