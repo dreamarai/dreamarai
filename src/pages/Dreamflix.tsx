@@ -660,28 +660,6 @@ const Dreamflix = () => {
               </section>
             )}
 
-            {/* Lucid Dream Tips */}
-            <section>
-              <Card className="bg-gradient-to-r from-primary/20 to-accent/20 border-primary/30 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="p-3 rounded-full bg-primary/30">
-                    <Sparkles className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-1">Lucid Dream Assessment</h3>
-                    <p className="text-sm text-white/70 mb-3">
-                      Based on your recurring patterns, here's your tip for tonight:
-                    </p>
-                    <p className="text-sm text-white/90 italic">
-                      {worlds.length > 0 
-                        ? `Your dreams often feature "${worlds[0].name}" settings. Look for inconsistencies in these environments to become lucid.`
-                        : "Keep a dream journal and look for patterns. Recurring elements are your gateway to lucidity."}
-                    </p>
-                  </div>
-                </div>
-              </Card>
-            </section>
-
             {/* Infinite Scroll Trigger */}
             <div 
               ref={loadMoreRef}
