@@ -53,8 +53,8 @@ export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: Story
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Dream Series Timeline</h2>
-        <p className="text-white/60 text-sm">{storyArcs.length} story arcs detected</p>
+        <h2 className="text-2xl font-bold">Dream Series</h2>
+        <p className="text-white/60 text-sm">{storyArcs.length} series detected</p>
       </div>
 
       {storyArcs.map((arc, arcIndex) => (
@@ -78,18 +78,18 @@ export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: Story
                 </div>
               </button>
               <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedArcForVideo(arc);
-                  }}
-                >
-                  <Film className="h-4 w-4" />
-                  <span className="hidden sm:inline">Create Trailer</span>
-                </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedArcForVideo(arc);
+                    }}
+                  >
+                    <Film className="h-4 w-4" />
+                    <span className="hidden sm:inline">Create Dream Reel</span>
+                  </Button>
                 <button
                   onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
                   className="p-2 hover:bg-white/10 rounded-lg transition-colors"

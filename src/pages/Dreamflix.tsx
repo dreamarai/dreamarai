@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Play, Sparkles, Clock, Users, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus, ScanFace } from "lucide-react";
+import { ArrowLeft, Play, Sparkles, Clock, Globe, Film, ChevronRight, Crown, Loader2, Wand2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,7 +10,7 @@ import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { useToast } from "@/hooks/use-toast";
 import { ContinueWatching } from "@/components/dreamflix/ContinueWatching";
 import { StoryArcTimeline } from "@/components/dreamflix/StoryArcTimeline";
-import { RecurringCharacters } from "@/components/dreamflix/RecurringCharacters";
+
 import { RecurringWorlds } from "@/components/dreamflix/RecurringWorlds";
 import { WatchRecap } from "@/components/dreamflix/WatchRecap";
 import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
@@ -512,11 +512,8 @@ const Dreamflix = () => {
             <TabsTrigger value="hub" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Hub
             </TabsTrigger>
-            <TabsTrigger value="timeline" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
-              Timeline
-            </TabsTrigger>
-            <TabsTrigger value="characters" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
-              Characters
+            <TabsTrigger value="series" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
+              Series
             </TabsTrigger>
             <TabsTrigger value="worlds" className="data-[state=active]:bg-primary/20 data-[state=active]:text-white text-sm px-3 py-1.5">
               Worlds
@@ -525,7 +522,16 @@ const Dreamflix = () => {
 
           {/* Hub Content */}
           <TabsContent value="hub" className="mt-6 space-y-10 pb-20">
-            {/* Weekly Dream Timeline */}
+            {/* Continue Watching - Always Present */}
+            <ContinueWatching 
+              dreams={dreams}
+              weeklyRecaps={weeklyRecaps}
+              onWatch={(dream) => setSelectedRecap(dream)}
+              onWatchWeeklyRecap={(recap) => setSelectedWeeklyRecap(recap)}
+              onGenerate={() => setShowGenerateModal(true)}
+            />
+
+            {/* Weekly Highlight Reel */}
             <WeeklyDreamTimeline
               dreams={dreams}
               weeklyRecaps={weeklyRecaps}
@@ -536,25 +542,16 @@ const Dreamflix = () => {
               weeksToShow={12}
             />
 
-            {/* Continue Watching */}
-            <ContinueWatching 
-              dreams={dreams}
-              weeklyRecaps={weeklyRecaps}
-              onWatch={(dream) => setSelectedRecap(dream)}
-              onWatchWeeklyRecap={(recap) => setSelectedWeeklyRecap(recap)}
-              onGenerate={() => setShowGenerateModal(true)}
-            />
-
-            {/* Story Arcs Preview */}
+            {/* Series Preview */}
             {storyArcs.length > 0 && (
               <section>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-xl font-semibold">Your Story Arcs</h2>
+                  <h2 className="text-xl font-semibold">Series</h2>
                   <Button 
                     variant="ghost" 
                     size="sm" 
                     className="text-white/60 hover:text-white"
-                    onClick={() => setActiveTab("timeline")}
+                    onClick={() => setActiveTab("series")}
                   >
                     View All <ChevronRight className="h-4 w-4 ml-1" />
                   </Button>
@@ -609,7 +606,7 @@ const Dreamflix = () => {
                             }}
                           >
                             <Film className="h-4 w-4" />
-                            Create Trailer
+                            Create Dream Reel
                           </Button>
                         </div>
                       </Card>
@@ -622,84 +619,44 @@ const Dreamflix = () => {
             {/* AI Pattern Insights */}
             <AIPatternInsights dreams={dreams} />
 
-            {/* Recurring Elements Preview */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {characters.length > 0 && (
-                <section>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-primary" />
-                      <h2 className="text-lg font-semibold">Recurring Characters</h2>
-                    </div>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="text-white/60 hover:text-white text-xs"
-                      onClick={() => setActiveTab("characters")}
-                    >
-                      View All
-                    </Button>
+            {/* Recurring Worlds Preview */}
+            {worlds.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-5 w-5 text-accent" />
+                    <h2 className="text-lg font-semibold">Recurring Worlds</h2>
                   </div>
-                  <HorizontalScroll gap="gap-3" className="pb-2">
-                    {characters.slice(0, 6).map((char) => (
-                      <div 
-                        key={char.name}
-                        className="flex-shrink-0 text-center cursor-pointer"
-                        onClick={() => setActiveTab("characters")}
-                      >
-                        <div className="w-16 h-16 rounded-full bg-white/10 border border-white/20 overflow-hidden mb-2">
-                          {char.thumbnail ? (
-                            <img src={char.thumbnail} alt={char.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-2xl">👤</div>
-                          )}
-                        </div>
-                        <p className="text-xs text-white/80">{char.name}</p>
-                        <p className="text-xs text-white/40">{char.count}x</p>
-                      </div>
-                    ))}
-                  </HorizontalScroll>
-                </section>
-              )}
-
-              {worlds.length > 0 && (
-                <section>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <Globe className="h-5 w-5 text-accent" />
-                      <h2 className="text-lg font-semibold">Recurring Worlds</h2>
-                    </div>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="text-white/60 hover:text-white text-xs"
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="text-white/60 hover:text-white text-xs"
+                    onClick={() => setActiveTab("worlds")}
+                  >
+                    View All
+                  </Button>
+                </div>
+                <HorizontalScroll gap="gap-3" className="pb-2">
+                  {worlds.slice(0, 6).map((world) => (
+                    <div 
+                      key={world.name}
+                      className="flex-shrink-0 text-center cursor-pointer"
                       onClick={() => setActiveTab("worlds")}
                     >
-                      View All
-                    </Button>
-                  </div>
-                  <HorizontalScroll gap="gap-3" className="pb-2">
-                    {worlds.slice(0, 6).map((world) => (
-                      <div 
-                        key={world.name}
-                        className="flex-shrink-0 text-center cursor-pointer"
-                        onClick={() => setActiveTab("worlds")}
-                      >
-                        <div className="w-16 h-16 rounded-lg bg-white/10 border border-white/20 overflow-hidden mb-2">
-                          {world.thumbnail ? (
-                            <img src={world.thumbnail} alt={world.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-2xl">🌍</div>
-                          )}
-                        </div>
-                        <p className="text-xs text-white/80">{world.name}</p>
-                        <p className="text-xs text-white/40">{world.count}x</p>
+                      <div className="w-16 h-16 rounded-lg bg-white/10 border border-white/20 overflow-hidden mb-2">
+                        {world.thumbnail ? (
+                          <img src={world.thumbnail} alt={world.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-2xl">🌍</div>
+                        )}
                       </div>
-                    ))}
-                  </HorizontalScroll>
-                </section>
-              )}
-            </div>
+                      <p className="text-xs text-white/80">{world.name}</p>
+                      <p className="text-xs text-white/40">{world.count}x</p>
+                    </div>
+                  ))}
+                </HorizontalScroll>
+              </section>
+            )}
 
             {/* Lucid Dream Tips */}
             <section>
@@ -714,11 +671,9 @@ const Dreamflix = () => {
                       Based on your recurring patterns, here's your tip for tonight:
                     </p>
                     <p className="text-sm text-white/90 italic">
-                      {characters.length > 0 
-                        ? `Watch for "${characters[0].name}" in your dreams - they appear frequently. Use them as a reality check trigger.`
-                        : worlds.length > 0 
-                          ? `Your dreams often feature "${worlds[0].name}" settings. Look for inconsistencies in these environments to become lucid.`
-                          : "Keep a dream journal and look for patterns. Recurring elements are your gateway to lucidity."}
+                      {worlds.length > 0 
+                        ? `Your dreams often feature "${worlds[0].name}" settings. Look for inconsistencies in these environments to become lucid.`
+                        : "Keep a dream journal and look for patterns. Recurring elements are your gateway to lucidity."}
                     </p>
                   </div>
                 </div>
@@ -742,39 +697,9 @@ const Dreamflix = () => {
             </div>
           </TabsContent>
 
-          {/* Timeline Content */}
-          <TabsContent value="timeline" className="mt-6 pb-20">
+          {/* Series Content */}
+          <TabsContent value="series" className="mt-6 pb-20">
             <StoryArcTimeline storyArcs={storyArcs} dreams={dreams} userTier={subscriptionTier} />
-          </TabsContent>
-
-          {/* Characters Content */}
-          <TabsContent value="characters" className="mt-6 pb-20">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-xl font-semibold">Recurring Characters</h2>
-                <p className="text-sm text-white/60">Based on dreams marked as having your face inserted.</p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleScanFaceDreams}
-                disabled={scanningFaces}
-                className="border-primary/30 text-primary hover:bg-primary/10 gap-2"
-              >
-                {scanningFaces ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Scanning…
-                  </>
-                ) : (
-                  <>
-                    <ScanFace className="h-4 w-4" />
-                    Scan past dreams
-                  </>
-                )}
-              </Button>
-            </div>
-            <RecurringCharacters characters={characters} />
           </TabsContent>
 
           {/* Worlds Content */}
