@@ -89,7 +89,7 @@ export const WeeklyDreamTimeline = ({
     if (selectedDreams.size < 2) {
       toast({
         title: "Select at least 2 dreams",
-        description: "Choose 2 or more dreams to stitch together.",
+        description: "Choose 2 or more dreams to create a dream reel.",
         variant: "destructive",
       });
       return;
@@ -133,7 +133,7 @@ export const WeeklyDreamTimeline = ({
 
           toast({
             title: "Using free video credit",
-            description: `Stitching ${dreamIds.length} dreams together...`,
+            description: `Creating dream reel from ${dreamIds.length} dreams...`,
           });
         } else {
           const priceId = isUltra ? STRIPE_PRICES.VIDEO_ULTRA : STRIPE_PRICES.VIDEO_FREE;
@@ -154,23 +154,23 @@ export const WeeklyDreamTimeline = ({
         body: {
           userId: user.id,
           dreamIds,
-          arcName: `Dream Stitch`,
-          duration: 10,
-        },
-      });
+        arcName: `Dream Reel`,
+        duration: 10,
+      },
+    });
 
       if (error) throw error;
 
       toast({
-        title: "Video created! 🎬",
-        description: "Your stitched dream video is ready.",
+        title: "Dream Reel created! 🎬",
+        description: "Your dream reel is ready.",
       });
 
       cancelSelection();
     } catch (error) {
-      console.error("Stitch error:", error);
+      console.error("Dream reel error:", error);
       toast({
-        title: "Failed to create video",
+        title: "Failed to create dream reel",
         description: "Please try again.",
         variant: "destructive",
       });
@@ -303,7 +303,7 @@ export const WeeklyDreamTimeline = ({
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold flex items-center gap-2">
           <Film className="h-5 w-5 text-primary" />
-          Weekly Dream Timeline
+          Weekly Highlight Reel
         </h2>
         <div className="flex items-center gap-2 text-sm text-white/50">
           {selectingWeek && (
@@ -331,7 +331,7 @@ export const WeeklyDreamTimeline = ({
                 ) : (
                   <>
                     <Film className="h-3 w-3" />
-                    Stitch
+                    Create Dream Reel
                   </>
                 )}
               </Button>

@@ -51,7 +51,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
     if (dreamsWithImages.length === 0) {
       toast({
         title: "No images available",
-        description: "At least one dream in this arc needs an image to create a video trailer.",
+        description: "At least one dream in this series needs an image to create a dream reel.",
         variant: "destructive",
       });
       return;
@@ -86,7 +86,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
 
           toast({
             title: "Using free video credit",
-            description: "Generating your story arc trailer...",
+            description: "Generating your dream reel...",
           });
 
           setIsPurchasing(false);
@@ -161,15 +161,15 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
         });
 
         toast({
-          title: "Trailer ready! 🎬",
-          description: "Your story arc trailer has been generated.",
+          title: "Dream Reel ready! 🎬",
+          description: "Your dream reel has been generated.",
         });
       }
     } catch (error) {
       console.error("Generation error:", error);
       toast({
         title: "Generation failed",
-        description: "Unable to generate trailer. Please try again.",
+        description: "Unable to generate dream reel. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -186,7 +186,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${arc.name.toLowerCase().replace(/\s+/g, "-")}-trailer.mp4`;
+      a.download = `${arc.name.toLowerCase().replace(/\s+/g, "-")}-dream-reel.mp4`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -194,7 +194,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
 
       toast({
         title: "Download started",
-        description: "Your trailer is downloading.",
+        description: "Your dream reel is downloading.",
       });
     } catch (error) {
       toast({
@@ -227,7 +227,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
               <Film className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">Create Story Arc Trailer</h2>
+              <h2 className="text-xl font-bold">Create Dream Reel</h2>
               <p className="text-sm text-white/60">{arc.name}</p>
             </div>
           </div>
@@ -275,7 +275,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
 
               {/* What you get */}
               <Card className="bg-white/5 border-white/10 p-4">
-                <h4 className="font-medium mb-2">Your Trailer Includes:</h4>
+                <h4 className="font-medium mb-2">Your Dream Reel Includes:</h4>
                 <ul className="space-y-2 text-sm text-white/70">
                   <li className="flex items-center gap-2">
                     <div className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -287,7 +287,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
                   </li>
                   <li className="flex items-center gap-2">
                     <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Movie-trailer style editing
+                    Cinematic style editing
                   </li>
                   <li className="flex items-center gap-2">
                     <div className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -319,12 +319,12 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
                 ) : isGenerating ? (
                   <>
                     <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                    Generating trailer...
+                    Generating dream reel...
                   </>
                 ) : (
                   <>
                     <Film className="h-5 w-5 mr-2" />
-                    Create Trailer — £{price.toFixed(2)}
+                    Create Dream Reel — £{price.toFixed(2)}
                   </>
                 )}
               </Button>
@@ -404,7 +404,7 @@ export const StoryArcVideoModal = ({ arc, userTier, onClose }: StoryArcVideoModa
                   className="flex-1 bg-primary hover:bg-primary/90"
                 >
                   <Download className="h-4 w-4 mr-2" />
-                  Download Trailer
+                  Download Dream Reel
                 </Button>
                 <Button
                   onClick={onClose}
