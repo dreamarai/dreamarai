@@ -78,48 +78,34 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const isSearching = !!search.trim();
-
       let query = supabase
         .from("dreams")
         .select("id, title, description, ai_image_url, ai_video_url, tags, emotion, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
-        // When searching, fetch a larger slice and filter client-side to include tags.
-        // This avoids infinite-scroll loops when results are sparse.
-        .range(
-          isSearching ? 0 : pageNum * PAGE_SIZE,
-          isSearching ? 199 : (pageNum + 1) * PAGE_SIZE - 1
-        );
 
-      // Smart search: search title & description server-side
-      if (isSearching) {
-        query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
+        .range(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE - 1);
+
+      // Smart search: title/description substring + exact tag matches (tokenized)
+      const q = search.trim();
+      if (q) {
+        const tokens = q.split(/\s+/).filter(Boolean).slice(0, 5);
+        const tagClauses = tokens.map((t) => `tags.cs.{${t}}`).join(",");
+        const base = `title.ilike.%${q}%,description.ilike.%${q}%`;
+        query = query.or(tagClauses ? `${base},${tagClauses}` : base);
       }
 
       const { data, error } = await query;
 
       if (error) throw error;
 
-      // Also filter by tags client-side (arrays are limited server-side)
-      let filteredData = data || [];
-      if (isSearching) {
-        const searchLower = search.toLowerCase();
-        filteredData = filteredData.filter(dream => 
-          dream.title?.toLowerCase().includes(searchLower) ||
-          dream.description?.toLowerCase().includes(searchLower) ||
-          dream.tags?.some(tag => tag.toLowerCase().includes(searchLower))
-        );
-      }
-
       if (reset) {
-        setDreams(filteredData);
+        setDreams(data || []);
       } else {
-        setDreams(prev => [...prev, ...filteredData]);
+        setDreams(prev => [...prev, ...(data || [])]);
       }
       
-      // Only allow infinite scroll when not searching; searching fetches a larger slice.
-      setHasMore(!isSearching && (data?.length || 0) === PAGE_SIZE);
+      setHasMore((data?.length || 0) === PAGE_SIZE);
     } catch (error) {
       console.error("Error fetching dreams:", error);
       toast({
@@ -147,10 +133,8 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
   useEffect(() => {
     if (observerRef.current) observerRef.current.disconnect();
 
-    // Disable infinite scroll while searching to avoid repeated loads/freeze.
-    if (searchQuery.trim()) {
-      return;
-    }
+    const rootEl = scrollContainerRef.current;
+    if (!rootEl) return;
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
@@ -162,7 +146,9 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
           });
         }
       },
-      { threshold: 0.1 }
+      // IMPORTANT: Observe within the scroll container, not the viewport.
+      // Otherwise the sentinel is "always visible" when results are short, causing request loops/freezes.
+      { threshold: 0.1, root: rootEl }
     );
 
     if (loadMoreRef.current) {
@@ -340,7 +326,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
         initial={{ scale: 0.9, opacity: 0, y: 20 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="relative w-full max-w-2xl bg-gradient-to-b from-gray-900 to-black border border-white/10 rounded-2xl overflow-hidden my-8 max-h-[90vh] flex flex-col"
+        className="relative w-full max-w-2xl bg-gradient-to-b from-gray-900 to-black border border-white/10 rounded-2xl overflow-hidden my-4 max-h-[94vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -435,13 +421,13 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
           </div>
 
           {/* Dream Selection - Scrollable - Show 3-4 dreams at a time */}
-          <div className="flex-1 min-h-0 overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
             <label className="text-sm text-white/70 mb-2 block">
               {searchQuery ? `Search Results` : `All Dreams`}
             </label>
             <div 
               ref={scrollContainerRef}
-              className="h-full overflow-y-auto space-y-2 pr-2 pb-24 touch-pan-y overscroll-contain"
+              className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-2 pb-24 touch-pan-y overscroll-contain"
               style={{ WebkitOverflowScrolling: "touch" }}
             >
               {dreams.map((dream) => (
