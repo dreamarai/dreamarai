@@ -465,125 +465,152 @@ const Dreams = () => {
               </h2>
               <HorizontalScroll className="pb-2">
                 <div className="flex gap-3">
-                  {/* Completed Episodes (Story Arcs) - First */}
-                  {completedEpisodes.map((episode) => (
-                    <motion.div
-                      key={episode.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex-shrink-0 w-40 cursor-pointer group"
-                      onClick={() => setSelectedEpisode(episode)}
-                    >
-                      <Card className="bg-gradient-to-br from-accent/20 to-primary/20 border-accent/30 overflow-hidden hover:border-accent/50 transition-colors">
-                        <div className="relative aspect-video">
-                          {episode.thumbnail_url ? (
-                            <img 
-                              src={episode.thumbnail_url} 
-                              alt={episode.arc_name || "Episode"}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-accent/20 to-primary/20 flex items-center justify-center">
-                              <Film className="h-8 w-8 text-accent/50" />
+                  {/* All videos sorted chronologically - newest first */}
+                  {(() => {
+                    // Combine all video items with a type discriminator
+                    type VideoItem = 
+                      | { type: 'episode'; data: CompletedEpisode; created_at: string }
+                      | { type: 'recap'; data: WeeklyRecap; created_at: string }
+                      | { type: 'dream'; data: Dream; created_at: string };
+                    
+                    const allItems: VideoItem[] = [
+                      ...completedEpisodes.map(e => ({ type: 'episode' as const, data: e, created_at: e.created_at })),
+                      ...weeklyRecaps.map(r => ({ type: 'recap' as const, data: r, created_at: r.created_at })),
+                      ...dreamsWithVideos.map(d => ({ type: 'dream' as const, data: d, created_at: d.created_at })),
+                    ];
+                    
+                    // Sort by created_at descending (newest first)
+                    allItems.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+                    
+                    return allItems.map((item) => {
+                      if (item.type === 'episode') {
+                        const episode = item.data;
+                        return (
+                          <motion.div
+                            key={`episode-${episode.id}`}
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="flex-shrink-0 w-40 cursor-pointer group"
+                            onClick={() => setSelectedEpisode(episode)}
+                          >
+                            <Card className="bg-gradient-to-br from-accent/20 to-primary/20 border-accent/30 overflow-hidden hover:border-accent/50 transition-colors">
+                              <div className="relative aspect-video">
+                                {episode.thumbnail_url ? (
+                                  <img 
+                                    src={episode.thumbnail_url} 
+                                    alt={episode.arc_name || "Episode"}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-br from-accent/20 to-primary/20 flex items-center justify-center">
+                                    <Film className="h-8 w-8 text-accent/50" />
+                                  </div>
+                                )}
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                  <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                                    <Play className="h-4 w-4 text-white fill-white" />
+                                  </div>
+                                </div>
+                                <div className="absolute top-1 left-1 bg-accent/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                                  Episode
+                                </div>
+                              </div>
+                              <div className="p-2">
+                                <h4 className="font-medium text-xs truncate">{episode.arc_name || "Dream Episode"}</h4>
+                                <p className="text-[10px] text-muted-foreground">{format(new Date(episode.created_at), "MMM d, yyyy")}</p>
+                              </div>
+                            </Card>
+                          </motion.div>
+                        );
+                      }
+                      
+                      if (item.type === 'recap') {
+                        const recap = item.data;
+                        return (
+                          <motion.div
+                            key={`recap-${recap.id}`}
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="flex-shrink-0 w-40 cursor-pointer group"
+                            onClick={() => setSelectedRecap(recap)}
+                          >
+                            <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
+                              <div className="relative aspect-video">
+                                {recap.thumbnail_url ? (
+                                  <img 
+                                    src={recap.thumbnail_url} 
+                                    alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                                    <Film className="h-8 w-8 text-primary/50" />
+                                  </div>
+                                )}
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                  <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                                    <Play className="h-4 w-4 text-white fill-white" />
+                                  </div>
+                                </div>
+                                <div className="absolute top-1 left-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                                  Recap
+                                </div>
+                              </div>
+                              <div className="p-2">
+                                <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                                <p className="text-[10px] text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
+                              </div>
+                            </Card>
+                          </motion.div>
+                        );
+                      }
+                      
+                      // type === 'dream'
+                      const dream = item.data;
+                      return (
+                        <motion.div
+                          key={`dream-${dream.id}`}
+                          initial={{ opacity: 0, scale: 0.95 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          className="flex-shrink-0 w-40 cursor-pointer group"
+                          onClick={() => navigate(`/dream/${dream.id}`)}
+                        >
+                          <Card className="bg-white/5 border-white/10 overflow-hidden hover:border-primary/50 transition-colors">
+                            <div className="relative aspect-video">
+                              {dream.ai_image_url ? (
+                                <img 
+                                  src={dream.ai_image_url} 
+                                  alt={dream.title}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                                  <span className="text-2xl">🌙</span>
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                                  <Play className="h-4 w-4 text-white fill-white" />
+                                </div>
+                              </div>
+                              <div className="absolute top-1 right-1 bg-accent/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                                Video
+                              </div>
+                              {dream.has_watermark && (
+                                <div className="absolute bottom-1 right-1 bg-black/60 px-1 py-0.5 rounded text-[8px] text-white/60">
+                                  Free
+                                </div>
+                              )}
                             </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
-                              <Play className="h-4 w-4 text-white fill-white" />
+                            <div className="p-2">
+                              <h4 className="font-medium text-xs truncate">{dream.title}</h4>
+                              <p className="text-[10px] text-muted-foreground">{format(new Date(dream.created_at), "MMM d, yyyy")}</p>
                             </div>
-                          </div>
-                          <div className="absolute top-1 left-1 bg-accent/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
-                            Episode
-                          </div>
-                        </div>
-                        <div className="p-2">
-                          <h4 className="font-medium text-xs truncate">{episode.arc_name || "Dream Episode"}</h4>
-                          <p className="text-[10px] text-muted-foreground">{format(new Date(episode.created_at), "MMM d, yyyy")}</p>
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
-                  {/* Weekly Recaps */}
-                  {weeklyRecaps.map((recap) => (
-                    <motion.div
-                      key={recap.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex-shrink-0 w-40 cursor-pointer group"
-                      onClick={() => setSelectedRecap(recap)}
-                    >
-                      <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
-                        <div className="relative aspect-video">
-                          {recap.thumbnail_url ? (
-                            <img 
-                              src={recap.thumbnail_url} 
-                              alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                              <Film className="h-8 w-8 text-primary/50" />
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
-                              <Play className="h-4 w-4 text-white fill-white" />
-                            </div>
-                          </div>
-                          <div className="absolute top-1 left-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
-                            Recap
-                          </div>
-                        </div>
-                        <div className="p-2">
-                          <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
-                          <p className="text-[10px] text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
-                  {/* Dreams with Videos */}
-                  {dreamsWithVideos.map((dream) => (
-                    <motion.div
-                      key={dream.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex-shrink-0 w-40 cursor-pointer group"
-                      onClick={() => navigate(`/dream/${dream.id}`)}
-                    >
-                      <Card className="bg-white/5 border-white/10 overflow-hidden hover:border-primary/50 transition-colors">
-                        <div className="relative aspect-video">
-                          {dream.ai_image_url ? (
-                            <img 
-                              src={dream.ai_image_url} 
-                              alt={dream.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                              <span className="text-2xl">🌙</span>
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
-                              <Play className="h-4 w-4 text-white fill-white" />
-                            </div>
-                          </div>
-                          <div className="absolute top-1 right-1 bg-accent/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
-                            Video
-                          </div>
-                          {dream.has_watermark && (
-                            <div className="absolute bottom-1 right-1 bg-black/60 px-1 py-0.5 rounded text-[8px] text-white/60">
-                              Free
-                            </div>
-                          )}
-                        </div>
-                        <div className="p-2">
-                          <h4 className="font-medium text-xs truncate">{dream.title}</h4>
-                          <p className="text-[10px] text-white/50">{format(new Date(dream.created_at), "MMM d, yyyy")}</p>
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
+                          </Card>
+                        </motion.div>
+                      );
+                    });
+                  })()}
                 </div>
               </HorizontalScroll>
             </section>
