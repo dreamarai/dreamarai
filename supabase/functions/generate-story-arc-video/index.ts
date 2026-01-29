@@ -112,26 +112,29 @@ async function generateVoiceover(text: string): Promise<ArrayBuffer> {
 }
 
 // Generate video using Replicate Kling v2.1 (same as dream videos)
-async function generateVideo(imageUrl: string, prompt: string): Promise<string> {
+async function generateVideo(imageUrl: string, prompt: string, videoDuration: number = 10): Promise<string> {
   const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
   if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
 
-  console.log("Starting video generation with Kling v2.1");
+  console.log(`Starting video generation with Kling v2.1 (${videoDuration}s)`);
   
   const replicate = new Replicate({ auth: REPLICATE_API_KEY });
   
-  const videoPrompt = `Cinematic dream visualization: ${prompt}. Flowing, dynamic movement with surreal, ethereal quality. Smooth camera motion and subject animation.`;
+  // Enhanced cinematic prompt for better dream visualizations
+  const videoPrompt = `Cinematic dream sequence: ${prompt}. Slow, graceful camera movement. Ethereal lighting with soft glows. Smooth continuous motion. Dreamlike atmosphere with flowing transitions. High production value, professional cinematography.`;
   
-  // Use 5 second duration for story arc trailers
+  // Kling v2.1 supports 5 or 10 second durations - use 10s for better quality
+  const klingDuration = videoDuration >= 10 ? 10 : 5;
+  
   const output = await replicate.run(
     "kwaivgi/kling-v2.1",
     {
       input: {
         start_image: imageUrl,
         prompt: videoPrompt,
-        duration: 5,
+        duration: klingDuration,
         mode: "standard",
-        negative_prompt: "blurry, low quality, distorted, ugly, deformed",
+        negative_prompt: "blurry, low quality, distorted, ugly, deformed, shaky camera, abrupt cuts, fast motion, jarring transitions",
       }
     }
   );
@@ -282,9 +285,9 @@ serve(async (req) => {
       const audioPath = `story-arcs/${userId}/${recapId}.mp3`;
       const audioUrl = await storeAudio(supabase, audioBuffer, audioPath);
 
-      // 3. Generate video using Kling v2.1
+      // 3. Generate video using Kling v2.1 (10s for better quality)
       console.log("Starting video generation...");
-      const tempVideoUrl = await generateVideo(baseDream.ai_image_url, videoPrompt);
+      const tempVideoUrl = await generateVideo(baseDream.ai_image_url, videoPrompt, duration);
 
       // 4. Store video permanently
       console.log("Storing video...");

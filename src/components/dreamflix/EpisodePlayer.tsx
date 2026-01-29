@@ -30,15 +30,14 @@ export const EpisodePlayer = ({ episode, onClose }: EpisodePlayerProps) => {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Sync video and audio playback
+    // Sync video and audio playback - no looping, play video naturally
     const video = videoRef.current;
     const audio = audioRef.current;
 
     if (video && audio) {
       const syncPlay = async () => {
         if (isPlaying) {
-          // Loop video until audio ends
-          video.loop = true;
+          video.loop = false; // Don't loop - play the full video once
           await video.play().catch(console.error);
           await audio.play().catch(console.error);
         } else {
@@ -77,13 +76,16 @@ export const EpisodePlayer = ({ episode, onClose }: EpisodePlayerProps) => {
     }
   };
 
-  // Only stop when audio ends (not video, since video loops)
+  // Stop when video OR audio ends (whichever is shorter)
+  const handleVideoEnd = () => {
+    setIsPlaying(false);
+    if (videoRef.current) videoRef.current.currentTime = 0;
+    if (audioRef.current) audioRef.current.currentTime = 0;
+  };
+
   const handleAudioEnd = () => {
     setIsPlaying(false);
-    if (videoRef.current) {
-      videoRef.current.loop = false;
-      videoRef.current.currentTime = 0;
-    }
+    if (videoRef.current) videoRef.current.currentTime = 0;
     if (audioRef.current) audioRef.current.currentTime = 0;
   };
 
@@ -165,6 +167,7 @@ export const EpisodePlayer = ({ episode, onClose }: EpisodePlayerProps) => {
             muted
             playsInline
             onClick={togglePlay}
+            onEnded={handleVideoEnd}
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-accent/30 to-primary/30 rounded-xl flex items-center justify-center">
