@@ -128,6 +128,7 @@ async function generateWithReplicate(
 }
 
 // Background task to generate video and update dream
+// IMPORTANT: Credit consumption happens HERE after success, not before generation
 async function generateVideoInBackground(
   imageUrl: string,
   prompt: string,
@@ -136,7 +137,13 @@ async function generateVideoInBackground(
   videoLength: number,
   subscriptionTier: string,
   replicateKey: string,
-  supabase: any
+  supabase: any,
+  creditInfo: {
+    isUsingFreeVideo: boolean;
+    freeVideosRemaining: number;
+    monthlyVideosUsed: number;
+    hasPaidUnlock: boolean;
+  }
 ) {
   try {
     console.log("Background: Generating cinematic video with Replicate for tier:", subscriptionTier);
@@ -165,23 +172,44 @@ async function generateVideoInBackground(
       }
       
       if (permanentUrl) {
+        // SUCCESS: Update dream with video URL
         await supabase
           .from('dreams')
           .update({ ai_video_url: permanentUrl })
           .eq('id', dreamId)
           .eq('user_id', userId);
         console.log("Background: Dream updated with permanent video URL:", permanentUrl);
+        
+        // SUCCESS: NOW consume the credit (only after successful storage)
+        if (creditInfo.isUsingFreeVideo) {
+          // Ultra tier using free video - decrement free_videos_remaining and increment monthly usage
+          await supabase
+            .from("profiles")
+            .update({ 
+              monthly_videos_used: creditInfo.monthlyVideosUsed + 1,
+              free_videos_remaining: creditInfo.freeVideosRemaining - 1
+            })
+            .eq("id", userId);
+          console.log("Background: Credit consumed - Ultra free video, remaining:", creditInfo.freeVideosRemaining - 1);
+        } else if (creditInfo.hasPaidUnlock) {
+          // Paid video - reset the unlock flag
+          await supabase
+            .from("profiles")
+            .update({ video_feature_unlocked: false })
+            .eq("id", userId);
+          console.log("Background: Credit consumed - Paid video unlock reset");
+        }
       } else {
-        // NEVER save temporary URLs - they expire and waste user's purchase
-        console.error("Background: All storage attempts failed. NOT saving temporary URL to prevent expiration issues.", lastError);
-        // Video generation succeeded but storage failed - user keeps their credit
-        // They can try regenerating later
+        // FAILURE: Storage failed - DO NOT consume credit
+        console.error("Background: All storage attempts failed. NOT consuming credit - user can retry.", lastError);
       }
     } else {
-      console.error("Background: No video URL received");
+      // FAILURE: No video URL - DO NOT consume credit
+      console.error("Background: No video URL received. NOT consuming credit - user can retry.");
     }
   } catch (error) {
-    console.error("Background: Error generating video:", error);
+    // FAILURE: Generation error - DO NOT consume credit
+    console.error("Background: Error generating video. NOT consuming credit - user can retry:", error);
   }
 }
 
@@ -259,27 +287,13 @@ serve(async (req) => {
       throw new Error("Image URL is required");
     }
 
-    // Handle video credit consumption
-    if (subscriptionTier === 'ultra' && freeVideosRemaining > 0 && !profile.video_feature_unlocked) {
-      // Ultra tier using free video - decrement free_videos_remaining and increment monthly usage
-      await supabase
-        .from("profiles")
-        .update({ 
-          monthly_videos_used: monthlyVideosUsed + 1,
-          free_videos_remaining: freeVideosRemaining - 1
-        })
-        .eq("id", userId);
-      console.log("Ultra tier: Used 1 free video, remaining:", freeVideosRemaining - 1);
-    } else if (profile.video_feature_unlocked) {
-      // Paid video - reset the unlock flag
-      await supabase
-        .from("profiles")
-        .update({ video_feature_unlocked: false })
-        .eq("id", userId);
-      console.log("Paid video consumed for tier:", subscriptionTier);
-    }
+    // Determine credit type but DON'T consume yet - consumption happens after success in background
+    const isUsingFreeVideo = subscriptionTier === 'ultra' && freeVideosRemaining > 0 && !profile.video_feature_unlocked;
+    const hasPaidUnlock = profile.video_feature_unlocked === true;
+    
+    console.log("Credit info - isUsingFreeVideo:", isUsingFreeVideo, "hasPaidUnlock:", hasPaidUnlock);
 
-    // Start background task and return immediately
+    // Start background task with credit info - credit will be consumed ONLY on success
     // @ts-ignore - EdgeRuntime is available in Supabase Edge Functions
     EdgeRuntime.waitUntil(
       generateVideoInBackground(
@@ -290,7 +304,13 @@ serve(async (req) => {
         videoLength, 
         subscriptionTier,
         REPLICATE_API_KEY,
-        supabase
+        supabase,
+        {
+          isUsingFreeVideo,
+          freeVideosRemaining,
+          monthlyVideosUsed,
+          hasPaidUnlock
+        }
       )
     );
 
