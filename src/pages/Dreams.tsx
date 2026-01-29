@@ -465,45 +465,7 @@ const Dreams = () => {
               </h2>
               <HorizontalScroll className="pb-2">
                 <div className="flex gap-3">
-                  {/* Weekly Recaps */}
-                  {weeklyRecaps.map((recap) => (
-                    <motion.div
-                      key={recap.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex-shrink-0 w-40 cursor-pointer group"
-                      onClick={() => setSelectedRecap(recap)}
-                    >
-                      <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
-                        <div className="relative aspect-video">
-                          {recap.thumbnail_url ? (
-                            <img 
-                              src={recap.thumbnail_url} 
-                              alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                              <Film className="h-8 w-8 text-primary/50" />
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
-                              <Play className="h-4 w-4 text-white fill-white" />
-                            </div>
-                          </div>
-                          <div className="absolute top-1 left-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
-                            Recap
-                          </div>
-                        </div>
-                        <div className="p-2">
-                          <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
-                          <p className="text-[10px] text-white/50">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
-                  {/* Completed Episodes (Story Arcs) */}
+                  {/* Completed Episodes (Story Arcs) - First */}
                   {completedEpisodes.map((episode) => (
                     <motion.div
                       key={episode.id}
@@ -537,6 +499,44 @@ const Dreams = () => {
                         <div className="p-2">
                           <h4 className="font-medium text-xs truncate">{episode.arc_name || "Dream Episode"}</h4>
                           <p className="text-[10px] text-muted-foreground">{format(new Date(episode.created_at), "MMM d, yyyy")}</p>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  ))}
+                  {/* Weekly Recaps */}
+                  {weeklyRecaps.map((recap) => (
+                    <motion.div
+                      key={recap.id}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="flex-shrink-0 w-40 cursor-pointer group"
+                      onClick={() => setSelectedRecap(recap)}
+                    >
+                      <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
+                        <div className="relative aspect-video">
+                          {recap.thumbnail_url ? (
+                            <img 
+                              src={recap.thumbnail_url} 
+                              alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                              <Film className="h-8 w-8 text-primary/50" />
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                              <Play className="h-4 w-4 text-white fill-white" />
+                            </div>
+                          </div>
+                          <div className="absolute top-1 left-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                            Recap
+                          </div>
+                        </div>
+                        <div className="p-2">
+                          <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                          <p className="text-[10px] text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
                         </div>
                       </Card>
                     </motion.div>

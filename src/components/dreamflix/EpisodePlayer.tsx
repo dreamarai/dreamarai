@@ -193,15 +193,6 @@ export const EpisodePlayer = ({ episode, onClose }: EpisodePlayerProps) => {
           </div>
         )}
 
-        {/* Narrative Overlay */}
-        {episode.narrative && !isPlaying && (
-          <div className="absolute bottom-20 left-4 right-4 z-10">
-            <p className="text-white/90 text-center text-lg italic font-light bg-black/40 backdrop-blur-sm rounded-lg p-4">
-              "{episode.narrative}"
-            </p>
-          </div>
-        )}
-
         {/* Controls */}
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4 rounded-b-xl">
           <div className="flex items-center justify-between">
