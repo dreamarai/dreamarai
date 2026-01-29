@@ -101,9 +101,10 @@ export const usePendingDreams = () => {
         .delete()
         .eq("id", pendingDream.id);
 
-      // Navigate to result
+      // Navigate to result - pass dreamId so DreamResult knows it's already saved
       navigate("/dream-result", {
         state: {
+          dreamId: dream.id, // Already saved in database
           imageUrl: dream.ai_image_url,
           imageUrlOriginal: dream.ai_image_url_original,
           videoUrl: dream.ai_video_url,

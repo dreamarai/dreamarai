@@ -81,6 +81,7 @@ const DreamResult = () => {
   const [showInterstitial, setShowInterstitial] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
   const [showShareSheet, setShowShareSheet] = useState(false);
+  const [purchasingVideo, setPurchasingVideo] = useState(false);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -89,6 +90,7 @@ const DreamResult = () => {
   };
 
   const dreamData = location.state as {
+    dreamId?: string; // If present, dream is already saved (from background generation)
     imageUrl: string;
     imageUrlOriginal: string;
     videoUrl?: string;
@@ -100,6 +102,7 @@ const DreamResult = () => {
     title: string;
     hasFace?: boolean;
     faceId?: string;
+    fromBackground?: boolean;
     metadata?: {
       wordCount: number;
       dreamTypes: string[];
@@ -110,6 +113,9 @@ const DreamResult = () => {
       estimatedDuration: number;
     };
   };
+  
+  // Track if dream is already saved (from background generation or manual save)
+  const [savedDreamId, setSavedDreamId] = useState<string | null>(dreamData?.dreamId || null);
 
   useEffect(() => {
     checkUserTier();
@@ -195,7 +201,6 @@ const DreamResult = () => {
     setCurrentTags(dreamData.tags);
   }
 
-  const [purchasingVideo, setPurchasingVideo] = useState(false);
 
   const handleVideoPurchase = async () => {
     setPurchasingVideo(true);
@@ -406,6 +411,12 @@ const DreamResult = () => {
   };
 
   const handleSave = async () => {
+    // If already saved (from background generation), just navigate to journal
+    if (savedDreamId) {
+      navigate(`/dream/${savedDreamId}`);
+      return;
+    }
+    
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -469,6 +480,9 @@ const DreamResult = () => {
       }).select().single();
 
       if (error) throw error;
+      
+      // Mark as saved to prevent duplicate saves
+      setSavedDreamId(savedDream.id);
 
       // Reset video consumable if used
       if (generatedVideoUrl && videoFeatureUnlocked && userTier !== "ultra") {
@@ -571,8 +585,8 @@ const DreamResult = () => {
             console.log("Could not save to photos:", saveError);
           }
           
-          // Also save to journal if not already saved
-          if (!saving) {
+          // Also save to journal if not already saved (skip for background-generated dreams)
+          if (!saving && !savedDreamId) {
             handleSave();
           }
           
@@ -1256,7 +1270,7 @@ const DreamResult = () => {
                   variant="secondary"
                   size="sm"
                 >
-                  {saving ? "..." : "Save"}
+                  {saving ? "..." : savedDreamId ? "View in Journal" : "Save"}
                 </Button>
                 
                 <Button onClick={handleDownload} variant="outline" size="sm">
