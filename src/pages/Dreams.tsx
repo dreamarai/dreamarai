@@ -9,6 +9,7 @@ import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { BannerAd } from "@/components/BannerAd";
 import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
+import { EpisodePlayer } from "@/components/dreamflix/EpisodePlayer";
 import { PendingEpisodesBanner } from "@/components/PendingEpisodesBanner";
 
 import { motion, AnimatePresence } from "framer-motion";
@@ -42,6 +43,18 @@ interface WeeklyRecap {
   thumbnail_url?: string; // Fetched separately from first dream
 }
 
+interface CompletedEpisode {
+  id: string;
+  video_url: string | null;
+  audio_url: string | null;
+  narrative: string | null;
+  arc_name: string | null;
+  status: string;
+  created_at: string;
+  dream_ids: string[];
+  thumbnail_url?: string;
+}
+
 const DREAMS_PER_PAGE = 18;
 
 const Dreams = () => {
@@ -55,7 +68,9 @@ const Dreams = () => {
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
   const [dreamsWithVideos, setDreamsWithVideos] = useState<Dream[]>([]);
+  const [completedEpisodes, setCompletedEpisodes] = useState<CompletedEpisode[]>([]);
   const [selectedRecap, setSelectedRecap] = useState<WeeklyRecap | null>(null);
+  const [selectedEpisode, setSelectedEpisode] = useState<CompletedEpisode | null>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -77,6 +92,7 @@ const Dreams = () => {
     fetchUserTier();
     fetchWeeklyRecaps();
     fetchDreamsWithVideos();
+    fetchCompletedEpisodes();
   }, []);
 
   const fetchUserTier = async () => {
@@ -159,6 +175,55 @@ const Dreams = () => {
       setDreamsWithVideos((data as Dream[]) || []);
     } catch (error) {
       console.error("Error fetching dreams with videos:", error);
+    }
+  };
+
+  const fetchCompletedEpisodes = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("pending_episodes")
+        .select("*")
+        .eq("user_id", user.id)
+        .eq("status", "completed")
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (error) throw error;
+      
+      const episodes = (data as CompletedEpisode[]) || [];
+      
+      // Fetch thumbnails from first dream of each episode
+      if (episodes.length > 0) {
+        const allDreamIds = episodes.flatMap(e => e.dream_ids?.[0] ? [e.dream_ids[0]] : []);
+        
+        if (allDreamIds.length > 0) {
+          const { data: dreamData } = await supabase
+            .from("dreams")
+            .select("id, ai_image_url")
+            .in("id", allDreamIds);
+          
+          const thumbnailMap: Record<string, string> = {};
+          (dreamData || []).forEach(d => {
+            if (d.ai_image_url) {
+              thumbnailMap[d.id] = d.ai_image_url;
+            }
+          });
+          
+          // Attach thumbnail to each episode
+          episodes.forEach(episode => {
+            if (episode.dream_ids?.[0]) {
+              episode.thumbnail_url = thumbnailMap[episode.dream_ids[0]];
+            }
+          });
+        }
+      }
+      
+      setCompletedEpisodes(episodes);
+    } catch (error) {
+      console.error("Error fetching completed episodes:", error);
     }
   };
 
@@ -386,7 +451,7 @@ const Dreams = () => {
           <PendingEpisodesBanner />
 
           {/* Videos & Recaps Section */}
-          {(weeklyRecaps.length > 0 || dreamsWithVideos.length > 0) && (
+          {(weeklyRecaps.length > 0 || dreamsWithVideos.length > 0 || completedEpisodes.length > 0) && (
             <section className="mb-8">
               <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
                 <Film className="h-5 w-5 text-primary" />
@@ -434,6 +499,44 @@ const Dreams = () => {
                         <div className="p-2">
                           <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
                           <p className="text-[10px] text-white/50">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  ))}
+                  {/* Completed Episodes (Story Arcs) */}
+                  {completedEpisodes.map((episode) => (
+                    <motion.div
+                      key={episode.id}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="flex-shrink-0 w-40 cursor-pointer group"
+                      onClick={() => setSelectedEpisode(episode)}
+                    >
+                      <Card className="bg-gradient-to-br from-accent/20 to-primary/20 border-accent/30 overflow-hidden hover:border-accent/50 transition-colors">
+                        <div className="relative aspect-video">
+                          {episode.thumbnail_url ? (
+                            <img 
+                              src={episode.thumbnail_url} 
+                              alt={episode.arc_name || "Episode"}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-accent/20 to-primary/20 flex items-center justify-center">
+                              <Film className="h-8 w-8 text-accent/50" />
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                              <Play className="h-4 w-4 text-white fill-white" />
+                            </div>
+                          </div>
+                          <div className="absolute top-1 left-1 bg-accent/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                            Episode
+                          </div>
+                        </div>
+                        <div className="p-2">
+                          <h4 className="font-medium text-xs truncate">{episode.arc_name || "Dream Episode"}</h4>
+                          <p className="text-[10px] text-muted-foreground">{format(new Date(episode.created_at), "MMM d, yyyy")}</p>
                         </div>
                       </Card>
                     </motion.div>
@@ -560,6 +663,12 @@ const Dreams = () => {
             <WeeklyRecapPlayer
               recap={selectedRecap}
               onClose={() => setSelectedRecap(null)}
+            />
+          )}
+          {selectedEpisode && (
+            <EpisodePlayer
+              episode={selectedEpisode}
+              onClose={() => setSelectedEpisode(null)}
             />
           )}
         </AnimatePresence>
