@@ -251,16 +251,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
       const usesFreeVideo = isUltra && freeVideosRemaining > 0;
 
       if (usesFreeVideo) {
-        // Use free video - decrement count and generate
-        const { error: updateError } = await supabase
-          .from("profiles")
-          .update({ free_videos_remaining: freeVideosRemaining - 1 })
-          .eq("id", user.id);
-
-        if (updateError) throw updateError;
-        setFreeVideosRemaining(prev => prev - 1);
-
-        // Create pending episode record first
+        // Create pending episode record first - credits are consumed by edge function on SUCCESS only
         const { data: pendingEpisode, error: pendingError } = await supabase
           .from("pending_episodes")
           .insert({
@@ -277,11 +268,11 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
 
         toast({
           title: "🎬 Episode Queued",
-          description: `Generating your episode. ${freeVideosRemaining - 1} free videos remaining this month.`,
+          description: `Generating your episode. Credits will only be used if successful.`,
         });
 
         // Call the edge function with the pending episode ID
-        // This runs async - we don't wait for it
+        // Credit consumption happens in the edge function ONLY on success
         supabase.functions.invoke("generate-story-arc-video", {
           body: {
             userId: user.id,
@@ -289,6 +280,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             arcName: `Episode ${new Date().toLocaleDateString()}`,
             duration,
             pendingEpisodeId: pendingEpisode.id,
+            usesFreeVideo: true, // Tell edge function to consume credit on success
           },
         }).catch((error) => {
           console.error("Episode generation error:", error);

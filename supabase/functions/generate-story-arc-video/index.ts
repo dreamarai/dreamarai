@@ -212,7 +212,7 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { userId, dreamIds, arcName, duration = 10, pendingEpisodeId } = await req.json();
+    const { userId, dreamIds, arcName, duration = 10, pendingEpisodeId, usesFreeVideo = false } = await req.json();
 
     if (!userId || !dreamIds || dreamIds.length < 1) {
       return new Response(
@@ -302,6 +302,23 @@ serve(async (req) => {
             narrative: narrative,
           })
           .eq("id", pendingEpisodeId);
+      }
+
+      // 6. SUCCESS: Only now consume the free video credit
+      if (usesFreeVideo) {
+        console.log("Video succeeded - consuming free video credit for user:", userId);
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("free_videos_remaining")
+          .eq("id", userId)
+          .single();
+        
+        if (profile && profile.free_videos_remaining > 0) {
+          await supabase
+            .from("profiles")
+            .update({ free_videos_remaining: profile.free_videos_remaining - 1 })
+            .eq("id", userId);
+        }
       }
 
       console.log(`Story arc video completed for user ${userId}`);
