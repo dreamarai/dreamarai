@@ -34,6 +34,7 @@ const Subscriptions = () => {
   const [sharesThisMonth, setSharesThisMonth] = useState(0);
   const [coachUsed, setCoachUsed] = useState(0);
   const [dailyFacesUsed, setDailyFacesUsed] = useState(0);
+  const [freeVideosRemaining, setFreeVideosRemaining] = useState(0);
   const [managingPortal, setManagingPortal] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [subscriptionEndDate, setSubscriptionEndDate] = useState<string | null>(null);
@@ -177,7 +178,7 @@ const Subscriptions = () => {
 
       const { data } = await supabase
         .from("profiles")
-        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at, extra_images, monthly_share_bonus_images, monthly_shares_count")
+        .select("subscription_tier, monthly_generations_used, monthly_coach_analyses_used, daily_face_insertions_used, last_face_insertion_date, face_pack_expires_at, extra_images, monthly_share_bonus_images, monthly_shares_count, free_videos_remaining")
         .eq("id", user.id)
         .single();
 
@@ -189,6 +190,7 @@ const Subscriptions = () => {
         setExtraImages(data.extra_images || 0);
         setShareBonusImages(data.monthly_share_bonus_images || 0);
         setSharesThisMonth(data.monthly_shares_count || 0);
+        setFreeVideosRemaining(data.free_videos_remaining || 0);
         
         // Check if daily face insertions should reset (new day)
         const today = new Date().toISOString().split('T')[0];
@@ -636,6 +638,21 @@ const Subscriptions = () => {
                       ∞
                       <span className="text-base font-normal text-muted-foreground ml-2">unlimited</span>
                     </p>
+                  </div>
+                )}
+
+                {/* Free Videos - Ultra users */}
+                {currentTier === "ultra" && (
+                  <div>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Video className="h-3 w-3" />
+                      Free Videos
+                    </p>
+                    <p className="text-2xl font-bold">
+                      {freeVideosRemaining} / 2
+                      <span className="text-base font-normal text-muted-foreground ml-2">this month</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">Resets with billing cycle</p>
                   </div>
                 )}
               </div>

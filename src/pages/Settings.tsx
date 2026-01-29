@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical, BarChart3, Shield, FileText, ScrollText } from "lucide-react";
+import { ArrowLeft, Crown, Lock, Globe, User, Zap, LogOut, Image, Share2, Gift, Sparkles, FlaskConical, BarChart3, Shield, FileText, ScrollText, Video } from "lucide-react";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { DreamStreak } from "@/components/DreamStreak";
 import { FacePackCountdown } from "@/components/FacePackCountdown";
@@ -97,13 +97,19 @@ const Settings = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label className="text-sm text-muted-foreground">Current Plan</Label>
-                    <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <h3 className={`text-xl font-bold ${tierColor}`}>
                         {tierConfig.name}
                       </h3>
                       <Badge variant="secondary">
-                        {profile.monthly_generations_used || 0}/{monthlyLimit} this month
+                        {profile.monthly_generations_used || 0}/{monthlyLimit} images
                       </Badge>
+                      {currentTier === "ultra" && (
+                        <Badge variant="outline" className="border-primary/50 text-primary">
+                          <Video className="h-3 w-3 mr-1" />
+                          {profile.free_videos_remaining || 0}/2 videos
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   <Zap className={`h-8 w-8 ${tierColor}`} />
