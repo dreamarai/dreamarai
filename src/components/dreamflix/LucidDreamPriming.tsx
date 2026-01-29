@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
-import { Moon, Sparkles, Eye, Brain } from "lucide-react";
+import { Moon, Sparkles, Eye, Brain, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { scoreDreamThemes, DREAM_THEME_RULES } from "@/lib/dreamThemes";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Dream {
   id: string;
@@ -18,6 +19,18 @@ interface LucidDreamPrimingProps {
   dreams: Dream[];
 }
 
+interface DreamCoachAnalysis {
+  id: string;
+  dream_id: string;
+  dream_meaning: string;
+  lucid_priming_cue: string | null;
+  dreamflix_stitch: {
+    episodeTitle?: string;
+    concept?: string;
+    previouslyOn?: string[];
+  } | null;
+}
+
 interface PrimingContent {
   title: string;
   seed: string;
@@ -26,6 +39,7 @@ interface PrimingContent {
   linkedDreamsCount: number;
   dreamReview: string[]; // "Previously on..." narrative beats
   dreamTitle: string; // Title for the "Previously on..." section
+  isAIGenerated?: boolean; // Flag to indicate AI-generated content
 }
 
 // Known dream location vocabulary for reliable extraction
@@ -444,15 +458,116 @@ function generateDreamReview(
 }
 
 export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
+  const [aiAnalysis, setAiAnalysis] = useState<DreamCoachAnalysis | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch AI-generated analysis for the latest dream
+  useEffect(() => {
+    const fetchAIAnalysis = async () => {
+      if (dreams.length === 0) {
+        setLoading(false);
+        return;
+      }
+
+      const latestDreamId = dreams[0].id;
+      
+      try {
+        const { data, error } = await supabase
+          .from("dream_coach_analyses")
+          .select("id, dream_id, dream_meaning, lucid_priming_cue, dreamflix_stitch")
+          .eq("dream_id", latestDreamId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (!error && data) {
+          // Safely cast the dreamflix_stitch JSON
+          const analysisData: DreamCoachAnalysis = {
+            id: data.id,
+            dream_id: data.dream_id || "",
+            dream_meaning: data.dream_meaning,
+            lucid_priming_cue: data.lucid_priming_cue,
+            dreamflix_stitch: data.dreamflix_stitch as DreamCoachAnalysis["dreamflix_stitch"],
+          };
+          setAiAnalysis(analysisData);
+        }
+      } catch (error) {
+        console.error("Error fetching AI analysis:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAIAnalysis();
+  }, [dreams]);
+
   const primingContent = useMemo(() => {
     if (dreams.length === 0) return null;
     
     const latestDream = dreams[0];
     const linkedDreams = findLinkedDreams(latestDream, dreams.slice(1));
     
+    // Use AI-generated content if available
+    if (aiAnalysis) {
+      const stitch = aiAnalysis.dreamflix_stitch;
+      
+      // Get a short title for "Previously on..."
+      const shortTitle = latestDream.title.length > 25 
+        ? latestDream.title.slice(0, 25).trim() + "..." 
+        : latestDream.title;
+      
+      // Generate AI-enhanced dream review from dreamflix_stitch or dream_meaning
+      let dreamReview: string[] = [];
+      if (stitch?.previouslyOn && Array.isArray(stitch.previouslyOn)) {
+        dreamReview = stitch.previouslyOn;
+      } else if (aiAnalysis.dream_meaning) {
+        // Extract key sentences from AI dream meaning
+        const sentences = aiAnalysis.dream_meaning
+          .split(/[.!?]+/)
+          .map(s => s.trim())
+          .filter(s => s.length > 15 && s.length < 120)
+          .slice(0, 4);
+        dreamReview = sentences.length > 0 ? sentences : generateDreamReview(latestDream, extractDreamElements(latestDream.description), linkedDreams, linkedDreams.length > 0);
+      }
+      
+      // Use AI lucid priming cue if available
+      const tonightPrompt = aiAnalysis.lucid_priming_cue || generatePrimingContent(latestDream, linkedDreams).tonightPrompt;
+      
+      // Get the episode title from AI if available
+      const title = stitch?.episodeTitle || INTRIGUING_TITLES[Math.abs(latestDream.description.length % INTRIGUING_TITLES.length)];
+      
+      // Still use template-based seed and whisper for variety
+      const templateContent = generatePrimingContent(latestDream, linkedDreams);
+      
+      return {
+        title,
+        seed: templateContent.seed,
+        whisper: templateContent.whisper,
+        tonightPrompt,
+        linkedDreamsCount: linkedDreams.length,
+        dreamReview: dreamReview.length > 0 ? dreamReview : templateContent.dreamReview,
+        dreamTitle: shortTitle,
+        isAIGenerated: true,
+      };
+    }
+    
+    // Fallback to template-based generation
     return generatePrimingContent(latestDream, linkedDreams);
-  }, [dreams]);
+  }, [dreams, aiAnalysis]);
   
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Card className="p-5 bg-gradient-to-br from-slate-900/80 via-slate-800/60 to-slate-900/80 border-white/10 backdrop-blur-sm">
+          <div className="flex items-center gap-3">
+            <Loader2 className="h-5 w-5 animate-spin text-white/50" />
+            <span className="text-sm text-white/50">Loading dream insights...</span>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   if (!primingContent || dreams.length === 0) return null;
   
   return (
