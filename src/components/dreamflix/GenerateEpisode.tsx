@@ -260,17 +260,38 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
         if (updateError) throw updateError;
         setFreeVideosRemaining(prev => prev - 1);
 
+        // Create pending episode record first
+        const { data: pendingEpisode, error: pendingError } = await supabase
+          .from("pending_episodes")
+          .insert({
+            user_id: user.id,
+            dream_ids: selectedDreams,
+            arc_name: `Episode ${new Date().toLocaleDateString()}`,
+            duration,
+            status: "pending",
+          })
+          .select()
+          .single();
+
+        if (pendingError) throw pendingError;
+
         toast({
-          title: "Generating Episode",
-          description: `Your free episode is being created. ${freeVideosRemaining - 1} free videos remaining this month.`,
+          title: "🎬 Episode Queued",
+          description: `Generating your episode. ${freeVideosRemaining - 1} free videos remaining this month.`,
         });
 
-        // TODO: Call actual episode generation edge function here
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-
-        toast({
-          title: "Episode Queued",
-          description: "We'll notify you when your episode is ready to watch!",
+        // Call the edge function with the pending episode ID
+        // This runs async - we don't wait for it
+        supabase.functions.invoke("generate-story-arc-video", {
+          body: {
+            userId: user.id,
+            dreamIds: selectedDreams,
+            arcName: `Episode ${new Date().toLocaleDateString()}`,
+            duration,
+            pendingEpisodeId: pendingEpisode.id,
+          },
+        }).catch((error) => {
+          console.error("Episode generation error:", error);
         });
 
         onClose();

@@ -111,27 +111,72 @@ async function generateVoiceover(text: string): Promise<ArrayBuffer> {
   return await response.arrayBuffer();
 }
 
-// Generate video using Replicate minimax
-async function generateVideo(imageUrl: string, prompt: string, duration: number = 10): Promise<string> {
+// Generate video using Replicate minimax - returns prediction for async polling
+async function startVideoGeneration(imageUrl: string, prompt: string): Promise<{ predictionId: string }> {
   const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
   if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
 
-  console.log("Generating video with minimax/video-01");
+  console.log("Starting video generation with minimax/video-01");
 
-  const replicate = new Replicate({ auth: REPLICATE_API_KEY });
-
-  const output = await replicate.run(
-    "minimax/video-01",
-    {
+  const response = await fetch("https://api.replicate.com/v1/predictions", {
+    method: "POST",
+    headers: {
+      Authorization: `Token ${REPLICATE_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      version: "72c1a4e1d4dc12b3c5a9d0e8f5e6fd00c7c7b5a5",
       input: {
         prompt: prompt,
         first_frame_image: imageUrl,
       },
-    }
-  ) as string;
+    }),
+  });
 
-  console.log("Video generated:", output);
-  return output;
+  if (!response.ok) {
+    const error = await response.text();
+    console.error("Replicate error:", error);
+    throw new Error("Failed to start video generation");
+  }
+
+  const data = await response.json();
+  return { predictionId: data.id };
+}
+
+// Poll for video completion (for sync flow when called from webhook)
+async function pollVideoGeneration(predictionId: string): Promise<string> {
+  const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
+  if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
+
+  const maxAttempts = 120; // 10 minutes max
+  let attempts = 0;
+
+  while (attempts < maxAttempts) {
+    const response = await fetch(`https://api.replicate.com/v1/predictions/${predictionId}`, {
+      headers: {
+        Authorization: `Token ${REPLICATE_API_KEY}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to check video status");
+    }
+
+    const data = await response.json();
+    console.log(`Video generation status: ${data.status}`);
+
+    if (data.status === "succeeded") {
+      return data.output;
+    } else if (data.status === "failed" || data.status === "canceled") {
+      throw new Error(`Video generation ${data.status}: ${data.error || "Unknown error"}`);
+    }
+
+    // Wait 5 seconds before next poll
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    attempts++;
+  }
+
+  throw new Error("Video generation timed out");
 }
 
 // Store media to Supabase Storage
@@ -186,11 +231,11 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { userId, dreamIds, arcName, duration = 10 } = await req.json();
+    const { userId, dreamIds, arcName, duration = 10, pendingEpisodeId } = await req.json();
 
-    if (!userId || !dreamIds || dreamIds.length < 2) {
+    if (!userId || !dreamIds || dreamIds.length < 1) {
       return new Response(
-        JSON.stringify({ error: "User ID and at least 2 dream IDs required" }),
+        JSON.stringify({ error: "User ID and at least 1 dream ID required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -204,7 +249,14 @@ serve(async (req) => {
       .in("id", dreamIds)
       .eq("user_id", userId);
 
-    if (dreamsError || !dreams || dreams.length < 2) {
+    if (dreamsError || !dreams || dreams.length < 1) {
+      // Update pending episode with error
+      if (pendingEpisodeId) {
+        await supabase
+          .from("pending_episodes")
+          .update({ status: "failed", error_message: "Could not find dreams" })
+          .eq("id", pendingEpisodeId);
+      }
       return new Response(
         JSON.stringify({ error: "Could not find dreams" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -214,15 +266,29 @@ serve(async (req) => {
     // Find a dream with an image to use as base
     const baseDream = dreams.find(d => d.ai_image_url);
     if (!baseDream?.ai_image_url) {
+      if (pendingEpisodeId) {
+        await supabase
+          .from("pending_episodes")
+          .update({ status: "failed", error_message: "At least one dream needs an image to create a video" })
+          .eq("id", pendingEpisodeId);
+      }
       return new Response(
         JSON.stringify({ error: "At least one dream needs an image to create a video" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const recapId = crypto.randomUUID();
+    const recapId = pendingEpisodeId || crypto.randomUUID();
 
     try {
+      // Update pending episode to processing
+      if (pendingEpisodeId) {
+        await supabase
+          .from("pending_episodes")
+          .update({ status: "processing" })
+          .eq("id", pendingEpisodeId);
+      }
+
       // 1. Generate unified narrative and video prompt
       console.log("Generating unified narrative...");
       const { narrative, videoPrompt } = await generateTrailerScript(dreams, arcName || "Dream Saga");
@@ -235,13 +301,30 @@ serve(async (req) => {
       const audioPath = `story-arcs/${userId}/${recapId}.mp3`;
       const audioUrl = await storeAudio(supabase, audioBuffer, audioPath);
 
-      // 3. Generate blended video using AI-crafted prompt
-      console.log("Generating blended video...");
-      const tempVideoUrl = await generateVideo(baseDream.ai_image_url, videoPrompt, duration);
+      // 3. Generate blended video - this is the long part
+      console.log("Starting video generation...");
+      const { predictionId } = await startVideoGeneration(baseDream.ai_image_url, videoPrompt);
+      
+      // Poll for completion (this is the blocking part)
+      console.log("Waiting for video generation to complete...");
+      const tempVideoUrl = await pollVideoGeneration(predictionId);
 
       // 4. Store video
       const videoPath = `story-arcs/${userId}/${recapId}.mp4`;
       const videoUrl = await storeMedia(supabase, tempVideoUrl, "dream-videos", videoPath);
+
+      // 5. Update pending episode as completed
+      if (pendingEpisodeId) {
+        await supabase
+          .from("pending_episodes")
+          .update({ 
+            status: "completed",
+            video_url: videoUrl,
+            audio_url: audioUrl,
+            narrative: narrative,
+          })
+          .eq("id", pendingEpisodeId);
+      }
 
       console.log(`Story arc video completed for user ${userId}`);
 
@@ -257,6 +340,18 @@ serve(async (req) => {
       );
     } catch (error) {
       console.error(`Error generating story arc video:`, error);
+      
+      // Update pending episode with error
+      if (pendingEpisodeId) {
+        await supabase
+          .from("pending_episodes")
+          .update({ 
+            status: "failed", 
+            error_message: error instanceof Error ? error.message : "Failed to generate video",
+          })
+          .eq("id", pendingEpisodeId);
+      }
+      
       return new Response(
         JSON.stringify({ 
           error: error instanceof Error ? error.message : "Failed to generate video",
