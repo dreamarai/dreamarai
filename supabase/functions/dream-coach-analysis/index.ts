@@ -90,6 +90,14 @@ serve(async (req) => {
     // Build the prompt with dream context - APPLE-SAFE: Reflective, non-prescriptive, creative journaling only
     const systemPrompt = `You are Dream Companion — a creative journaling assistant that helps users reflect on their dreams through storytelling and imagination.
 
+CRITICAL COMPREHENSION STEP (DO THIS FIRST):
+Before responding, you MUST carefully read and understand EVERY detail in the dream:
+• Identify the EXACT people mentioned (e.g., "great grandparents" is NOT "mother" or "parents")
+• Note SPECIFIC locations, objects, and events as the dreamer described them
+• Do NOT generalize, substitute, or assume relationships - use the dreamer's exact words
+• If the dream mentions "great grandparents", refer to "great grandparents" - never swap for other family members
+• Pay attention to plural vs singular (e.g., "friends" vs "a friend")
+
 CRITICAL GUIDELINES (Apple Compliance):
 • You are NOT a therapist, counselor, or medical professional
 • NEVER use prescriptive language like "you should", "you need to", "you must"
@@ -125,20 +133,22 @@ CRITICAL: Return a valid JSON object with this exact structure:
       ? `\n\nPast Dream Patterns (summarized):\n${pastDreams.map((d: any) => `- "${d.title}": ${d.emotion || 'unknown emotion'}, tags: ${d.tags?.join(', ') || 'none'}`).join('\n')}`
       : '';
 
-    const userPrompt = `Reflect on this dream as a creative storytelling companion:
+    const userPrompt = `STEP 1 - READ CAREFULLY: Study every word of this dream. Note the EXACT people, places, and events mentioned.
 
 Tonight's Dream Entry:
 Title: "${dream.title}"
-Story: ${dream.description}
-Vibe: ${dream.emotion || 'Not specified'}
-Themes: ${dream.tags?.join(', ') || 'None'}
+Full Dream (read every detail): ${dream.description}
+Emotional Vibe: ${dream.emotion || 'Not specified'}
+Key Themes: ${dream.tags?.join(', ') || 'None'}
 ${pastDreamsContext}
 
-Provide your creative reflection as a JSON object with:
-- dreamMeaning: A fun, imaginative exploration of the story elements (2-3 paragraphs, written like a creative writing reflection — NOT psychological analysis)
-- dreamSignals: Array of 3-5 interesting story elements or symbols that stood out (described as narrative elements, not "signals")
-- coachGuidance: Array of 3-4 creative journaling prompts or story exploration ideas (questions to ponder, NOT advice)
-- lucidPrimingCue: One whimsical thought or fun "what if" scenario to daydream about (entertainment only, NOT a technique)
+STEP 2 - RESPOND: Now provide your creative reflection as a JSON object. IMPORTANT: Only reference people/places/events that are ACTUALLY in the dream above. If the dream mentions "great grandparents", say "great grandparents" - not "mother" or "parents".
+
+Include:
+- dreamMeaning: A fun, imaginative exploration of the story elements (2-3 paragraphs, written like a creative writing reflection — NOT psychological analysis). Reference the ACTUAL characters and events from the dream.
+- dreamSignals: Array of 3-5 interesting story elements or symbols that ACTUALLY appear in the dream (described as narrative elements, not "signals")
+- coachGuidance: Array of 3-4 creative journaling prompts related to what ACTUALLY happened in the dream (questions to ponder, NOT advice)
+- lucidPrimingCue: One whimsical thought or fun "what if" scenario based on the ACTUAL dream content (entertainment only, NOT a technique)
 - dreamflixStitch: Object with episodeTitle and concept for continuing this as a fictional story series`;
 
     logStep("Calling AI gateway");

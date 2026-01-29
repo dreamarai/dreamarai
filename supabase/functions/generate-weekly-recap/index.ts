@@ -25,8 +25,9 @@ async function generateNarrativeScript(dreams: Dream[]): Promise<string> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
+  // Pass full dream descriptions to avoid AI misunderstanding truncated content
   const dreamSummaries = dreams.map((d, i) => 
-    `Dream ${i + 1}: "${d.title}" - ${d.description.slice(0, 200)}... Tags: ${d.tags?.join(", ") || "none"}`
+    `Dream ${i + 1}: "${d.title}" - ${d.description.slice(0, 500)}${d.description.length > 500 ? '...' : ''} Tags: ${d.tags?.join(", ") || "none"}, Emotion: ${d.emotion || "unknown"}`
   ).join("\n\n");
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -42,9 +43,11 @@ async function generateNarrativeScript(dreams: Dream[]): Promise<string> {
           role: "system",
           content: `You are a cinematic movie trailer narrator with a deep, mysterious voice. Create a 25-35 word voiceover script (15-20 seconds when spoken) that weaves these dreams into one cohesive narrative.
 
+CRITICAL: Before writing, carefully read each dream and note the EXACT people mentioned. If a dream mentions "great grandparents", use "great grandparents" - never substitute "mother" or "parents". Stay true to the actual dream content.
+
 Style: Dramatic and atmospheric, like a Netflix series trailer. Use evocative phrases. Build tension and mystery.
 
-Rules: Output ONLY the raw narration text. No quotes, no stage directions, no commentary.`
+Rules: Output ONLY the raw narration text. No quotes, no stage directions, no commentary. Reference the ACTUAL characters and events from the dreams.`
         },
         {
           role: "user",
