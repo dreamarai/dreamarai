@@ -406,9 +406,6 @@ const Subscriptions = () => {
   };
 
   const handleStripeCheckout = async (priceId: string) => {
-    // Open a new tab immediately (user gesture) to avoid popup blockers after async work.
-    const popup = window.open("about:blank", "_blank", "noopener,noreferrer");
-
     const { data: { session } } = await supabase.auth.getSession();
 
     if (!session) {
@@ -418,27 +415,33 @@ const Subscriptions = () => {
         variant: "destructive",
       });
       navigate("/auth");
-      popup?.close();
       return;
     }
 
-    const { data, error } = await supabase.functions.invoke("create-checkout", {
-      body: { priceId },
-    });
+    try {
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
+        body: { priceId },
+      });
 
-    if (error) {
-      popup?.close();
-      throw error;
-    }
+      if (error) throw error;
 
-    if (data?.url) {
-      if (popup && !popup.closed) {
-        popup.location.href = data.url;
-      } else {
-        navigateToExternal(data.url);
+      if (data?.url) {
+        // Show fallback dialog first, then navigate
+        setCheckoutUrl(data.url);
+        setCheckoutHelpOpen(true);
+        
+        // Small delay to ensure dialog is visible before redirect attempt
+        setTimeout(() => {
+          navigateToExternal(data.url);
+        }, 100);
       }
-    } else {
-      popup?.close();
+    } catch (error) {
+      console.error("Checkout error:", error);
+      toast({
+        title: "Checkout error",
+        description: "Failed to start checkout. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
