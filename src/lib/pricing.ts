@@ -6,7 +6,7 @@ export const STRIPE_PRICES = {
 
   // Monthly Subscriptions
   PREMIUM_MONTHLY: "price_1SZUJCApqtTDRZX8WskTRfX8", // £4.99/month
-  ULTRA_MONTHLY: "price_1SZUKAApqtTDRZX80YAraO0n", // £8.99/month
+  ULTRA_MONTHLY: "price_1SuiseApqtTDRZX8aimTmphK", // £9.99/month
 
   // Video bolt-ons (all Replicate cinematic) - per tier pricing
   VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free tier)
