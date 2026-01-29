@@ -26,6 +26,20 @@ const PRICE_TO_TIER: Record<string, string> = {
   "price_1SZUKAApqtTDRZX80YAraO0n": "ultra",   // Legacy £8.99/month
 };
 
+// Tier priority: higher number = higher tier (used when multiple subscriptions exist)
+const TIER_PRIORITY: Record<string, number> = {
+  "free": 0,
+  "premium": 1,
+  "ultra": 2,
+};
+
+// Helper to get highest tier from multiple
+const getHighestTier = (tier1: string, tier2: string): string => {
+  const priority1 = TIER_PRIORITY[tier1] ?? 0;
+  const priority2 = TIER_PRIORITY[tier2] ?? 0;
+  return priority1 >= priority2 ? tier1 : tier2;
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -123,55 +137,76 @@ serve(async (req) => {
     let subscriptionEnd: string | null = null;
     let subscriptionStart: string | null = null;
     let hasActiveSub = false;
+    let primarySubscription: typeof subscriptions.data[0] | null = null;
 
     if (subscriptions.data.length > 0) {
       hasActiveSub = true;
-      const subscription = subscriptions.data[0];
+      logStep("Found active subscriptions", { count: subscriptions.data.length });
       
-      // Safely convert timestamps with validation
-      if (subscription.current_period_end && typeof subscription.current_period_end === 'number') {
-        subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
-      }
-      if (subscription.current_period_start && typeof subscription.current_period_start === 'number') {
-        subscriptionStart = new Date(subscription.current_period_start * 1000).toISOString();
+      // When multiple subscriptions exist, find the highest tier
+      for (const sub of subscriptions.data) {
+        const priceId = sub.items.data[0]?.price?.id;
+        const tierForSub = priceId && PRICE_TO_TIER[priceId] ? PRICE_TO_TIER[priceId] : "premium";
+        
+        logStep("Checking subscription", { 
+          subscriptionId: sub.id, 
+          priceId, 
+          tier: tierForSub,
+          cancelAtPeriodEnd: sub.cancel_at_period_end
+        });
+        
+        // Pick this subscription if it's a higher tier
+        if (getHighestTier(tierForSub, subscriptionTier) === tierForSub) {
+          subscriptionTier = tierForSub;
+          primarySubscription = sub;
+        }
       }
       
-      // Get the price ID from the subscription
-      const priceId = subscription.items.data[0]?.price?.id;
-      logStep("Found subscription", { 
-        subscriptionId: subscription.id, 
-        priceId, 
-        periodStart: subscriptionStart,
-        periodEnd: subscriptionEnd 
-      });
-      
-      // Map price to tier
-      if (priceId && PRICE_TO_TIER[priceId]) {
-        subscriptionTier = PRICE_TO_TIER[priceId];
-      } else {
-        // Fallback: check product metadata or default to premium
-        subscriptionTier = "premium";
+      // Use the primary (highest tier) subscription for dates
+      if (primarySubscription) {
+        if (primarySubscription.current_period_end && typeof primarySubscription.current_period_end === 'number') {
+          subscriptionEnd = new Date(primarySubscription.current_period_end * 1000).toISOString();
+        }
+        if (primarySubscription.current_period_start && typeof primarySubscription.current_period_start === 'number') {
+          subscriptionStart = new Date(primarySubscription.current_period_start * 1000).toISOString();
+        }
+        
+        logStep("Selected highest tier subscription", { 
+          subscriptionId: primarySubscription.id, 
+          tier: subscriptionTier,
+          periodStart: subscriptionStart,
+          periodEnd: subscriptionEnd 
+        });
       }
-      logStep("Determined subscription tier", { subscriptionTier });
     } else {
       // Check for canceled subscriptions that haven't expired yet
       const canceledSubs = await stripe.subscriptions.list({
         customer: customerId,
         status: "canceled",
-        limit: 5,
+        limit: 10,
       });
 
+      // Find highest tier among still-active canceled subscriptions
       for (const sub of canceledSubs.data) {
         if (sub.current_period_end && typeof sub.current_period_end === 'number') {
           const endDate = new Date(sub.current_period_end * 1000);
           if (endDate > new Date()) {
             // Subscription is canceled but still active until period end
-            hasActiveSub = true;
-            subscriptionEnd = endDate.toISOString();
             const priceId = sub.items.data[0]?.price?.id;
-            subscriptionTier = priceId && PRICE_TO_TIER[priceId] ? PRICE_TO_TIER[priceId] : "premium";
-            logStep("Found canceled but still active subscription", { subscriptionTier, endDate: subscriptionEnd });
-            break;
+            const tierForSub = priceId && PRICE_TO_TIER[priceId] ? PRICE_TO_TIER[priceId] : "premium";
+            
+            // Pick this subscription if it's a higher tier
+            if (getHighestTier(tierForSub, subscriptionTier) === tierForSub) {
+              hasActiveSub = true;
+              subscriptionTier = tierForSub;
+              subscriptionEnd = endDate.toISOString();
+              primarySubscription = sub;
+              logStep("Found canceled but still active subscription", { 
+                subscriptionId: sub.id,
+                tier: subscriptionTier, 
+                endDate: subscriptionEnd 
+              });
+            }
           }
         }
       }
@@ -181,18 +216,17 @@ serve(async (req) => {
       logStep("No active subscription found, setting to free tier");
     }
 
-    // Check if subscription is set to cancel at period end (pending cancellation)
+    // Check if the primary subscription is set to cancel at period end (pending cancellation)
     let cancelAtPeriodEnd = false;
     let scheduledTier: string | null = null;
     
-    if (subscriptions.data.length > 0) {
-      const subscription = subscriptions.data[0];
-      cancelAtPeriodEnd = subscription.cancel_at_period_end;
+    if (primarySubscription) {
+      cancelAtPeriodEnd = primarySubscription.cancel_at_period_end;
       
       // Check if there's a scheduled downgrade
-      if (subscription.schedule) {
+      if (primarySubscription.schedule) {
         try {
-          const schedule = await stripe.subscriptionSchedules.retrieve(subscription.schedule as string);
+          const schedule = await stripe.subscriptionSchedules.retrieve(primarySubscription.schedule as string);
           if (schedule.phases && schedule.phases.length > 1) {
             const nextPhase = schedule.phases[1];
             const nextPriceId = nextPhase.items?.[0]?.price as string;
