@@ -614,38 +614,69 @@ const Dreamflix = () => {
               </section>
             )}
 
+            {/* Worlds Preview */}
+            {worlds.filter(w => w.name !== "Other Dreams").length > 0 && (
+              <section>
+                <h2 className="text-xl font-semibold mb-4">Worlds</h2>
+                <HorizontalScroll gap="gap-4" className="pb-2">
+                  {worlds.filter(w => w.name !== "Other Dreams").map((world) => {
+                    const categoryInfo = WORLD_CATEGORIES[world.name] || { color: "from-gray-500 to-gray-700", emoji: "🌍" };
+                    return (
+                      <motion.div
+                        key={world.name}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        whileHover={{ scale: 1.02 }}
+                        className="flex-shrink-0 w-[280px] md:w-[320px]"
+                      >
+                        <Card className="bg-white/5 border-white/10 overflow-hidden">
+                          {/* Dream Thumbnails Grid */}
+                          <div className="grid grid-cols-3 gap-0.5 h-28">
+                            {world.dreams.slice(0, 3).map((dream, idx) => (
+                              <div key={dream.id} className="relative overflow-hidden">
+                                {dream.ai_image_url ? (
+                                  <img 
+                                    src={dream.ai_image_url} 
+                                    alt={dream.title}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className={`w-full h-full bg-gradient-to-br ${categoryInfo.color} flex items-center justify-center`}>
+                                    <span className="text-2xl opacity-50">{categoryInfo.emoji}</span>
+                                  </div>
+                                )}
+                                {idx === 2 && world.dreams.length > 3 && (
+                                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                    <span className="text-white font-semibold">+{world.dreams.length - 3}</span>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                          {/* World Info */}
+                          <div className="p-4">
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <h3 className="font-semibold text-white">{world.name}</h3>
+                                <p className="text-sm text-white/60">{world.count} dream{world.count !== 1 ? "s" : ""}</p>
+                              </div>
+                              <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${categoryInfo.color} flex items-center justify-center`}>
+                                <span className="text-lg">{categoryInfo.emoji}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </Card>
+                      </motion.div>
+                    );
+                  })}
+                </HorizontalScroll>
+              </section>
+            )}
+
             {/* AI Pattern Insights */}
             <div ref={aiAnalystRef}>
               <AIPatternInsights dreams={dreams} onTriggerRef={(fn) => { aiAnalystTriggerRef.current = fn; }} />
             </div>
-
-            {/* Recurring Worlds Preview */}
-            {worlds.length > 0 && (
-              <section>
-                <div className="flex items-center gap-2 mb-4">
-                  <Globe className="h-5 w-5 text-accent" />
-                  <h2 className="text-lg font-semibold">Recurring Worlds</h2>
-                </div>
-                <HorizontalScroll gap="gap-3" className="pb-2">
-                  {worlds.map((world) => (
-                    <div 
-                      key={world.name}
-                      className="flex-shrink-0 text-center"
-                    >
-                      <div className="w-16 h-16 rounded-lg bg-white/10 border border-white/20 overflow-hidden mb-2">
-                        {world.thumbnail ? (
-                          <img src={world.thumbnail} alt={world.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-2xl">🌍</div>
-                        )}
-                      </div>
-                      <p className="text-xs text-white/80">{world.name}</p>
-                      <p className="text-xs text-white/40">{world.count}x</p>
-                    </div>
-                  ))}
-                </HorizontalScroll>
-              </section>
-            )}
 
             {/* Infinite Scroll Trigger */}
             <div 
