@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Plus, X, Check, Users, Crop, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, X, Check, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -375,7 +375,7 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
                 {uploading ? (
                   <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
                 ) : (
-                  <Crop className="w-6 h-6 text-primary" />
+                  <Plus className="w-6 h-6 text-primary" />
                 )}
               </motion.div>
             </label>
