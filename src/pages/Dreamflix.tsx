@@ -19,6 +19,7 @@ import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
 import { BannerAd } from "@/components/BannerAd";
 import { AIPatternInsights } from "@/components/dreamflix/AIPatternInsights";
+import { PendingEpisodesBanner } from "@/components/PendingEpisodesBanner";
 import { LucidDreamPriming } from "@/components/dreamflix/LucidDreamPriming";
 import logo from "@/assets/logo.png";
 import { groupDreamsByWorld, generateStoryArcs, WORLD_CATEGORIES, DreamWithThemes } from "@/lib/dreamThemes";
@@ -477,6 +478,11 @@ const Dreamflix = () => {
             </div>
           </div>
         </header>
+
+        {/* Pending Episodes Banner */}
+        <div className="max-w-7xl mx-auto px-4 pt-3">
+          <PendingEpisodesBanner />
+        </div>
 
         {/* Action Buttons */}
         <div className="max-w-7xl mx-auto px-4 pt-3 flex items-center gap-2">

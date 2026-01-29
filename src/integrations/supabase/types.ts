@@ -467,6 +467,51 @@ export type Database = {
           },
         ]
       }
+      pending_episodes: {
+        Row: {
+          arc_name: string | null
+          audio_url: string | null
+          created_at: string
+          dream_ids: string[]
+          duration: number
+          error_message: string | null
+          id: string
+          narrative: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          video_url: string | null
+        }
+        Insert: {
+          arc_name?: string | null
+          audio_url?: string | null
+          created_at?: string
+          dream_ids: string[]
+          duration?: number
+          error_message?: string | null
+          id?: string
+          narrative?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          video_url?: string | null
+        }
+        Update: {
+          arc_name?: string | null
+          audio_url?: string | null
+          created_at?: string
+          dream_ids?: string[]
+          duration?: number
+          error_message?: string | null
+          id?: string
+          narrative?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          video_url?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
