@@ -111,72 +111,53 @@ async function generateVoiceover(text: string): Promise<ArrayBuffer> {
   return await response.arrayBuffer();
 }
 
-// Generate video using Replicate minimax - returns prediction for async polling
-async function startVideoGeneration(imageUrl: string, prompt: string): Promise<{ predictionId: string }> {
+// Generate video using Replicate Kling v2.1 (same as dream videos)
+async function generateVideo(imageUrl: string, prompt: string): Promise<string> {
   const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
   if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
 
-  console.log("Starting video generation with minimax/video-01");
-
-  const response = await fetch("https://api.replicate.com/v1/predictions", {
-    method: "POST",
-    headers: {
-      Authorization: `Token ${REPLICATE_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      version: "72c1a4e1d4dc12b3c5a9d0e8f5e6fd00c7c7b5a5",
+  console.log("Starting video generation with Kling v2.1");
+  
+  const replicate = new Replicate({ auth: REPLICATE_API_KEY });
+  
+  const videoPrompt = `Cinematic dream visualization: ${prompt}. Flowing, dynamic movement with surreal, ethereal quality. Smooth camera motion and subject animation.`;
+  
+  // Use 5 second duration for story arc trailers
+  const output = await replicate.run(
+    "kwaivgi/kling-v2.1",
+    {
       input: {
-        prompt: prompt,
-        first_frame_image: imageUrl,
-      },
-    }),
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    console.error("Replicate error:", error);
-    throw new Error("Failed to start video generation");
-  }
-
-  const data = await response.json();
-  return { predictionId: data.id };
-}
-
-// Poll for video completion (for sync flow when called from webhook)
-async function pollVideoGeneration(predictionId: string): Promise<string> {
-  const REPLICATE_API_KEY = Deno.env.get("REPLICATE_API_KEY");
-  if (!REPLICATE_API_KEY) throw new Error("REPLICATE_API_KEY not configured");
-
-  const maxAttempts = 120; // 10 minutes max
-  let attempts = 0;
-
-  while (attempts < maxAttempts) {
-    const response = await fetch(`https://api.replicate.com/v1/predictions/${predictionId}`, {
-      headers: {
-        Authorization: `Token ${REPLICATE_API_KEY}`,
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to check video status");
+        start_image: imageUrl,
+        prompt: videoPrompt,
+        duration: 5,
+        mode: "standard",
+        negative_prompt: "blurry, low quality, distorted, ugly, deformed",
+      }
     }
+  );
 
-    const data = await response.json();
-    console.log(`Video generation status: ${data.status}`);
-
-    if (data.status === "succeeded") {
-      return data.output;
-    } else if (data.status === "failed" || data.status === "canceled") {
-      throw new Error(`Video generation ${data.status}: ${data.error || "Unknown error"}`);
+  console.log("Replicate output:", JSON.stringify(output));
+  
+  // Extract URL from various response formats
+  let videoUrl: string | null = null;
+  
+  if (typeof output === 'string') {
+    videoUrl = output;
+  } else if (Array.isArray(output) && output.length > 0) {
+    videoUrl = typeof output[0] === 'string' ? output[0] : output[0].url?.() || String(output[0]);
+  } else if (output && typeof output === 'object') {
+    if ('url' in output && typeof (output as any).url === 'function') {
+      videoUrl = (output as any).url();
+    } else if ('output' in output) {
+      videoUrl = (output as any).output;
     }
-
-    // Wait 5 seconds before next poll
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    attempts++;
   }
-
-  throw new Error("Video generation timed out");
+  
+  if (!videoUrl) {
+    throw new Error("No video URL in Replicate response");
+  }
+  
+  return videoUrl;
 }
 
 // Store media to Supabase Storage
@@ -301,15 +282,12 @@ serve(async (req) => {
       const audioPath = `story-arcs/${userId}/${recapId}.mp3`;
       const audioUrl = await storeAudio(supabase, audioBuffer, audioPath);
 
-      // 3. Generate blended video - this is the long part
+      // 3. Generate video using Kling v2.1
       console.log("Starting video generation...");
-      const { predictionId } = await startVideoGeneration(baseDream.ai_image_url, videoPrompt);
-      
-      // Poll for completion (this is the blocking part)
-      console.log("Waiting for video generation to complete...");
-      const tempVideoUrl = await pollVideoGeneration(predictionId);
+      const tempVideoUrl = await generateVideo(baseDream.ai_image_url, videoPrompt);
 
-      // 4. Store video
+      // 4. Store video permanently
+      console.log("Storing video...");
       const videoPath = `story-arcs/${userId}/${recapId}.mp4`;
       const videoUrl = await storeMedia(supabase, tempVideoUrl, "dream-videos", videoPath);
 
