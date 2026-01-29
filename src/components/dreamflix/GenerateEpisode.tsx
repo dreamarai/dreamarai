@@ -525,10 +525,13 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
           </Button>
           {/* Free videos remaining indicator */}
           <p className="text-xs text-center text-white/50">
-            {freeVideosRemaining > 0 
-              ? `${freeVideosRemaining}/${isUltra ? '4' : '2'} free videos remain`
-              : "Free videos used up this month"
-            }
+            {isUltra ? (
+              freeVideosRemaining > 0 
+                ? `${freeVideosRemaining}/2 free videos remain • Weekly recaps included`
+                : "Free videos used • Weekly recaps still included"
+            ) : (
+              "Upgrade to Ultra for 2 free videos/month + weekly recaps"
+            )}
           </p>
         </div>
       </motion.div>
