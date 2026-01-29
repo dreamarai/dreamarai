@@ -36,7 +36,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
-  const [duration, setDuration] = useState<15 | 30>(15);
+  const [duration, setDuration] = useState<10 | 20>(10);
   const [freeVideosRemaining, setFreeVideosRemaining] = useState<number>(0);
   const { toast } = useToast();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -371,26 +371,26 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             <label className="text-sm text-white/70 mb-3 block">Video Type</label>
             <div className="flex gap-3">
               <button
-                onClick={() => setDuration(15)}
+                onClick={() => setDuration(10)}
                 className={`flex-1 p-4 rounded-xl border transition-colors ${
-                  duration === 15
+                  duration === 10
                     ? "bg-primary/20 border-primary"
                     : "bg-white/5 border-white/10 hover:border-white/20"
                 }`}
               >
                 <p className="font-semibold">Trailer</p>
-                <p className="text-xs text-white/60">15 seconds</p>
+                <p className="text-xs text-white/60">10 seconds</p>
               </button>
               <button
-                onClick={() => setDuration(30)}
+                onClick={() => setDuration(20)}
                 className={`flex-1 p-4 rounded-xl border transition-colors ${
-                  duration === 30
+                  duration === 20
                     ? "bg-primary/20 border-primary"
                     : "bg-white/5 border-white/10 hover:border-white/20"
                 }`}
               >
                 <p className="font-semibold">Episode</p>
-                <p className="text-xs text-white/60">30 seconds</p>
+                <p className="text-xs text-white/60">20 seconds</p>
               </button>
             </div>
           </div>
