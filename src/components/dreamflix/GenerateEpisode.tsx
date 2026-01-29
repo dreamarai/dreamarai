@@ -382,32 +382,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
             </div>
           </div>
 
-          {/* Selected Dreams Preview */}
-          {selectedDreams.length > 0 && (
-            <div className="flex-shrink-0">
-              <label className="text-sm text-white/70 mb-2 block">
-                Selected ({selectedDreams.length}/5)
-              </label>
-              <div className="flex gap-2 overflow-x-auto pb-2">
-                {selectedDreamObjects.map((dream) => (
-                  <div
-                    key={dream.id}
-                    className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden cursor-pointer group"
-                    onClick={() => toggleDream(dream.id)}
-                  >
-                    {dream.ai_image_url ? (
-                      <img src={dream.ai_image_url} alt={dream.title} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-white/10 flex items-center justify-center">🌙</div>
-                    )}
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <X className="h-4 w-4 text-white" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Selected Dreams Preview moved into scroll pane so the list height never shrinks */}
 
           {/* Search */}
           <div className="flex-shrink-0 relative">
@@ -430,6 +405,33 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
               className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-2 pb-24 touch-pan-y overscroll-contain"
               style={{ WebkitOverflowScrolling: "touch" }}
             >
+              {selectedDreams.length > 0 && (
+                <div className="p-2 rounded-xl border border-white/10 bg-white/5">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs text-white/70">Selected ({selectedDreams.length}/5)</p>
+                    <p className="text-xs text-white/50">Tap thumbnail to remove</p>
+                  </div>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {selectedDreamObjects.map((dream) => (
+                      <div
+                        key={dream.id}
+                        className="relative flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden cursor-pointer group"
+                        onClick={() => toggleDream(dream.id)}
+                      >
+                        {dream.ai_image_url ? (
+                          <img src={dream.ai_image_url} alt={dream.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full bg-white/10 flex items-center justify-center">🌙</div>
+                        )}
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <X className="h-4 w-4 text-white" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {dreams.map((dream) => (
                 <div
                   key={dream.id}
