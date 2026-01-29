@@ -18,7 +18,10 @@ interface FaceSelectorProps {
   onFacesChange: (faceIds: string[]) => void;
 }
 
-// Helper function to create cropped image
+// Maximum output size for face images to keep file sizes small
+const MAX_FACE_SIZE = 512;
+
+// Helper function to create cropped image with size limits
 const createCroppedImage = async (
   imageSrc: string,
   pixelCrop: Area
@@ -29,8 +32,17 @@ const createCroppedImage = async (
 
   if (!ctx) throw new Error("Could not get canvas context");
 
-  canvas.width = pixelCrop.width;
-  canvas.height = pixelCrop.height;
+  // Limit output size to prevent huge files
+  const scale = Math.min(1, MAX_FACE_SIZE / Math.max(pixelCrop.width, pixelCrop.height));
+  const outputWidth = Math.round(pixelCrop.width * scale);
+  const outputHeight = Math.round(pixelCrop.height * scale);
+
+  canvas.width = outputWidth;
+  canvas.height = outputHeight;
+
+  // Enable high-quality image smoothing for downscaling
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   ctx.drawImage(
     image,
@@ -40,16 +52,21 @@ const createCroppedImage = async (
     pixelCrop.height,
     0,
     0,
-    pixelCrop.width,
-    pixelCrop.height
+    outputWidth,
+    outputHeight
   );
 
-  // Use PNG for maximum quality face reference (lossless)
+  // Use JPEG with high quality (0.92) for much smaller file sizes
+  // This typically reduces file size by 80-90% compared to PNG
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Failed to create blob"));
-    }, "image/png");
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Failed to create blob"));
+      },
+      "image/jpeg",
+      0.92
+    );
   });
 };
 
@@ -206,12 +223,12 @@ export const FaceSelector = ({ selectedFaces, onFacesChange }: FaceSelectorProps
       // Create cropped image
       const croppedBlob = await createCroppedImage(imageToCrop, croppedAreaPixels);
 
-      // Upload to storage as PNG for better face quality with randomized filename
-      const fileName = `${user.id}/${crypto.randomUUID()}.png`;
+      // Upload to storage as JPEG with randomized filename (smaller file sizes)
+      const fileName = `${user.id}/${crypto.randomUUID()}.jpg`;
       const { error: uploadError } = await supabase.storage
         .from("face-images")
         .upload(fileName, croppedBlob, {
-          contentType: "image/png",
+          contentType: "image/jpeg",
           upsert: false,
         });
 
