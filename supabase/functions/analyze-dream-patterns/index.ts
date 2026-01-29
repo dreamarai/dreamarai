@@ -74,7 +74,16 @@ Emotion: ${emotion}`;
 
     const systemPrompt = `You are an expert dream analyst combining Jungian psychology, symbolic interpretation, and modern sleep science. Analyze the user's dream history to identify deep patterns, recurring symbols, and psychological themes.
 
+CRITICAL COMPREHENSION REQUIREMENT:
+Before any analysis, carefully read EVERY dream and note the EXACT details:
+• Identify the SPECIFIC people mentioned (e.g., "great grandparents" is NOT the same as "mother" or "parents")
+• Note exact locations, objects, and events as the dreamer described them
+• Do NOT generalize or substitute characters - use the dreamer's actual words
+• If someone mentions "a childhood friend", don't change it to "a family member"
+• Pay attention to relationships as described - ancestral figures are different from parents
+
 Your analysis should be:
+- ACCURATE to the actual dream content (never misidentify characters or relationships)
 - Insightful but not prescriptive (you're identifying patterns, not diagnosing)
 - Grounded in recognized dream symbolism
 - Personalized to the specific dream content
@@ -82,9 +91,9 @@ Your analysis should be:
 
 Focus on:
 1. Overarching themes that appear across multiple dreams
-2. Symbolic elements and their potential meanings
+2. Symbolic elements and their potential meanings (using the ACTUAL symbols from the dreams)
 3. Emotional patterns and progression over time
-4. Recurring elements (people, places, situations)
+4. Recurring elements (the ACTUAL people, places, situations as described)
 5. A personal insight synthesis`;
 
     const userPrompt = `Analyze this collection of ${dreams.length} dreams and identify patterns, themes, and symbolism:

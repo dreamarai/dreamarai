@@ -22,8 +22,9 @@ async function generateTrailerScript(dreams: Dream[], arcName: string): Promise<
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
+  // Pass fuller dream descriptions to avoid AI misunderstanding truncated content
   const dreamSummaries = dreams.map((d, i) => 
-    `Dream ${i + 1}: "${d.title}" - ${d.description.slice(0, 200)}... Emotion: ${d.emotion || "unknown"}, Tags: ${d.tags?.join(", ") || "none"}`
+    `Dream ${i + 1}: "${d.title}" - ${d.description.slice(0, 500)}${d.description.length > 500 ? '...' : ''} Emotion: ${d.emotion || "unknown"}, Tags: ${d.tags?.join(", ") || "none"}`
   ).join("\n\n");
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -39,12 +40,18 @@ async function generateTrailerScript(dreams: Dream[], arcName: string): Promise<
           role: "system",
           content: `You are a cinematic dream sequence director. Analyze these connected dreams to find their common thread - recurring themes, emotions, symbols, or narrative arc.
 
-Your job is to create a UNIFIED dream experience, not separate scenes. Find the emotional journey that connects all dreams into one flowing story.
+CRITICAL COMPREHENSION STEP (DO THIS FIRST):
+Before creating content, carefully read EACH dream and note:
+• The EXACT people mentioned (e.g., "great grandparents" is NOT "mother" - use the dreamer's actual words)
+• Specific locations, objects, and events as described
+• Do NOT substitute or generalize characters - if they mention "a stranger", don't change it to "a friend"
+
+Your job is to create a UNIFIED dream experience, not separate scenes. Find the emotional journey that connects all dreams into one flowing story while staying TRUE to the actual dream content.
 
 Respond with EXACTLY this JSON format:
 {
-  "narrative": "20-30 word poetic voiceover that weaves all dreams into ONE cohesive experience. Focus on the emotional journey and transformation.",
-  "videoPrompt": "A single flowing dream sequence description (50-80 words) that blends all dream elements together. Describe smooth morphing transitions between scenes, unified color palette, consistent dream logic. The scene should feel like ONE continuous dream, not a montage."
+  "narrative": "20-30 word poetic voiceover that weaves all dreams into ONE cohesive experience. Reference the ACTUAL characters/events from the dreams. Focus on the emotional journey and transformation.",
+  "videoPrompt": "A single flowing dream sequence description (50-80 words) that blends the ACTUAL dream elements together. Describe smooth morphing transitions between scenes, unified color palette, consistent dream logic. The scene should feel like ONE continuous dream, not a montage."
 }`
         },
         {
