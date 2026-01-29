@@ -7,6 +7,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const logStep = (step: string, details?: unknown) => {
+  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
+  console.log(`[CREATE-CHECKOUT] ${step}${detailsStr}`);
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -18,25 +23,56 @@ serve(async (req) => {
   );
 
   try {
+    logStep("Function started");
+
     const authHeader = req.headers.get("Authorization")!;
     const token = authHeader.replace("Bearer ", "");
     const { data } = await supabaseClient.auth.getUser(token);
     const user = data.user;
     if (!user?.email) throw new Error("User not authenticated or email not available");
+    logStep("User authenticated", { email: user.email });
 
     const { priceId } = await req.json();
     if (!priceId) throw new Error("Price ID is required");
+    logStep("Price ID received", { priceId });
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", { 
       apiVersion: "2025-08-27.basil" 
     });
 
+    // Find or create customer
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId;
+    let customerId: string | undefined;
     if (customers.data.length > 0) {
       customerId = customers.data[0].id;
+      logStep("Found existing customer", { customerId });
     }
 
+    // Check for existing active subscriptions and cancel them at period end
+    if (customerId) {
+      const existingSubscriptions = await stripe.subscriptions.list({
+        customer: customerId,
+        status: "active",
+        limit: 10,
+      });
+
+      if (existingSubscriptions.data.length > 0) {
+        logStep("Found existing subscriptions", { count: existingSubscriptions.data.length });
+        
+        // Cancel all existing subscriptions at period end (they'll continue until the billing period ends)
+        for (const sub of existingSubscriptions.data) {
+          await stripe.subscriptions.update(sub.id, {
+            cancel_at_period_end: true,
+          });
+          logStep("Set subscription to cancel at period end", { 
+            subscriptionId: sub.id,
+            currentPeriodEnd: new Date(sub.current_period_end * 1000).toISOString()
+          });
+        }
+      }
+    }
+
+    // Create checkout session for the new subscription
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
@@ -51,12 +87,15 @@ serve(async (req) => {
       cancel_url: `${req.headers.get("origin")}/subscriptions?canceled=true`,
     });
 
+    logStep("Checkout session created", { sessionId: session.id, url: session.url });
+
     return new Response(JSON.stringify({ url: session.url }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
+    logStep("ERROR", { message: errorMessage });
     return new Response(JSON.stringify({ error: errorMessage }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
