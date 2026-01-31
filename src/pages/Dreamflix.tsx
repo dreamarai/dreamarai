@@ -10,17 +10,16 @@ import { HorizontalScroll } from "@/components/ui/horizontal-scroll";
 import { useToast } from "@/hooks/use-toast";
 import { ContinueWatching } from "@/components/dreamflix/ContinueWatching";
 import { StoryArcTimeline } from "@/components/dreamflix/StoryArcTimeline";
-
 import { RecurringWorlds } from "@/components/dreamflix/RecurringWorlds";
 import { WatchRecap } from "@/components/dreamflix/WatchRecap";
 import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
 import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
-import { StoryArcVideoModal } from "@/components/dreamflix/StoryArcVideoModal";
 import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
 import { BannerAd } from "@/components/BannerAd";
 import { AIPatternInsights } from "@/components/dreamflix/AIPatternInsights";
 import { PendingEpisodesBanner } from "@/components/PendingEpisodesBanner";
 import { LucidDreamPriming } from "@/components/dreamflix/LucidDreamPriming";
+import { DreamSelectionModal } from "@/components/dreamflix/DreamSelectionModal";
 import logo from "@/assets/logo.png";
 import { groupDreamsByWorld, generateStoryArcs, WORLD_CATEGORIES, DreamWithThemes } from "@/lib/dreamThemes";
 
@@ -90,6 +89,7 @@ const Dreamflix = () => {
   const [userId, setUserId] = useState<string | null>(null);
   const [userFaces, setUserFaces] = useState<UserFace[]>([]);
   const [selectedArcForVideo, setSelectedArcForVideo] = useState<StoryArc | null>(null);
+  const [selectedWorldForVideo, setSelectedWorldForVideo] = useState<RecurringElement | null>(null);
   const [scanningFaces, setScanningFaces] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const aiAnalystRef = useRef<HTMLDivElement>(null);
@@ -653,9 +653,9 @@ const Dreamflix = () => {
                               </div>
                             ))}
                           </div>
-                          {/* World Info */}
+                          {/* World Info & Actions */}
                           <div className="p-4">
-                            <div className="flex items-start justify-between">
+                            <div className="flex items-start justify-between mb-3">
                               <div>
                                 <h3 className="font-semibold text-white">{world.name}</h3>
                                 <p className="text-sm text-white/60">{world.count} dream{world.count !== 1 ? "s" : ""}</p>
@@ -664,6 +664,17 @@ const Dreamflix = () => {
                                 <span className="text-lg">{categoryInfo.emoji}</span>
                               </div>
                             </div>
+                            <Button
+                              size="sm"
+                              className="w-full bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 gap-2"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedWorldForVideo(world);
+                              }}
+                            >
+                              <Film className="h-4 w-4" />
+                              Create Dream Reel
+                            </Button>
                           </div>
                         </Card>
                       </motion.div>
@@ -726,6 +737,34 @@ const Dreamflix = () => {
           )}
         </AnimatePresence>
 
+        {/* Arc Dream Selection Modal */}
+        <AnimatePresence>
+          {selectedArcForVideo && (
+            <DreamSelectionModal
+              title={selectedArcForVideo.name}
+              subtitle={selectedArcForVideo.theme}
+              color={selectedArcForVideo.color}
+              dreams={selectedArcForVideo.dreams}
+              userTier={subscriptionTier}
+              onClose={() => setSelectedArcForVideo(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* World Dream Selection Modal */}
+        <AnimatePresence>
+          {selectedWorldForVideo && (
+            <DreamSelectionModal
+              title={selectedWorldForVideo.name}
+              subtitle={`${selectedWorldForVideo.count} dreams`}
+              color={WORLD_CATEGORIES[selectedWorldForVideo.name]?.color || "from-gray-500 to-gray-700"}
+              dreams={selectedWorldForVideo.dreams}
+              userTier={subscriptionTier}
+              onClose={() => setSelectedWorldForVideo(null)}
+            />
+          )}
+        </AnimatePresence>
+
         {/* Generate Episode Modal */}
         <AnimatePresence>
           {showGenerateModal && (
@@ -736,16 +775,6 @@ const Dreamflix = () => {
           )}
         </AnimatePresence>
 
-        {/* Story Arc Video Modal */}
-        <AnimatePresence>
-          {selectedArcForVideo && (
-            <StoryArcVideoModal
-              arc={selectedArcForVideo}
-              userTier={subscriptionTier}
-              onClose={() => setSelectedArcForVideo(null)}
-            />
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );

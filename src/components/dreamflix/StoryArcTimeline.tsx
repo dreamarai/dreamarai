@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, ChevronDown, ChevronUp, Calendar, Film, Sparkles } from "lucide-react";
+import { Play, ChevronDown, ChevronUp, Calendar, Film } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { StoryArcVideoModal } from "./StoryArcVideoModal";
+import { DreamSelectionModal } from "./DreamSelectionModal";
 
 interface Dream {
   id: string;
@@ -65,104 +65,103 @@ export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: Story
           transition={{ delay: arcIndex * 0.1 }}
         >
           <Card className="bg-white/5 border-white/10 overflow-hidden">
-            {/* Arc Header */}
-            <div className="p-4 flex items-center justify-between">
-              <button
-                onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
-                className="flex-1 flex items-center gap-4 text-left hover:opacity-80 transition-opacity"
-              >
+            {/* Arc Header - Clickable to expand */}
+            <div 
+              className="p-4 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors"
+              onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
+            >
+              <div className="flex-1 flex items-center gap-4">
                 <div className={`w-3 h-3 rounded-full bg-gradient-to-r ${arc.color}`} />
                 <div>
                   <h3 className="font-semibold text-lg">{arc.name}</h3>
                   <p className="text-sm text-white/60">{arc.dreams.length} episodes • Theme: {arc.theme}</p>
                 </div>
-              </button>
+              </div>
               <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedArcForVideo(arc);
-                    }}
-                  >
-                    <Film className="h-4 w-4" />
-                    <span className="hidden sm:inline">Create Dream Reel</span>
-                  </Button>
-                <button
-                  onClick={() => setExpandedArc(expandedArc === arc.id ? null : arc.id)}
-                  className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedArcForVideo(arc);
+                  }}
                 >
+                  <Film className="h-4 w-4" />
+                  <span className="hidden sm:inline">Create Dream Reel</span>
+                </Button>
+                <div className="p-2">
                   {expandedArc === arc.id ? (
                     <ChevronUp className="h-5 w-5 text-white/60" />
                   ) : (
                     <ChevronDown className="h-5 w-5 text-white/60" />
                   )}
-                </button>
+                </div>
               </div>
             </div>
 
-            {/* Arc Timeline */}
-            {expandedArc === arc.id && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="border-t border-white/10"
-              >
-                <div className="p-4 space-y-4">
-                  {arc.dreams
-                    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-                    .map((dream, dreamIndex) => (
-                      <div 
-                        key={dream.id}
-                        className="flex gap-4 group cursor-pointer hover:bg-white/5 rounded-lg p-3 -m-3 transition-colors"
-                        onClick={() => navigate(`/dream/${dream.id}`)}
-                      >
-                        {/* Timeline connector */}
-                        <div className="flex flex-col items-center">
-                          <div className={`w-8 h-8 rounded-full bg-gradient-to-r ${arc.color} flex items-center justify-center text-sm font-bold`}>
-                            {dreamIndex + 1}
-                          </div>
-                          {dreamIndex < arc.dreams.length - 1 && (
-                            <div className="w-0.5 h-full bg-white/20 mt-2" />
-                          )}
-                        </div>
-
-                        {/* Dream Card */}
-                        <div className="flex-1 flex gap-4">
-                          <div className="w-24 h-16 rounded-lg overflow-hidden flex-shrink-0">
-                            {dream.ai_image_url ? (
-                              <img 
-                                src={dream.ai_image_url} 
-                                alt={dream.title}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                                <span className="text-xl">🌙</span>
-                              </div>
+            {/* Arc Timeline - Shows dreams when expanded */}
+            <AnimatePresence>
+              {expandedArc === arc.id && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="border-t border-white/10"
+                >
+                  <div className="p-4 space-y-4">
+                    {arc.dreams
+                      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+                      .map((dream, dreamIndex) => (
+                        <div 
+                          key={dream.id}
+                          className="flex gap-4 group cursor-pointer hover:bg-white/5 rounded-lg p-3 -m-3 transition-colors"
+                          onClick={() => navigate(`/dream/${dream.id}`)}
+                        >
+                          {/* Timeline connector */}
+                          <div className="flex flex-col items-center">
+                            <div className={`w-8 h-8 rounded-full bg-gradient-to-r ${arc.color} flex items-center justify-center text-sm font-bold`}>
+                              {dreamIndex + 1}
+                            </div>
+                            {dreamIndex < arc.dreams.length - 1 && (
+                              <div className="w-0.5 h-full bg-white/20 mt-2" />
                             )}
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <h4 className="font-medium truncate">{dream.title}</h4>
-                              {dream.ai_video_url && (
-                                <Play className="h-4 w-4 text-primary flex-shrink-0" />
+
+                          {/* Dream Card */}
+                          <div className="flex-1 flex gap-4">
+                            <div className="w-24 h-16 rounded-lg overflow-hidden flex-shrink-0">
+                              {dream.ai_image_url ? (
+                                <img 
+                                  src={dream.ai_image_url} 
+                                  alt={dream.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                                  <span className="text-xl">🌙</span>
+                                </div>
                               )}
                             </div>
-                            <p className="text-sm text-white/60 line-clamp-1">{dream.description}</p>
-                            <p className="text-xs text-white/40 mt-1">
-                              {format(new Date(dream.created_at), "MMMM d, yyyy")}
-                            </p>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <h4 className="font-medium truncate">{dream.title}</h4>
+                                {dream.ai_video_url && (
+                                  <Play className="h-4 w-4 text-primary flex-shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-sm text-white/60 line-clamp-1">{dream.description}</p>
+                              <p className="text-xs text-white/40 mt-1">
+                                {format(new Date(dream.created_at), "MMMM d, yyyy")}
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                </div>
-              </motion.div>
-            )}
+                      ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </Card>
         </motion.div>
       ))}
@@ -191,11 +190,14 @@ export const StoryArcTimeline = ({ storyArcs, dreams, userTier = "free" }: Story
         </div>
       </Card>
 
-      {/* Story Arc Video Modal */}
+      {/* Dream Selection Modal */}
       <AnimatePresence>
         {selectedArcForVideo && (
-          <StoryArcVideoModal
-            arc={selectedArcForVideo}
+          <DreamSelectionModal
+            title={selectedArcForVideo.name}
+            subtitle={selectedArcForVideo.theme}
+            color={selectedArcForVideo.color}
+            dreams={selectedArcForVideo.dreams}
             userTier={userTier}
             onClose={() => setSelectedArcForVideo(null)}
           />
