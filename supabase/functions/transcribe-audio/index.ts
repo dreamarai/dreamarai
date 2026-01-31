@@ -76,59 +76,43 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
+    const ELEVENLABS_API_KEY = Deno.env.get('ELEVENLABS_API_KEY');
+    if (!ELEVENLABS_API_KEY) {
+      throw new Error('ELEVENLABS_API_KEY is not configured');
+    }
+
     // Determine file extension from client mimeType
     // iOS sends audio/aac, Android may send audio/mp4 or audio/aac, web sends audio/webm
     const actualMimeType = mimeType || 'audio/webm';
     
-    // Map MIME types to OpenAI-supported extensions
-    let extension = 'webm';
-    let openAiMimeType = actualMimeType;
-    
-    if (actualMimeType.includes('aac') || actualMimeType.includes('mp4') || actualMimeType.includes('m4a')) {
-      extension = 'm4a';
-      openAiMimeType = 'audio/mp4'; // OpenAI accepts audio/mp4 for m4a files
-    } else if (actualMimeType.includes('mpeg') || actualMimeType.includes('mp3')) {
-      extension = 'mp3';
-      openAiMimeType = 'audio/mpeg';
-    } else if (actualMimeType.includes('wav')) {
-      extension = 'wav';
-      openAiMimeType = 'audio/wav';
-    } else if (actualMimeType.includes('ogg') || actualMimeType.includes('oga')) {
-      extension = 'ogg';
-      openAiMimeType = 'audio/ogg';
-    } else if (actualMimeType.includes('flac')) {
-      extension = 'flac';
-      openAiMimeType = 'audio/flac';
-    }
-    // webm stays as default
-    
-    console.log('Received audio data for transcription, clientMimeType:', actualMimeType, 'openAiMimeType:', openAiMimeType, 'extension:', extension);
+    console.log('Received audio data for transcription, mimeType:', actualMimeType);
 
     // Process audio in chunks
     const binaryAudio = processBase64Chunks(audio);
     console.log('Processed audio data, size:', binaryAudio.length);
     
-    // Prepare form data with correct mime type for OpenAI
+    // Prepare form data for ElevenLabs
+    // ElevenLabs STT accepts most audio formats natively including AAC
     const formData = new FormData();
-    const blob = new Blob([binaryAudio], { type: openAiMimeType });
-    formData.append('file', blob, `audio.${extension}`);
-    formData.append('model', 'whisper-1');
+    const blob = new Blob([binaryAudio], { type: actualMimeType });
+    formData.append('file', blob, 'audio');
+    formData.append('model_id', 'scribe_v2');
 
-    console.log('Sending to OpenAI Whisper API');
+    console.log('Sending to ElevenLabs Scribe API');
 
-    // Send to OpenAI
-    const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+    // Send to ElevenLabs Speech-to-Text
+    const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
+        'xi-api-key': ELEVENLABS_API_KEY,
       },
       body: formData,
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('OpenAI API error:', errorText);
-      throw new Error(`OpenAI API error: ${errorText}`);
+      console.error('ElevenLabs API error:', errorText);
+      throw new Error(`ElevenLabs API error: ${errorText}`);
     }
 
     const result = await response.json();
