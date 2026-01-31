@@ -76,13 +76,33 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
-    // Determine file extension and mime type from client or default to webm
+    // Determine file extension from client mimeType
+    // iOS sends audio/aac, Android may send audio/mp4 or audio/aac, web sends audio/webm
     const actualMimeType = mimeType || 'audio/webm';
-    const extension = actualMimeType.includes('aac') ? 'm4a' : 
-                      actualMimeType.includes('mp4') ? 'm4a' :
-                      actualMimeType.includes('mpeg') ? 'mp3' : 'webm';
     
-    console.log('Received audio data for transcription, mimeType:', actualMimeType, 'extension:', extension);
+    // Map MIME types to OpenAI-supported extensions
+    let extension = 'webm';
+    let openAiMimeType = actualMimeType;
+    
+    if (actualMimeType.includes('aac') || actualMimeType.includes('mp4') || actualMimeType.includes('m4a')) {
+      extension = 'm4a';
+      openAiMimeType = 'audio/mp4'; // OpenAI accepts audio/mp4 for m4a files
+    } else if (actualMimeType.includes('mpeg') || actualMimeType.includes('mp3')) {
+      extension = 'mp3';
+      openAiMimeType = 'audio/mpeg';
+    } else if (actualMimeType.includes('wav')) {
+      extension = 'wav';
+      openAiMimeType = 'audio/wav';
+    } else if (actualMimeType.includes('ogg') || actualMimeType.includes('oga')) {
+      extension = 'ogg';
+      openAiMimeType = 'audio/ogg';
+    } else if (actualMimeType.includes('flac')) {
+      extension = 'flac';
+      openAiMimeType = 'audio/flac';
+    }
+    // webm stays as default
+    
+    console.log('Received audio data for transcription, clientMimeType:', actualMimeType, 'openAiMimeType:', openAiMimeType, 'extension:', extension);
 
     // Process audio in chunks
     const binaryAudio = processBase64Chunks(audio);
@@ -90,7 +110,7 @@ serve(async (req) => {
     
     // Prepare form data with correct mime type for OpenAI
     const formData = new FormData();
-    const blob = new Blob([binaryAudio], { type: actualMimeType });
+    const blob = new Blob([binaryAudio], { type: openAiMimeType });
     formData.append('file', blob, `audio.${extension}`);
     formData.append('model', 'whisper-1');
 
