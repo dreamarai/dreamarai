@@ -67,6 +67,7 @@ interface WeeklyRecap {
   week_start: string;
   created_at: string;
   dream_ids?: string[];
+  thumbnail_url?: string | null;
 }
 
 const DREAMS_PER_PAGE = 20;
@@ -200,7 +201,26 @@ const Dreamflix = () => {
       const deduplicatedRecaps = Array.from(recapsByWeek.values())
         .sort((a, b) => new Date(b.week_start).getTime() - new Date(a.week_start).getTime());
       
-      setWeeklyRecaps(deduplicatedRecaps);
+      // Fetch thumbnail for each recap (first dream's image)
+      const recapsWithThumbnails = await Promise.all(
+        deduplicatedRecaps.map(async (recap) => {
+          if (!recap.dream_ids || recap.dream_ids.length === 0) return recap;
+          
+          // Get first dream's image
+          const { data: dreamData } = await supabase
+            .from("dreams")
+            .select("ai_image_url")
+            .eq("id", recap.dream_ids[0])
+            .single();
+          
+          return {
+            ...recap,
+            thumbnail_url: dreamData?.ai_image_url || null
+          };
+        })
+      );
+      
+      setWeeklyRecaps(recapsWithThumbnails);
       
       // Don't auto-open a recap modal on page entry.
       // (We still show recaps in the timeline/cards; user explicitly chooses what to watch.)

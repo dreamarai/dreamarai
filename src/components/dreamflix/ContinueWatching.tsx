@@ -26,6 +26,7 @@ interface WeeklyRecap {
   week_start: string;
   created_at: string;
   dream_ids?: string[];
+  thumbnail_url?: string | null;
 }
 
 interface ContinueWatchingProps {
@@ -257,10 +258,8 @@ export const ContinueWatching = ({
                   .filter(r => r.status === "completed")
                   .slice(1, 5)
                   .map((recap, index) => {
-                    // Get the first dream's image as thumbnail
-                    const firstDreamId = recap.dream_ids?.[0];
-                    const firstDream = firstDreamId ? dreams.find(d => d.id === firstDreamId) : null;
-                    const thumbnailUrl = firstDream?.ai_image_url;
+                    // Use thumbnail_url from recap (fetched from first dream)
+                    const thumbnailUrl = recap.thumbnail_url;
 
                     return (
                       <motion.div
@@ -290,12 +289,12 @@ export const ContinueWatching = ({
                               </div>
                             </div>
                           </div>
-                        <div className="p-3">
-                          <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
-                          <p className="text-xs text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
-                        </div>
-                      </Card>
-                    </motion.div>
+                          <div className="p-3">
+                            <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                            <p className="text-xs text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
+                          </div>
+                        </Card>
+                      </motion.div>
                     );
                   })}
               </HorizontalScroll>
