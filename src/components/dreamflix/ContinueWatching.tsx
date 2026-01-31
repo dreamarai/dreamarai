@@ -253,34 +253,51 @@ export const ContinueWatching = ({
                 Previous Weekly Recaps
               </h3>
               <HorizontalScroll className="pb-2">
-                {weeklyRecaps
+              {weeklyRecaps
                   .filter(r => r.status === "completed")
                   .slice(1, 5)
-                  .map((recap, index) => (
-                    <motion.div
-                      key={recap.id}
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="flex-shrink-0 w-48 cursor-pointer group"
-                      onClick={() => onWatchWeeklyRecap?.(recap)}
-                    >
-                      <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
-                        <div className="relative aspect-video flex items-center justify-center">
-                          <Film className="h-10 w-10 text-primary/50" />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
-                              <Play className="h-5 w-5 text-white fill-white" />
+                  .map((recap, index) => {
+                    // Get the first dream's image as thumbnail
+                    const firstDreamId = recap.dream_ids?.[0];
+                    const firstDream = firstDreamId ? dreams.find(d => d.id === firstDreamId) : null;
+                    const thumbnailUrl = firstDream?.ai_image_url;
+
+                    return (
+                      <motion.div
+                        key={recap.id}
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="flex-shrink-0 w-48 cursor-pointer group"
+                        onClick={() => onWatchWeeklyRecap?.(recap)}
+                      >
+                        <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
+                          <div className="relative aspect-video">
+                            {thumbnailUrl ? (
+                              <img 
+                                src={thumbnailUrl} 
+                                alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 to-accent/20">
+                                <Film className="h-10 w-10 text-primary/50" />
+                              </div>
+                            )}
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <div className="bg-white/20 backdrop-blur-sm rounded-full p-2">
+                                <Play className="h-5 w-5 text-white fill-white" />
+                              </div>
                             </div>
                           </div>
-                        </div>
                         <div className="p-3">
                           <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
                           <p className="text-xs text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
                         </div>
                       </Card>
                     </motion.div>
-                  ))}
+                    );
+                  })}
               </HorizontalScroll>
             </div>
           )}
