@@ -34,6 +34,7 @@ import { navigateToExternal } from "@/lib/navigateToExternal";
 import { Switch } from "@/components/ui/switch";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { usePlatform } from "@/hooks/usePlatform";
+import { VoiceRecorder } from 'capacitor-voice-recorder';
 import { purchaseProduct } from "@/lib/iap";
 import { BOLT_ONS, FACE_PACKS, SUBSCRIPTION_TIERS } from "@/lib/pricing";
 import {
@@ -928,13 +929,13 @@ const DreamJournal = () => {
       }
 
       // Use the native capacitor-voice-recorder plugin on iOS / Android
+      // CRITICAL: On iOS WKWebView, recording MUST start synchronously from user gesture
+      // Do NOT use dynamic import() here as it breaks the gesture context
       if (isNative) {
-        console.log("[Mic] Attempting native VoiceRecorder plugin...");
+        console.log("[Mic] Attempting native VoiceRecorder plugin (pre-imported)...");
         try {
-          const { VoiceRecorder } = await import('capacitor-voice-recorder');
-          console.log("[Mic] VoiceRecorder imported:", VoiceRecorder);
-
-          // Check/request permission
+          // Check/request permission first
+          console.log("[Mic] Checking permission...");
           const permResult = await VoiceRecorder.requestAudioRecordingPermission();
           console.log("[Mic] Permission result:", JSON.stringify(permResult));
 
@@ -948,7 +949,7 @@ const DreamJournal = () => {
           localStorage.setItem('micPermissionGranted', 'true');
           micPermissionGranted.current = true;
 
-          // Start recording
+          // Start recording immediately - this must happen close to the user tap
           console.log("[Mic] Calling VoiceRecorder.startRecording...");
           const startResult = await VoiceRecorder.startRecording();
           console.log("[Mic] startRecording result:", JSON.stringify(startResult));
@@ -1062,14 +1063,11 @@ const DreamJournal = () => {
   const stopRecording = async () => {
     console.log("[Mic] stopRecording called, isRecording:", isRecording, "isNative:", isNative);
     
-    // Native recording - use voice recorder plugin
+    // Native recording - use voice recorder plugin (pre-imported at top of file)
     if (isNative && isRecording) {
       try {
-        if (isNative) {
-          await Haptics.impact({ style: ImpactStyle.Light });
-        }
+        await Haptics.impact({ style: ImpactStyle.Light });
         
-        const { VoiceRecorder } = await import('capacitor-voice-recorder');
         const result = await VoiceRecorder.stopRecording();
         console.log("[Mic] Native stop result:", result.value?.mimeType, "data length:", result.value?.recordDataBase64?.length);
         
