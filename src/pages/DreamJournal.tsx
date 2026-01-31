@@ -1115,40 +1115,54 @@ const DreamJournal = () => {
 
   const transcribeAudio = async (audioBlob: Blob) => {
     setIsTranscribing(true);
+    console.log("[Mic] transcribeAudio called, blob size:", audioBlob.size, "type:", audioBlob.type);
+    
     try {
-      // Convert blob to base64
-      const reader = new FileReader();
-      reader.readAsDataURL(audioBlob);
-      
-      reader.onloadend = async () => {
-        const base64Audio = (reader.result as string).split(',')[1];
+      // Convert blob to base64 using Promise wrapper (fixes async timing issue)
+      const base64Audio = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result as string;
+          const base64 = result.split(',')[1];
+          console.log("[Mic] Base64 conversion complete, length:", base64?.length);
+          resolve(base64);
+        };
+        reader.onerror = () => reject(new Error("Failed to read audio file"));
+        reader.readAsDataURL(audioBlob);
+      });
 
-        const { data, error } = await supabase.functions.invoke("transcribe-audio", {
-          body: { audio: base64Audio },
+      console.log("[Mic] Calling transcribe-audio edge function...");
+      const { data, error } = await supabase.functions.invoke("transcribe-audio", {
+        body: { audio: base64Audio, mimeType: audioBlob.type || 'audio/webm' },
+      });
+
+      console.log("[Mic] Edge function response:", { data, error });
+
+      if (error) throw error;
+
+      if (data?.error) {
+        toast({
+          title: "Transcription Error",
+          description: data.error,
+          variant: "destructive",
         });
+        return;
+      }
 
-        if (error) throw error;
-
-        if (data.error) {
-          toast({
-            title: "Transcription Error",
-            description: data.error,
-            variant: "destructive",
-          });
-          return;
-        }
-
-        // Append transcribed text to description
-        const newText = data.text;
+      // Append transcribed text to description
+      const newText = data?.text;
+      if (newText) {
         setDescription(prev => prev ? `${prev}\n\n${newText}` : newText);
         
         toast({
           title: "Transcription complete!",
           description: "Your voice has been converted to text",
         });
-      };
+      } else {
+        console.warn("[Mic] No text in response:", data);
+      }
     } catch (error: any) {
-      console.error("Error transcribing audio:", error);
+      console.error("[Mic] Error transcribing audio:", error);
       toast({
         title: "Transcription Error",
         description: error.message || "Could not transcribe audio",

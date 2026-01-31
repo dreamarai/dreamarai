@@ -70,22 +70,28 @@ serve(async (req) => {
 
     console.log('Transcribing audio for user:', user.id);
 
-    const { audio } = await req.json();
+    const { audio, mimeType } = await req.json();
     
     if (!audio) {
       throw new Error('No audio data provided');
     }
 
-    console.log('Received audio data for transcription');
+    // Determine file extension and mime type from client or default to webm
+    const actualMimeType = mimeType || 'audio/webm';
+    const extension = actualMimeType.includes('aac') ? 'm4a' : 
+                      actualMimeType.includes('mp4') ? 'm4a' :
+                      actualMimeType.includes('mpeg') ? 'mp3' : 'webm';
+    
+    console.log('Received audio data for transcription, mimeType:', actualMimeType, 'extension:', extension);
 
     // Process audio in chunks
     const binaryAudio = processBase64Chunks(audio);
     console.log('Processed audio data, size:', binaryAudio.length);
     
-    // Prepare form data
+    // Prepare form data with correct mime type for OpenAI
     const formData = new FormData();
-    const blob = new Blob([binaryAudio], { type: 'audio/webm' });
-    formData.append('file', blob, 'audio.webm');
+    const blob = new Blob([binaryAudio], { type: actualMimeType });
+    formData.append('file', blob, `audio.${extension}`);
     formData.append('model', 'whisper-1');
 
     console.log('Sending to OpenAI Whisper API');
