@@ -1133,7 +1133,7 @@ const DreamJournal = () => {
 
       console.log("[Mic] Calling transcribe-audio edge function...");
       const { data, error } = await supabase.functions.invoke("transcribe-audio", {
-        body: { audio: base64Audio, mimeType: audioBlob.type || 'audio/webm' },
+        body: { audio: base64Audio, mimeType: audioBlob.type || 'audio/webm', platform },
       });
 
       console.log("[Mic] Edge function response:", { data, error });
