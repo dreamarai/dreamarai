@@ -66,10 +66,10 @@ const Dreams = () => {
   const [dateFilter, setDateFilter] = useState<DateFilter>({ startDate: null, endDate: null, preset: null });
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
-  const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
+  const [monthlyRecaps, setMonthlyRecaps] = useState<any[]>([]);
   const [dreamsWithVideos, setDreamsWithVideos] = useState<Dream[]>([]);
   const [completedEpisodes, setCompletedEpisodes] = useState<CompletedEpisode[]>([]);
-  const [selectedRecap, setSelectedRecap] = useState<WeeklyRecap | null>(null);
+  const [selectedRecap, setSelectedRecap] = useState<any | null>(null);
   const [selectedEpisode, setSelectedEpisode] = useState<CompletedEpisode | null>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -90,7 +90,7 @@ const Dreams = () => {
   useEffect(() => {
     fetchDreams();
     fetchUserTier();
-    fetchWeeklyRecaps();
+    fetchMonthlyRecaps();
     fetchDreamsWithVideos();
     fetchCompletedEpisodes();
   }, []);
@@ -109,26 +109,26 @@ const Dreams = () => {
     }
   };
 
-  const fetchWeeklyRecaps = async () => {
+  const fetchMonthlyRecaps = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
       const { data, error } = await supabase
-        .from("weekly_recaps")
+        .from("monthly_recaps")
         .select("*")
         .eq("user_id", user.id)
         .eq("status", "completed")
-        .order("week_start", { ascending: false })
+        .order("month_start", { ascending: false })
         .limit(10);
 
       if (error) throw error;
       
-      const recaps = (data as WeeklyRecap[]) || [];
+      const recaps = data || [];
       
       // Fetch thumbnails from first dream of each recap
       if (recaps.length > 0) {
-        const allDreamIds = recaps.flatMap(r => r.dream_ids?.[0] ? [r.dream_ids[0]] : []);
+        const allDreamIds = recaps.flatMap((r: any) => r.dream_ids?.[0] ? [r.dream_ids[0]] : []);
         
         if (allDreamIds.length > 0) {
           const { data: dreamData } = await supabase
@@ -143,8 +143,7 @@ const Dreams = () => {
             }
           });
           
-          // Attach thumbnail to each recap
-          recaps.forEach(recap => {
+          recaps.forEach((recap: any) => {
             if (recap.dream_ids?.[0]) {
               recap.thumbnail_url = thumbnailMap[recap.dream_ids[0]];
             }
@@ -152,9 +151,9 @@ const Dreams = () => {
         }
       }
       
-      setWeeklyRecaps(recaps);
+      setMonthlyRecaps(recaps);
     } catch (error) {
-      console.error("Error fetching weekly recaps:", error);
+      console.error("Error fetching monthly recaps:", error);
     }
   };
 
@@ -451,7 +450,7 @@ const Dreams = () => {
           <PendingEpisodesBanner />
 
           {/* Videos & Recaps Section */}
-          {(weeklyRecaps.length > 0 || dreamsWithVideos.length > 0 || completedEpisodes.length > 0) && (
+          {(monthlyRecaps.length > 0 || dreamsWithVideos.length > 0 || completedEpisodes.length > 0) && (
             <section className="mb-8">
               <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
                 <Film className="h-5 w-5 text-primary" />
@@ -470,12 +469,12 @@ const Dreams = () => {
                     // Combine all video items with a type discriminator
                     type VideoItem = 
                       | { type: 'episode'; data: CompletedEpisode; created_at: string }
-                      | { type: 'recap'; data: WeeklyRecap; created_at: string }
+                      | { type: 'recap'; data: any; created_at: string }
                       | { type: 'dream'; data: Dream; created_at: string };
                     
                     const allItems: VideoItem[] = [
                       ...completedEpisodes.map(e => ({ type: 'episode' as const, data: e, created_at: e.created_at })),
-                      ...weeklyRecaps.map(r => ({ type: 'recap' as const, data: r, created_at: r.created_at })),
+                      ...monthlyRecaps.map(r => ({ type: 'recap' as const, data: r, created_at: r.created_at })),
                       ...dreamsWithVideos.map(d => ({ type: 'dream' as const, data: d, created_at: d.created_at })),
                     ];
                     

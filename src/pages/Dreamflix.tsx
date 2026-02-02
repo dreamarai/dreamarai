@@ -13,8 +13,8 @@ import { StoryArcTimeline } from "@/components/dreamflix/StoryArcTimeline";
 import { RecurringWorlds } from "@/components/dreamflix/RecurringWorlds";
 import { WatchRecap } from "@/components/dreamflix/WatchRecap";
 import { GenerateEpisode } from "@/components/dreamflix/GenerateEpisode";
-import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
-import { WeeklyDreamTimeline } from "@/components/dreamflix/WeeklyDreamTimeline";
+import { MonthlyRecapPlayer } from "@/components/dreamflix/MonthlyRecapPlayer";
+import { MonthlyDreamTimeline } from "@/components/dreamflix/MonthlyDreamTimeline";
 import { BannerAd } from "@/components/BannerAd";
 import { AIPatternInsights } from "@/components/dreamflix/AIPatternInsights";
 import { PendingEpisodesBanner } from "@/components/PendingEpisodesBanner";
@@ -58,13 +58,13 @@ interface RecurringElement {
   thumbnail: string | null;
 }
 
-interface WeeklyRecap {
+interface MonthlyRecap {
   id: string;
   video_url: string | null;
   audio_url: string | null;
   narrative: string | null;
   status: string;
-  week_start: string;
+  month_start: string;
   created_at: string;
   dream_ids?: string[];
   thumbnail_url?: string | null;
@@ -77,14 +77,14 @@ const Dreamflix = () => {
   const [storyArcs, setStoryArcs] = useState<StoryArc[]>([]);
   const [characters, setCharacters] = useState<RecurringElement[]>([]);
   const [worlds, setWorlds] = useState<RecurringElement[]>([]);
-  const [weeklyRecaps, setWeeklyRecaps] = useState<WeeklyRecap[]>([]);
+  const [monthlyRecaps, setMonthlyRecaps] = useState<MonthlyRecap[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [generatingRecap, setGeneratingRecap] = useState(false);
   const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const [selectedRecap, setSelectedRecap] = useState<Dream | null>(null);
-  const [selectedWeeklyRecap, setSelectedWeeklyRecap] = useState<WeeklyRecap | null>(null);
+  const [selectedMonthlyRecap, setSelectedMonthlyRecap] = useState<MonthlyRecap | null>(null);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [activeTab, setActiveTab] = useState("hub");
   const [userId, setUserId] = useState<string | null>(null);
@@ -174,39 +174,37 @@ const Dreamflix = () => {
       const faces = facesData || [];
       setUserFaces(faces);
       
-      // Fetch weekly recaps - order by week_start DESC, then created_at DESC to get most recent per week
+      // Fetch monthly recaps - order by month_start DESC
       const { data: recapsData } = await supabase
-        .from("weekly_recaps" as any)
+        .from("monthly_recaps" as any)
         .select("*")
         .eq("user_id", user.id)
-        .order("week_start", { ascending: false })
+        .order("month_start", { ascending: false })
         .order("created_at", { ascending: false })
-        .limit(50) as { data: WeeklyRecap[] | null };
+        .limit(12) as { data: MonthlyRecap[] | null };
 
-      // Deduplicate: keep only the most recent completed recap per week_start
-      const recapsByWeek = new Map<string, WeeklyRecap>();
+      // Deduplicate: keep only the most recent completed recap per month_start
+      const recapsByMonth = new Map<string, MonthlyRecap>();
       (recapsData || []).forEach(recap => {
-        const weekKey = recap.week_start;
-        const existing = recapsByWeek.get(weekKey);
-        // Prefer completed status, then most recent created_at
+        const monthKey = recap.month_start;
+        const existing = recapsByMonth.get(monthKey);
         if (!existing) {
-          recapsByWeek.set(weekKey, recap);
+          recapsByMonth.set(monthKey, recap);
         } else if (recap.status === "completed" && existing.status !== "completed") {
-          recapsByWeek.set(weekKey, recap);
+          recapsByMonth.set(monthKey, recap);
         } else if (recap.status === existing.status && new Date(recap.created_at) > new Date(existing.created_at)) {
-          recapsByWeek.set(weekKey, recap);
+          recapsByMonth.set(monthKey, recap);
         }
       });
       
-      const deduplicatedRecaps = Array.from(recapsByWeek.values())
-        .sort((a, b) => new Date(b.week_start).getTime() - new Date(a.week_start).getTime());
+      const deduplicatedRecaps = Array.from(recapsByMonth.values())
+        .sort((a, b) => new Date(b.month_start).getTime() - new Date(a.month_start).getTime());
       
       // Fetch thumbnail for each recap (first dream's image)
       const recapsWithThumbnails = await Promise.all(
         deduplicatedRecaps.map(async (recap) => {
           if (!recap.dream_ids || recap.dream_ids.length === 0) return recap;
           
-          // Get first dream's image
           const { data: dreamData } = await supabase
             .from("dreams")
             .select("ai_image_url")
@@ -220,11 +218,10 @@ const Dreamflix = () => {
         })
       );
       
-      setWeeklyRecaps(recapsWithThumbnails);
+      setMonthlyRecaps(recapsWithThumbnails);
       
       // Don't auto-open a recap modal on page entry.
-      // (We still show recaps in the timeline/cards; user explicitly chooses what to watch.)
-      setSelectedWeeklyRecap(null);
+      setSelectedMonthlyRecap(null);
       
       // Analyze dreams and extract story arcs, characters (using user faces), worlds
       analyzeContent(fetchedDreams, faces);
@@ -371,22 +368,22 @@ const Dreamflix = () => {
       // Start polling for completion
       const pollInterval = setInterval(async () => {
         const { data: recaps } = await supabase
-          .from("weekly_recaps" as any)
+          .from("monthly_recaps" as any)
           .select("*")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
-          .limit(1) as { data: WeeklyRecap[] | null };
+          .limit(1) as { data: MonthlyRecap[] | null };
 
         const latestRecap = recaps?.[0];
         if (latestRecap?.status === "completed") {
           clearInterval(pollInterval);
           setGeneratingRecap(false);
-          setWeeklyRecaps((prev) => [latestRecap, ...prev.filter((r) => r.id !== latestRecap.id)]);
+          setMonthlyRecaps((prev) => [latestRecap, ...prev.filter((r) => r.id !== latestRecap.id)]);
           toast({
             title: "Your DreamFlix movie is ready! 🎬",
             description: "Tap to watch your cinematic dream recap.",
           });
-          setSelectedWeeklyRecap(latestRecap);
+          setSelectedMonthlyRecap(latestRecap);
         } else if (
           latestRecap?.status === "failed" ||
           latestRecap?.status === "insufficient_dreams" ||
@@ -551,22 +548,22 @@ const Dreamflix = () => {
             {/* Continue Watching - Always Present */}
             <ContinueWatching 
               dreams={dreams}
-              weeklyRecaps={weeklyRecaps}
+              monthlyRecaps={monthlyRecaps}
               onWatch={(dream) => setSelectedRecap(dream)}
-              onWatchWeeklyRecap={(recap) => setSelectedWeeklyRecap(recap)}
+              onWatchMonthlyRecap={(recap) => setSelectedMonthlyRecap(recap)}
               onGenerate={() => setShowGenerateModal(true)}
               lucidPrimingSlot={<LucidDreamPriming dreams={dreams} />}
             />
 
-            {/* Weekly Highlight Reel */}
-            <WeeklyDreamTimeline
+            {/* Monthly Highlight Reel */}
+            <MonthlyDreamTimeline
               dreams={dreams}
-              weeklyRecaps={weeklyRecaps}
-              onWatchRecap={(recap) => setSelectedWeeklyRecap(recap)}
+              monthlyRecaps={monthlyRecaps}
+              onWatchRecap={(recap) => setSelectedMonthlyRecap(recap)}
               onWatchDream={(dream) => setSelectedRecap(dream)}
-              onRecapGenerated={(recap) => setWeeklyRecaps((prev) => [recap, ...prev.filter((r) => r.id !== recap.id)])}
+              onRecapGenerated={(recap) => setMonthlyRecaps((prev) => [recap, ...prev.filter((r) => r.id !== recap.id)])}
               isUltra={subscriptionTier === "ultra"}
-              weeksToShow={12}
+              monthsToShow={12}
             />
 
             {/* Series Preview */}
@@ -747,12 +744,12 @@ const Dreamflix = () => {
           )}
         </AnimatePresence>
 
-        {/* Weekly Recap Modal */}
+        {/* Monthly Recap Modal */}
         <AnimatePresence>
-          {selectedWeeklyRecap && (
-            <WeeklyRecapPlayer
-              recap={selectedWeeklyRecap}
-              onClose={() => setSelectedWeeklyRecap(null)}
+          {selectedMonthlyRecap && (
+            <MonthlyRecapPlayer
+              recap={selectedMonthlyRecap}
+              onClose={() => setSelectedMonthlyRecap(null)}
             />
           )}
         </AnimatePresence>

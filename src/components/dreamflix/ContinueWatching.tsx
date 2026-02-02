@@ -17,13 +17,13 @@ interface Dream {
   created_at: string;
 }
 
-interface WeeklyRecap {
+interface MonthlyRecap {
   id: string;
   video_url: string | null;
   audio_url: string | null;
   narrative: string | null;
   status: string;
-  week_start: string;
+  month_start: string;
   created_at: string;
   dream_ids?: string[];
   thumbnail_url?: string | null;
@@ -31,18 +31,18 @@ interface WeeklyRecap {
 
 interface ContinueWatchingProps {
   dreams: Dream[];
-  weeklyRecaps?: WeeklyRecap[];
+  monthlyRecaps?: MonthlyRecap[];
   onWatch: (dream: Dream) => void;
-  onWatchWeeklyRecap?: (recap: WeeklyRecap) => void;
+  onWatchMonthlyRecap?: (recap: MonthlyRecap) => void;
   onGenerate: () => void;
   lucidPrimingSlot?: React.ReactNode;
 }
 
 export const ContinueWatching = ({ 
   dreams, 
-  weeklyRecaps = [], 
+  monthlyRecaps = [], 
   onWatch, 
-  onWatchWeeklyRecap,
+  onWatchMonthlyRecap,
   onGenerate,
   lucidPrimingSlot 
 }: ContinueWatchingProps) => {
@@ -50,15 +50,15 @@ export const ContinueWatching = ({
   const recentDreams = dreams.slice(0, 5);
   const latestDream = dreams[0];
 
-  const isRecapValidForWeek = (recap: WeeklyRecap) => {
+  const isRecapValidForMonth = (recap: MonthlyRecap) => {
     const ids = recap.dream_ids;
     if (!ids || ids.length === 0) return true; // can't validate
 
-    const weekStart = recap.week_start.slice(0, 10);
-    const weekStartDate = new Date(`${weekStart}T00:00:00.000Z`);
-    const weekEndDate = new Date(weekStartDate);
-    weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 7);
-    const weekEnd = weekEndDate.toISOString().slice(0, 10);
+    const monthStart = recap.month_start.slice(0, 10);
+    const monthStartDate = new Date(`${monthStart}T00:00:00.000Z`);
+    const monthEndDate = new Date(monthStartDate);
+    monthEndDate.setUTCMonth(monthEndDate.getUTCMonth() + 1);
+    const monthEnd = monthEndDate.toISOString().slice(0, 10);
 
     const byId = new Map(dreams.map((d) => [d.id, d] as const));
     const recapDreams = ids.map((id) => byId.get(id)).filter(Boolean) as Dream[];
@@ -66,14 +66,14 @@ export const ContinueWatching = ({
 
     return recapDreams.every((d) => {
       const day = d.created_at.slice(0, 10);
-      return day >= weekStart && day < weekEnd;
+      return day >= monthStart && day < monthEnd;
     });
   };
 
-  const latestRecap = [...weeklyRecaps]
+  const latestRecap = [...monthlyRecaps]
     .filter((r) => r.status === "completed")
-    .sort((a, b) => (b.week_start.slice(0, 10)).localeCompare(a.week_start.slice(0, 10)))
-    .find(isRecapValidForWeek);
+    .sort((a, b) => (b.month_start.slice(0, 10)).localeCompare(a.month_start.slice(0, 10)))
+    .find(isRecapValidForMonth);
 
   if (dreams.length === 0) {
     return (
@@ -92,7 +92,7 @@ export const ContinueWatching = ({
 
   return (
     <section className="space-y-6">
-      {/* Weekly Recap Banner */}
+      {/* Monthly Recap Banner */}
       {latestRecap && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -108,14 +108,14 @@ export const ContinueWatching = ({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Sparkles className="h-4 w-4 text-primary" />
-                  <span className="text-xs uppercase tracking-wider text-primary font-medium">Weekly Recap Ready</span>
+                  <span className="text-xs uppercase tracking-wider text-primary font-medium">Monthly Recap Ready</span>
                 </div>
                 <h3 className="text-lg font-semibold">Your DreamFlix Movie</h3>
-                <p className="text-sm text-muted-foreground">Week of {format(new Date(latestRecap.week_start), "MMM d, yyyy")}</p>
+                <p className="text-sm text-muted-foreground">{format(new Date(latestRecap.month_start), "MMMM yyyy")}</p>
               </div>
             </div>
             <Button 
-              onClick={() => onWatchWeeklyRecap?.(latestRecap)}
+              onClick={() => onWatchMonthlyRecap?.(latestRecap)}
               className="bg-white text-black hover:bg-white/90 gap-2"
             >
               <Play className="h-4 w-4 fill-current" />
@@ -189,7 +189,7 @@ export const ContinueWatching = ({
       )}
 
       {/* Combined Section: Lucid Priming + Previously On + Previous Recaps */}
-      {(lucidPrimingSlot || recentDreams.length > 1 || weeklyRecaps.filter(r => r.status === "completed").length > 1) && (
+      {(lucidPrimingSlot || recentDreams.length > 1 || monthlyRecaps.filter(r => r.status === "completed").length > 1) && (
         <div className="space-y-6 pt-2">
           {/* Lucid Dream Priming */}
           {lucidPrimingSlot && (
@@ -246,19 +246,18 @@ export const ContinueWatching = ({
             </div>
           )}
 
-          {/* Previous Weekly Recaps */}
-          {weeklyRecaps.filter(r => r.status === "completed").length > 1 && (
+          {/* Previous Monthly Recaps */}
+          {monthlyRecaps.filter(r => r.status === "completed").length > 1 && (
             <div>
               <h3 className="text-lg font-semibold mb-4 text-foreground flex items-center gap-2">
                 <Film className="h-5 w-5 text-primary" />
-                Previous Weekly Recaps
+                Previous Monthly Recaps
               </h3>
               <HorizontalScroll className="pb-2">
-              {weeklyRecaps
+              {monthlyRecaps
                   .filter(r => r.status === "completed")
                   .slice(1, 5)
                   .map((recap, index) => {
-                    // Use thumbnail_url from recap (fetched from first dream)
                     const thumbnailUrl = recap.thumbnail_url;
 
                     return (
@@ -268,14 +267,14 @@ export const ContinueWatching = ({
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: index * 0.1 }}
                         className="flex-shrink-0 w-48 cursor-pointer group"
-                        onClick={() => onWatchWeeklyRecap?.(recap)}
+                        onClick={() => onWatchMonthlyRecap?.(recap)}
                       >
                         <Card className="bg-gradient-to-br from-primary/20 to-accent/20 border-primary/30 overflow-hidden hover:border-primary/50 transition-colors">
                           <div className="relative aspect-video">
                             {thumbnailUrl ? (
                               <img 
                                 src={thumbnailUrl} 
-                                alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
+                                alt={format(new Date(recap.month_start), "MMMM yyyy")}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                             ) : (
@@ -290,7 +289,7 @@ export const ContinueWatching = ({
                             </div>
                           </div>
                           <div className="p-3">
-                            <h4 className="font-medium text-sm">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                            <h4 className="font-medium text-sm">{format(new Date(recap.month_start), "MMMM yyyy")}</h4>
                             <p className="text-xs text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
                           </div>
                         </Card>
