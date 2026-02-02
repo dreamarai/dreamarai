@@ -8,7 +8,7 @@ import { DreamFiltersSheet, DreamFilters } from "@/components/DreamFilters";
 import { DreamSort, SortOption, getEmotionScore } from "@/components/DreamSort";
 import { DreamCalendarFilter, DateFilter } from "@/components/DreamCalendarFilter";
 import { BannerAd } from "@/components/BannerAd";
-import { WeeklyRecapPlayer } from "@/components/dreamflix/WeeklyRecapPlayer";
+import { MonthlyRecapPlayer } from "@/components/dreamflix/MonthlyRecapPlayer";
 import { EpisodePlayer } from "@/components/dreamflix/EpisodePlayer";
 import { PendingEpisodesBanner } from "@/components/PendingEpisodesBanner";
 
@@ -31,13 +31,13 @@ interface Dream {
   likes_count?: number;
 }
 
-interface WeeklyRecap {
+interface MonthlyRecap {
   id: string;
   video_url: string | null;
   audio_url: string | null;
   narrative: string | null;
   status: string;
-  week_start: string;
+  month_start: string;
   created_at: string;
   dream_ids: string[];
   thumbnail_url?: string; // Fetched separately from first dream
@@ -538,7 +538,7 @@ const Dreams = () => {
                                 {recap.thumbnail_url ? (
                                   <img 
                                     src={recap.thumbnail_url} 
-                                    alt={`Week of ${format(new Date(recap.week_start), "MMM d")}`}
+                                    alt={format(new Date(recap.month_start), "MMMM yyyy")}
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   />
                                 ) : (
@@ -552,11 +552,11 @@ const Dreams = () => {
                                   </div>
                                 </div>
                                 <div className="absolute top-1 left-1 bg-primary/90 px-1.5 py-0.5 rounded text-[10px] font-medium">
-                                  Recap
+                                  Monthly
                                 </div>
                               </div>
                               <div className="p-2">
-                                <h4 className="font-medium text-xs truncate">Week of {format(new Date(recap.week_start), "MMM d")}</h4>
+                                <h4 className="font-medium text-xs truncate">{format(new Date(recap.month_start), "MMMM yyyy")}</h4>
                                 <p className="text-[10px] text-muted-foreground">{format(new Date(recap.created_at), "MMM d, yyyy")}</p>
                               </div>
                             </Card>
@@ -683,10 +683,10 @@ const Dreams = () => {
           )}
         </motion.div>
 
-        {/* Weekly Recap Player Modal */}
+        {/* Monthly Recap Player Modal */}
         <AnimatePresence>
           {selectedRecap && (
-            <WeeklyRecapPlayer
+            <MonthlyRecapPlayer
               recap={selectedRecap}
               onClose={() => setSelectedRecap(null)}
             />

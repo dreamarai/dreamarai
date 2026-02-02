@@ -408,13 +408,13 @@ export const DreamSelectionModal = ({
           <div className="text-center text-xs text-white/50">
             {hasFreeVideo ? (
               <span className="text-primary">
-                {freeVideosRemaining}/2 free videos remain • Weekly recaps included
+                {freeVideosRemaining}/2 free videos remain • Monthly recap included
               </span>
             ) : userTier === "ultra" ? (
               <span>No free videos remaining</span>
             ) : (
               <span>
-                Upgrade to Ultra for free weekly recaps
+                Upgrade to Ultra for free monthly recap
               </span>
             )}
           </div>
