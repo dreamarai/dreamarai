@@ -359,7 +359,7 @@ const Dreamflix = () => {
         description: "This takes 1-2 minutes. We'll notify you when it's ready!",
       });
 
-      const { data, error } = await supabase.functions.invoke("generate-weekly-recap", {
+      const { data, error } = await supabase.functions.invoke("generate-monthly-recap", {
         body: { userId: user.id },
       });
 

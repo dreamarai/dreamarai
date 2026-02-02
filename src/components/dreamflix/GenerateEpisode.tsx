@@ -540,10 +540,10 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
           <p className="text-xs text-center text-white/50">
             {isUltra ? (
               freeVideosRemaining > 0 
-                ? `${freeVideosRemaining}/2 free videos remain • Weekly recaps included`
-                : "Free videos used • Weekly recaps still included"
+                ? `${freeVideosRemaining}/2 free videos remain • Monthly recap included`
+                : "Free videos used • Monthly recap still included"
             ) : (
-              "Upgrade to Ultra for 2 free videos/month + weekly recaps"
+              "Upgrade to Ultra for 2 free videos/month + monthly recap"
             )}
           </p>
         </div>
