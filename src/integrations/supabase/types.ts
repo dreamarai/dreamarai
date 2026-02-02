@@ -411,6 +411,45 @@ export type Database = {
           },
         ]
       }
+      monthly_recaps: {
+        Row: {
+          audio_url: string | null
+          created_at: string
+          dream_ids: string[]
+          id: string
+          month_start: string
+          narrative: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          video_url: string | null
+        }
+        Insert: {
+          audio_url?: string | null
+          created_at?: string
+          dream_ids: string[]
+          id?: string
+          month_start: string
+          narrative?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          video_url?: string | null
+        }
+        Update: {
+          audio_url?: string | null
+          created_at?: string
+          dream_ids?: string[]
+          id?: string
+          month_start?: string
+          narrative?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          video_url?: string | null
+        }
+        Relationships: []
+      }
       pending_dreams: {
         Row: {
           created_at: string

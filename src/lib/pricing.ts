@@ -103,7 +103,7 @@ export const SUBSCRIPTION_TIERS = {
       "Unlimited Dream Coach",
       "Unlimited face insertions",
       "2 free cinematic videos/month",
-      "Weekly Dreamflix movie trailer",
+      "Monthly Dreamflix movie",
       "Premium video quality",
       "Full dream analytics",
       "Early access to features",

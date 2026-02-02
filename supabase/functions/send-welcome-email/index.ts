@@ -231,7 +231,7 @@ serve(async (req: Request): Promise<Response> => {
                       <tr>
                         <td>
                           <p style="margin: 0; color: #c4b5fd; font-size: 15px; font-weight: 600;">👑 Ultra</p>
-                          <p style="margin: 4px 0 0 0; color: #9ca3af; font-size: 12px;">Unlimited HD • Unlimited faces • 2 free videos/mo • Weekly recaps</p>
+                          <p style="margin: 4px 0 0 0; color: #9ca3af; font-size: 12px;">Unlimited HD • Unlimited faces • 2 free videos/mo • Monthly recap</p>
                         </td>
                         <td width="80" style="text-align: right;">
                           <span style="color: #c4b5fd; font-size: 14px; font-weight: 600;">£8.99/mo</span>
