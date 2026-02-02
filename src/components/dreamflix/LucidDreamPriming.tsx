@@ -24,7 +24,7 @@ interface DreamCoachAnalysis {
   dream_id: string;
   dream_meaning: string;
   lucid_priming_cue: string | null;
-  dreamflix_stitch: {
+  dreamflix_weave: {
     episodeTitle?: string;
     concept?: string;
     previouslyOn?: string[];
@@ -487,7 +487,7 @@ export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
             dream_id: data.dream_id || "",
             dream_meaning: data.dream_meaning,
             lucid_priming_cue: data.lucid_priming_cue,
-            dreamflix_stitch: data.dreamflix_stitch as DreamCoachAnalysis["dreamflix_stitch"],
+            dreamflix_weave: data.dreamflix_stitch as DreamCoachAnalysis["dreamflix_weave"],
           };
           setAiAnalysis(analysisData);
         }
@@ -509,17 +509,17 @@ export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
     
     // Use AI-generated content if available
     if (aiAnalysis) {
-      const stitch = aiAnalysis.dreamflix_stitch;
+      const weave = aiAnalysis.dreamflix_weave;
       
       // Get a short title for "Previously on..."
       const shortTitle = latestDream.title.length > 25 
         ? latestDream.title.slice(0, 25).trim() + "..." 
         : latestDream.title;
       
-      // Generate AI-enhanced dream review from dreamflix_stitch or dream_meaning
+      // Generate AI-enhanced dream review from dreamflix_weave or dream_meaning
       let dreamReview: string[] = [];
-      if (stitch?.previouslyOn && Array.isArray(stitch.previouslyOn)) {
-        dreamReview = stitch.previouslyOn;
+      if (weave?.previouslyOn && Array.isArray(weave.previouslyOn)) {
+        dreamReview = weave.previouslyOn;
       } else if (aiAnalysis.dream_meaning) {
         // Extract key sentences from AI dream meaning
         const sentences = aiAnalysis.dream_meaning
@@ -534,7 +534,7 @@ export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
       const tonightPrompt = aiAnalysis.lucid_priming_cue || generatePrimingContent(latestDream, linkedDreams).tonightPrompt;
       
       // Get the episode title from AI if available
-      const title = stitch?.episodeTitle || INTRIGUING_TITLES[Math.abs(latestDream.description.length % INTRIGUING_TITLES.length)];
+      const title = weave?.episodeTitle || INTRIGUING_TITLES[Math.abs(latestDream.description.length % INTRIGUING_TITLES.length)];
       
       // Still use template-based seed and whisper for variety
       const templateContent = generatePrimingContent(latestDream, linkedDreams);
