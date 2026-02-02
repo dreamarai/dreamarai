@@ -481,7 +481,7 @@ export const LucidDreamPriming = ({ dreams }: LucidDreamPrimingProps) => {
           .maybeSingle();
 
         if (!error && data) {
-          // Safely cast the dreamflix_stitch JSON
+          // Map database column dreamflix_stitch to dreamflix_weave
           const analysisData: DreamCoachAnalysis = {
             id: data.id,
             dream_id: data.dream_id || "",
