@@ -199,7 +199,7 @@ async function generateVideoClip(imageUrl: string, prompt: string, retries = 2):
     try {
       console.log(`Video generation attempt ${attempt}/${retries}`);
       
-      // Use Kling 2.1 for 10-second high-quality clips that we'll stitch together
+      // Use Kling 2.1 for 10-second high-quality clips that we'll weave together
       const output = await replicate.run(
         "kwaivgi/kling-v2.1",
         {
@@ -516,7 +516,7 @@ async function processUserRecap(
       videoUrls.push(storedUrl);
     }
 
-    // Use the first clip as the main video (full stitching would require ffmpeg)
+    // Use the first clip as the main video (full weaving would require ffmpeg)
     // For now, we'll use the concatenation of URLs or just the first high-quality clip
     const mainVideoUrl = videoUrls[0];
 

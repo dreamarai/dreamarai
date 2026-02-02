@@ -44,7 +44,7 @@ interface DreamAnalysis {
   dreamSignals: string[];
   coachGuidance: string[];
   lucidPrimingCue: string;
-  dreamflixStitch: {
+  dreamflixWeave: {
     episodeTitle: string;
     concept: string;
   };
@@ -172,7 +172,7 @@ const DreamCoach = () => {
             dreamSignals: existingAnalysis.dream_signals as string[],
             coachGuidance: existingAnalysis.coach_guidance as string[],
             lucidPrimingCue: existingAnalysis.lucid_priming_cue || "",
-            dreamflixStitch: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
+            dreamflixWeave: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
           });
         } else if (searchParams.get("coach_purchased") === "true" || profile?.subscription_tier !== "free" || (profile?.monthly_coach_analyses_used || 0) < 3) {
           // Auto-generate if purchased, or if not free tier, or if free tier with uses remaining
@@ -282,7 +282,7 @@ const DreamCoach = () => {
         dreamSignals: existingAnalysis.dream_signals as string[],
         coachGuidance: existingAnalysis.coach_guidance as string[],
         lucidPrimingCue: existingAnalysis.lucid_priming_cue || "",
-        dreamflixStitch: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
+        dreamflixWeave: existingAnalysis.dreamflix_stitch as { episodeTitle: string; concept: string },
       });
     }
     // Don't auto-generate - let user click analyze or purchase
@@ -633,20 +633,20 @@ const DreamCoach = () => {
                 </div>
               </AnalysisSection>
 
-              {/* Dreamflix Stitch */}
+              {/* Dreamflix Weave */}
               <AnalysisSection
                 icon={<Film className="h-5 w-5 text-rose-400" />}
-                title="Dreamflix Stitch Suggestion (Ultra Feature)"
+                title="Dreamflix Weave Suggestion (Ultra Feature)"
                 expanded={expandedSections.dreamflix}
                 onToggle={() => toggleSection("dreamflix")}
                 gradient="from-rose-500/20 to-pink-500/20"
               >
                 <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4">
                   <h4 className="font-semibold text-rose-300 mb-2">
-                    🎬 {analysis.dreamflixStitch?.episodeTitle || "Episode Title"}
+                    🎬 {analysis.dreamflixWeave?.episodeTitle || "Episode Title"}
                   </h4>
                   <p className="text-sm text-muted-foreground">
-                    {analysis.dreamflixStitch?.concept || "Episode concept"}
+                    {analysis.dreamflixWeave?.concept || "Episode concept"}
                   </p>
                 </div>
               </AnalysisSection>

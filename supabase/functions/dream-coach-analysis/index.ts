@@ -123,7 +123,7 @@ CRITICAL: Return a valid JSON object with this exact structure:
   "dreamSignals": ["story element 1", "story element 2", "story element 3"],
   "coachGuidance": ["creative prompt 1", "journaling idea 2", "story exploration 3"],
   "lucidPrimingCue": "A personalized 'Tonight, if...' prompt that references the ACTUAL location/person/event from this dream (e.g., 'Tonight, if you return to the forest, notice what lies beyond the clearing')",
-  "dreamflixStitch": {
+  "dreamflixWeave": {
     "episodeTitle": "Evocative episode title (3-5 words)",
     "concept": "Episode concept description here",
     "previouslyOn": ["Factual beat 1 from the dream (e.g., 'You found yourself in a forest')", "Factual beat 2 (e.g., 'Your great grandparents appeared')", "Factual beat 3 describing what happened", "Cliffhanger beat (e.g., 'Something was about to change')"]
@@ -206,7 +206,7 @@ Include:
         dreamSignals: ["Unable to parse specific signals"],
         coachGuidance: ["Please try again for detailed guidance"],
         lucidPrimingCue: "Tonight, if this dream returns, notice what feels different",
-        dreamflixStitch: {
+        dreamflixWeave: {
           episodeTitle: "The Unfolding Dream",
           concept: "Your dream journey continues...",
           previouslyOn: ["You entered a dream.", "Something caught your attention.", "The dream shifted."]
@@ -224,7 +224,7 @@ Include:
         dream_signals: analysis.dreamSignals,
         coach_guidance: analysis.coachGuidance,
         lucid_priming_cue: analysis.lucidPrimingCue,
-        dreamflix_stitch: analysis.dreamflixStitch,
+        dreamflix_stitch: analysis.dreamflixWeave,
       })
       .select()
       .single();
@@ -249,7 +249,7 @@ Include:
         dreamSignals: analysis.dreamSignals,
         coachGuidance: analysis.coachGuidance,
         lucidPrimingCue: analysis.lucidPrimingCue,
-        dreamflixStitch: analysis.dreamflixStitch,
+        dreamflixWeave: analysis.dreamflixWeave,
       }
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
