@@ -150,7 +150,7 @@ Include:
 - dreamSignals: Array of 3-5 interesting story elements or symbols that ACTUALLY appear in the dream (described as narrative elements, not "signals")
 - coachGuidance: Array of 3-4 creative journaling prompts related to what ACTUALLY happened in the dream (questions to ponder, NOT advice)
 - lucidPrimingCue: A personalized "Tonight, if..." prompt that anchors to the EXACT central location, person, or event from this dream (e.g., "Tonight, if you return to the forest clearing, notice the path beyond" or "Tonight, if your great grandparents appear again, ask them what they wanted to show you"). Must reference ACTUAL dream content.
-- dreamflixStitch: Object with:
+- dreamflixWeave: Object with:
   - episodeTitle: An evocative 3-5 word title capturing the dream's essence
   - concept: Brief concept for continuing this as a story
   - previouslyOn: Array of 3-4 factual, visual, TV-style "Previously on..." narrative beats that summarize what ACTUALLY happened in the dream. Each beat should be a short sentence describing a scene (e.g., "You found yourself in a dark forest", "Your great grandparents appeared at the edge of the clearing", "The sky turned blood red"). Use the EXACT people and places from the dream.`;
