@@ -20,15 +20,77 @@ interface Dream {
   created_at: string;
 }
 
+// Analyze thematic connections between dreams
+function analyzeThematicConnections(dreams: Dream[]): {
+  recurringCharacters: string[];
+  recurringLocations: string[];
+  recurringThemes: string[];
+  emotionalArc: string[];
+  connectionScore: Map<string, number>;
+} {
+  const characterPatterns = /\b(mother|father|mom|dad|brother|sister|friend|stranger|child|woman|man|grandmother|grandfather|grandma|grandpa|wife|husband|partner|boss|teacher|doctor)\b/gi;
+  const locationPatterns = /\b(house|home|school|work|office|forest|ocean|beach|city|mountain|road|street|building|room|garden|hospital|church|car|plane|train)\b/gi;
+  const themePatterns = /\b(flying|falling|chasing|running|lost|searching|hiding|fighting|dying|water|fire|darkness|light|door|stairs|mirror|phone|money|animal|death|birth|wedding|exam|naked|teeth|trapped)\b/gi;
+
+  const characters: Record<string, number> = {};
+  const locations: Record<string, number> = {};
+  const themes: Record<string, number> = {};
+  const emotionalArc: string[] = [];
+  const connectionScore = new Map<string, number>();
+
+  dreams.forEach((dream, idx) => {
+    const text = `${dream.title} ${dream.description}`.toLowerCase();
+    
+    // Extract recurring elements
+    const foundChars = text.match(characterPatterns) || [];
+    foundChars.forEach(c => { characters[c.toLowerCase()] = (characters[c.toLowerCase()] || 0) + 1; });
+    
+    const foundLocs = text.match(locationPatterns) || [];
+    foundLocs.forEach(l => { locations[l.toLowerCase()] = (locations[l.toLowerCase()] || 0) + 1; });
+    
+    const foundThemes = text.match(themePatterns) || [];
+    foundThemes.forEach(t => { themes[t.toLowerCase()] = (themes[t.toLowerCase()] || 0) + 1; });
+
+    // Track emotional journey
+    if (dream.emotion) emotionalArc.push(dream.emotion);
+
+    // Calculate connection scores based on tag overlap
+    dream.tags?.forEach(tag => {
+      connectionScore.set(dream.id, (connectionScore.get(dream.id) || 0) + 
+        dreams.filter(d => d.id !== dream.id && d.tags?.includes(tag)).length);
+    });
+  });
+
+  return {
+    recurringCharacters: Object.entries(characters).filter(([_, count]) => count >= 2).map(([char]) => char),
+    recurringLocations: Object.entries(locations).filter(([_, count]) => count >= 2).map(([loc]) => loc),
+    recurringThemes: Object.entries(themes).filter(([_, count]) => count >= 2).map(([theme]) => theme),
+    emotionalArc,
+    connectionScore,
+  };
+}
+
 // Generate narrative script using Lovable AI for a cinematic 30-second monthly recap
-async function generateNarrativeScript(dreams: Dream[]): Promise<string> {
+async function generateNarrativeScript(dreams: Dream[], thematicAnalysis: ReturnType<typeof analyzeThematicConnections>): Promise<string> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-  // For monthly recaps, we have more dreams so summarize them well
-  const dreamSummaries = dreams.slice(0, 10).map((d, i) => 
-    `Dream ${i + 1}: "${d.title}" - ${d.description.slice(0, 300)}${d.description.length > 300 ? '...' : ''} Tags: ${d.tags?.join(", ") || "none"}, Emotion: ${d.emotion || "unknown"}`
-  ).join("\n\n");
+  // Build rich dream summaries with full context
+  const dreamSummaries = dreams.map((d, i) => 
+    `Dream ${i + 1} (${new Date(d.created_at).toLocaleDateString()}): "${d.title}"
+Description: ${d.description}
+Tags: ${d.tags?.join(", ") || "none"}
+Emotion: ${d.emotion || "unknown"}`
+  ).join("\n\n---\n\n");
+
+  // Build thematic context
+  const thematicContext = `
+RECURRING ELEMENTS ACROSS THIS MONTH'S DREAMS:
+- Characters appearing multiple times: ${thematicAnalysis.recurringCharacters.join(", ") || "none identified"}
+- Locations appearing multiple times: ${thematicAnalysis.recurringLocations.join(", ") || "none identified"}
+- Themes appearing multiple times: ${thematicAnalysis.recurringThemes.join(", ") || "none identified"}
+- Emotional journey through the month: ${thematicAnalysis.emotionalArc.join(" → ") || "varied"}
+`;
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
@@ -41,17 +103,44 @@ async function generateNarrativeScript(dreams: Dream[]): Promise<string> {
       messages: [
         {
           role: "system",
-          content: `You are a cinematic movie narrator creating a 30-second monthly dream highlight reel. Create a 60-80 word voiceover script that weaves ${dreams.length} dreams into one epic narrative journey.
+          content: `You are an award-winning film trailer narrator creating a 30-second cinematic monthly dream retrospective. Your voice is that of a master storyteller—think Christopher Nolan's Inception meets A24's dreamlike artistry.
 
-CRITICAL: Before writing, carefully read each dream and note the EXACT themes, characters, and events. Stay true to the actual dream content.
+CRITICAL COMPREHENSION STEP:
+Before writing, you MUST carefully analyze:
+1. WHO appears across multiple dreams (same people, archetypes, relationships)
+2. WHERE the dreams take place (recurring locations, evolving settings)
+3. WHAT themes connect them (symbols, actions, fears, desires)
+4. HOW the emotional journey unfolds across the month
 
-Style: Epic and cinematic, like a Netflix season finale trailer. Build emotional arcs across the month. Reference recurring themes and character appearances.
+YOUR TASK:
+Create a 70-90 word voiceover that weaves ${dreams.length} dreams into ONE cohesive cinematic narrative. This is NOT a summary—it's a TRAILER that builds tension, mystery, and emotional resonance.
 
-Rules: Output ONLY the raw narration text. No quotes, no stage directions, no commentary. Create a cohesive month-long journey.`
+CINEMATIC TECHNIQUES TO USE:
+- Open with a hook that references a recurring element
+- Build through the month's emotional arc
+- Connect disparate dreams through thematic threads
+- Use present tense for immediacy
+- Include 1-2 callback phrases that link dreams ("The door appears again...", "She returns...")
+- End with a powerful, resonant closing line
+
+STYLE REFERENCE:
+"In a world where memories blur with meaning... the same faces return, night after night. A house that shifts. A chase that never ends. This month, your dreams spoke in patterns—and the message is finally clear."
+
+ABSOLUTE RULES:
+- Output ONLY the raw narration text
+- NO quotes, stage directions, or meta-commentary
+- NEVER say "your dreams" more than once—be immersive
+- Reference SPECIFIC details from the dreams to prove deep understanding
+- The narration must feel like it could play over a cinematic montage`
         },
         {
           role: "user",
-          content: `Create a 30-second cinematic narration for this month's ${dreams.length} dreams:\n\n${dreamSummaries}`
+          content: `Create a cinematic 30-second trailer narration that deeply connects these ${dreams.length} dreams through their recurring elements and emotional journey.
+
+${thematicContext}
+
+FULL DREAM CONTENT:
+${dreamSummaries}`
         }
       ],
     }),
@@ -212,13 +301,13 @@ function filterDreamsFromMonth(dreams: Dream[], monthStartStr: string): Dream[] 
   });
 }
 
-// Select best dreams for the monthly recap
+// Select best dreams for the monthly recap - prioritizing thematic connections
 function selectDreamsForRecap(
   dreams: Dream[],
   monthStartStr: string,
   minCount: number = 3,
   maxCount: number = 10
-): Dream[] {
+): { dreams: Dream[]; thematicAnalysis: ReturnType<typeof analyzeThematicConnections> } {
   const monthDreams = filterDreamsFromMonth(dreams, monthStartStr);
 
   console.log(
@@ -227,40 +316,61 @@ function selectDreamsForRecap(
   
   if (monthDreams.length < minCount) {
     console.log(`Not enough dreams from this month (${monthDreams.length}), need at least ${minCount}`);
-    return [];
+    return { dreams: [], thematicAnalysis: analyzeThematicConnections([]) };
   }
 
-  // Prioritize dreams with images
+  // Prioritize dreams with images for video generation
   const dreamsWithImages = monthDreams.filter(d => d.ai_image_url);
+  const dreamsToAnalyze = dreamsWithImages.length >= minCount ? dreamsWithImages : monthDreams;
   
-  // Score dreams by tag overlap for thematic coherence
-  const tagCounts: Record<string, number> = {};
-  dreamsWithImages.forEach(dream => {
-    dream.tags?.forEach(tag => {
-      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+  // Analyze thematic connections across all dreams
+  const thematicAnalysis = analyzeThematicConnections(dreamsToAnalyze);
+
+  // Score dreams by multiple factors for optimal selection
+  const scoredDreams = dreamsToAnalyze.map(dream => {
+    let score = 0;
+    
+    // Connection score: how many other dreams share tags with this one
+    score += (thematicAnalysis.connectionScore.get(dream.id) || 0) * 3;
+    
+    // Recurring element bonus: dreams containing recurring characters/locations/themes
+    const dreamText = `${dream.title} ${dream.description}`.toLowerCase();
+    thematicAnalysis.recurringCharacters.forEach(char => {
+      if (dreamText.includes(char)) score += 2;
     });
+    thematicAnalysis.recurringLocations.forEach(loc => {
+      if (dreamText.includes(loc)) score += 2;
+    });
+    thematicAnalysis.recurringThemes.forEach(theme => {
+      if (dreamText.includes(theme)) score += 2;
+    });
+    
+    // Image availability bonus
+    if (dream.ai_image_url) score += 5;
+    
+    // Description richness bonus (more detail = better video)
+    score += Math.min(dream.description.length / 100, 3);
+    
+    // Tag count bonus
+    score += (dream.tags?.length || 0);
+
+    return { dream, score };
   });
 
-  const popularTags = Object.entries(tagCounts)
-    .filter(([_, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([tag]) => tag);
-
-  if (popularTags.length === 0) {
-    return dreamsWithImages.slice(0, maxCount);
-  }
-
-  const scoredDreams = dreamsWithImages.map(dream => ({
-    dream,
-    score: dream.tags?.filter(t => popularTags.includes(t)).length || 0,
-    hasImage: dream.ai_image_url ? 1 : 0,
-  }));
-
-  return scoredDreams
-    .sort((a, b) => (b.score + b.hasImage) - (a.score + a.hasImage))
+  // Sort by score and select top dreams
+  const selectedDreams = scoredDreams
+    .sort((a, b) => b.score - a.score)
     .slice(0, maxCount)
     .map(s => s.dream);
+
+  // Re-sort by date for chronological narrative flow
+  selectedDreams.sort((a, b) => 
+    new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+
+  console.log(`Selected ${selectedDreams.length} most connected dreams for recap`);
+  
+  return { dreams: selectedDreams, thematicAnalysis };
 }
 
 // Process a single user's monthly recap
@@ -319,8 +429,8 @@ async function processUserRecap(
     return { status: "insufficient_dreams", message: "Not enough dreams" };
   }
 
-  // Select dreams for the recap
-  const selectedDreams = selectDreamsForRecap(allDreams as Dream[], monthStart, 3, 10);
+  // Select dreams for the recap with thematic analysis
+  const { dreams: selectedDreams, thematicAnalysis } = selectDreamsForRecap(allDreams as Dream[], monthStart, 3, 10);
 
   if (selectedDreams.length < 3) {
     console.log(`Could not find 3+ dreams with images for user ${userId}`);
@@ -366,9 +476,14 @@ async function processUserRecap(
   }
 
   try {
-    // 1. Generate narrative script for 30-second recap
-    console.log("Generating narrative...");
-    const narrative = await generateNarrativeScript(selectedDreams);
+    // 1. Generate narrative script for 30-second recap with thematic context
+    console.log("Generating narrative with thematic analysis...");
+    console.log("Recurring elements:", {
+      characters: thematicAnalysis.recurringCharacters,
+      locations: thematicAnalysis.recurringLocations,
+      themes: thematicAnalysis.recurringThemes,
+    });
+    const narrative = await generateNarrativeScript(selectedDreams, thematicAnalysis);
     console.log("Narrative:", narrative);
 
     // 2. Generate voiceover
