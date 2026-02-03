@@ -671,6 +671,36 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_conversions: {
+        Row: {
+          conversion_type: string
+          created_at: string
+          from_tier: string
+          id: string
+          source: string | null
+          to_tier: string
+          user_id: string
+        }
+        Insert: {
+          conversion_type: string
+          created_at?: string
+          from_tier?: string
+          id?: string
+          source?: string | null
+          to_tier: string
+          user_id: string
+        }
+        Update: {
+          conversion_type?: string
+          created_at?: string
+          from_tier?: string
+          id?: string
+          source?: string | null
+          to_tier?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_faces: {
         Row: {
           created_at: string | null
@@ -786,6 +816,15 @@ export type Database = {
           tags: string[]
           vividness: number
           word_count: number
+        }[]
+      }
+      get_conversion_rates: {
+        Args: { end_date?: string; start_date?: string }
+        Returns: {
+          conversion_count: number
+          conversion_type: string
+          from_tier: string
+          to_tier: string
         }[]
       }
       get_dream_country_stats: {
