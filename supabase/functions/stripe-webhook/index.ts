@@ -161,6 +161,15 @@ serve(async (req) => {
 
         logStep("Found user", { userId: user.id });
 
+        // Get the user's current tier before updating
+        const { data: currentProfile } = await supabase
+          .from("profiles")
+          .select("subscription_tier")
+          .eq("id", user.id)
+          .single();
+        
+        const previousTier = currentProfile?.subscription_tier || "free";
+
         // Update the user's profile with renewed subscription
         const { error: updateError } = await supabase
           .from("profiles")
@@ -180,6 +189,22 @@ serve(async (req) => {
         if (updateError) {
           logStep("Error updating profile", { error: updateError.message });
           throw updateError;
+        }
+
+        // Track tier conversion if tier changed
+        if (previousTier !== tier) {
+          const tierPriority = { free: 0, premium: 1, ultra: 2 };
+          const isUpgrade = tierPriority[tier] > tierPriority[previousTier as keyof typeof tierPriority];
+          
+          await supabase.from("subscription_conversions").insert({
+            user_id: user.id,
+            from_tier: previousTier,
+            to_tier: tier,
+            conversion_type: isUpgrade ? "upgrade" : "downgrade",
+            source: "stripe",
+          });
+          
+          logStep("Tracked tier conversion", { userId: user.id, from: previousTier, to: tier, type: isUpgrade ? "upgrade" : "downgrade" });
         }
 
         logStep("Profile updated successfully", { userId: user.id, tier });
@@ -285,6 +310,15 @@ serve(async (req) => {
         const user = authUser?.users.find(u => u.email === customerEmail);
         
         if (user) {
+          // Get current tier before resetting
+          const { data: currentProfile } = await supabase
+            .from("profiles")
+            .select("subscription_tier")
+            .eq("id", user.id)
+            .single();
+          
+          const previousTier = currentProfile?.subscription_tier || "free";
+
           // Reset all subscription-based features while preserving purchased bolt-ons
           // This matches RevenueCat webhook behavior for consistency
           await supabase
@@ -317,6 +351,19 @@ serve(async (req) => {
               // - video_feature_unlocked (legacy/purchased)
             })
             .eq("id", user.id);
+
+          // Track churn conversion
+          if (previousTier !== "free") {
+            await supabase.from("subscription_conversions").insert({
+              user_id: user.id,
+              from_tier: previousTier,
+              to_tier: "free",
+              conversion_type: "churn",
+              source: "stripe",
+            });
+            
+            logStep("Tracked churn conversion", { userId: user.id, from: previousTier });
+          }
 
           logStep("User fully reverted to free tier with usage reset, bolt-ons preserved", { userId: user.id });
         }

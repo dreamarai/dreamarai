@@ -30,7 +30,9 @@ type EventType =
   | 'generation_started'
   | 'generation_completed'
   | 'bolt_on_viewed'
-  | 'bolt_on_purchased';
+  | 'bolt_on_purchased'
+  | 'tier_upgrade'
+  | 'tier_downgrade';
 
 interface EventData {
   [key: string]: string | number | boolean | null | undefined;
