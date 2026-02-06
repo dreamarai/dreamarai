@@ -385,11 +385,61 @@ serve(async (req) => {
           break;
         }
 
-        const purchaseType = session.metadata?.purchase_type || session.metadata?.purchaseType;
+        const purchaseType = session.metadata?.purchase_type || session.metadata?.purchaseType || session.metadata?.boltOnType;
         const userId = session.metadata?.user_id || session.metadata?.userId;
 
         if (!userId) {
           logStep("No userId in metadata");
+          break;
+        }
+
+        // Handle video bolt-on purchases (from purchase-bolt-on function)
+        if (purchaseType === "video" || purchaseType === "cinematic_video") {
+          logStep("Processing video bolt-on purchase", { userId });
+          
+          await supabase
+            .from("profiles")
+            .update({ 
+              video_feature_unlocked: true,
+            })
+            .eq("id", userId);
+
+          logStep("Video bolt-on purchase successful - video_feature_unlocked set", { userId });
+          break;
+        }
+
+        // Handle dream coach bolt-on purchases
+        if (purchaseType === "dream_coach") {
+          logStep("Processing dream coach bolt-on purchase", { userId });
+          
+          // Dream coach analyses are counted, so we don't need to unlock anything
+          // The purchase gives them access via the dreamId in metadata
+          logStep("Dream coach purchase successful", { userId });
+          break;
+        }
+
+        // Handle face insertion single purchase (from purchase-bolt-on function)
+        if (purchaseType === "face_insertion") {
+          logStep("Processing single face insertion purchase", { userId });
+          
+          // Get current streak face insertions and add 1
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("streak_face_insertions")
+            .eq("id", userId)
+            .single();
+
+          const currentFaces = (profile?.streak_face_insertions as number) || 0;
+          
+          await supabase
+            .from("profiles")
+            .update({ 
+              face_feature_unlocked: true,
+              streak_face_insertions: currentFaces + 1
+            })
+            .eq("id", userId);
+
+          logStep("Single face insertion purchase successful", { userId, newTotal: currentFaces + 1 });
           break;
         }
 
