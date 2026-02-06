@@ -286,8 +286,8 @@ const Subscriptions = () => {
       color: "text-muted-foreground",
       features: SUBSCRIPTION_TIERS.free.features,
       boltOns: [
-        "Cinematic videos: £2.99 each",
-        "Face insertions: £0.49 each or buy a pass",
+        `Cinematic videos: £${SUBSCRIPTION_TIERS.free.videoPrice.toFixed(2)} each`,
+        `Face insertions: £${SUBSCRIPTION_TIERS.free.facePrice.toFixed(2)} each or buy a pass`,
       ],
       note: "Log dreams daily for 3+ days to earn 1 free face insertion per day",
     },
@@ -298,7 +298,7 @@ const Subscriptions = () => {
       color: "text-secondary",
       features: SUBSCRIPTION_TIERS.premium.features,
       boltOns: [
-        "Cinematic videos: £2.49 each",
+        `Cinematic videos: £${SUBSCRIPTION_TIERS.premium.videoPrice.toFixed(2)} each`,
       ],
       note: "Face insertion included with your subscription",
       popular: true,
@@ -310,7 +310,7 @@ const Subscriptions = () => {
       color: "text-primary",
       features: SUBSCRIPTION_TIERS.ultra.features,
       boltOns: [
-        "Additional videos: £1.99 each",
+        `Additional videos: £${SUBSCRIPTION_TIERS.ultra.videoPrice.toFixed(2)} each`,
       ],
     },
   ];
