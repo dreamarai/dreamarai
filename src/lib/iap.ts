@@ -10,16 +10,17 @@ export const IAP_PRODUCTS = {
     android: 'com.dreamarai.ultra.monthly',
   },
   // Consumable products - All cinematic videos (Replicate)
+  // Prices must match App Store Connect / Google Play Console:
   videoFree: {
-    ios: 'com.dreamarai.video.cinematic.free', // £2.99
+    ios: 'com.dreamarai.video.cinematic.free', // £2.49
     android: 'com.dreamarai.video.cinematic.free',
   },
   videoPremium: {
-    ios: 'com.dreamarai.video.cinematic.premium', // £2.49
+    ios: 'com.dreamarai.video.cinematic.premium', // £1.99
     android: 'com.dreamarai.video.cinematic.premium',
   },
   videoUltra: {
-    ios: 'com.dreamarai.video.cinematic.ultra', // £1.99
+    ios: 'com.dreamarai.video.cinematic.ultra', // £0.99
     android: 'com.dreamarai.video.cinematic.ultra',
   },
   faceInsertion: {
