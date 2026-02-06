@@ -5,10 +5,11 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 interface CollapsibleDreamTextProps {
   text: string;
   maxLines?: number;
+  startExpanded?: boolean;
 }
 
-export const CollapsibleDreamText = ({ text, maxLines = 2 }: CollapsibleDreamTextProps) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+export const CollapsibleDreamText = ({ text, maxLines = 2, startExpanded = false }: CollapsibleDreamTextProps) => {
+  const [isExpanded, setIsExpanded] = useState(startExpanded);
   const [needsCollapse, setNeedsCollapse] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
 
