@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,7 @@ const Dreams = () => {
   const [selectedEpisode, setSelectedEpisode] = useState<CompletedEpisode | null>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
   // Read mood filter from URL on mount
   useEffect(() => {
     const moodParam = searchParams.get("mood");
@@ -317,7 +317,24 @@ const Dreams = () => {
     }
   }, [dreams, loadingMore, hasMore]);
 
-  // Filter and sort dreams
+  // Infinite scroll - IntersectionObserver to load more when scrolling to bottom
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading && filters.emotions.length === 0 && filters.mediaType === "all") {
+          loadMoreDreams();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore, loading, loadMoreDreams, filters]);
+
   const filteredDreams = useMemo(() => {
     let result = dreams.filter(dream => {
       // Emotion filter - case insensitive and partial match
@@ -668,15 +685,15 @@ const Dreams = () => {
                   />
                 ))}
               </div>
+              {/* Infinite scroll sentinel */}
               {hasMore && filters.emotions.length === 0 && filters.mediaType === "all" && !isDateFilterActive && (
-                <div className="flex justify-center mt-6">
-                  <Button 
-                    variant="outline" 
-                    onClick={loadMoreDreams}
-                    disabled={loadingMore}
-                  >
-                    {loadingMore ? "Loading..." : "Load More Dreams"}
-                  </Button>
+                <div ref={loadMoreSentinelRef} className="flex justify-center py-6">
+                  {loadingMore && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                      <span className="text-sm">Loading more dreams...</span>
+                    </div>
+                  )}
                 </div>
               )}
             </>
