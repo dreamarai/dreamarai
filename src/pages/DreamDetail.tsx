@@ -1,11 +1,11 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock, Smartphone, Send } from "lucide-react";
+import { motion, AnimatePresence, PanInfo } from "framer-motion";
+import { ArrowLeft, Calendar, Trash2, Download, Share2, Sparkles, Video, User, MessageCircle, Clock, Image, RefreshCw, Globe, Lock, Smartphone, Send, ChevronLeft, ChevronRight } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -66,6 +66,11 @@ const DreamDetail = () => {
   const [videoError, setVideoError] = useState(false);
   const [videoPurchaseSuccess, setVideoPurchaseSuccess] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
+  
+  // Adjacent dreams for swipe navigation
+  const [adjacentDreams, setAdjacentDreams] = useState<{ prev: string | null; next: string | null }>({ prev: null, next: null });
+  const [isNavigating, setIsNavigating] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const getEstimatedTime = (length: number) => {
     if (length <= 5) return "~30-60 seconds";
@@ -251,6 +256,11 @@ const DreamDetail = () => {
 
       if (error) throw error;
       setDream(data);
+      
+      // Fetch adjacent dreams for navigation
+      if (data) {
+        fetchAdjacentDreams(data.created_at, data.user_id);
+      }
     } catch (error) {
       console.error("Error fetching dream:", error);
       toast({
@@ -263,6 +273,82 @@ const DreamDetail = () => {
       setLoading(false);
     }
   };
+
+  // Fetch previous and next dreams for swipe navigation
+  const fetchAdjacentDreams = async (currentCreatedAt: string, userId: string) => {
+    try {
+      // Fetch the next dream (newer)
+      const { data: nextDream } = await supabase
+        .from("dreams")
+        .select("id")
+        .eq("user_id", userId)
+        .gt("created_at", currentCreatedAt)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .single();
+
+      // Fetch the previous dream (older)
+      const { data: prevDream } = await supabase
+        .from("dreams")
+        .select("id")
+        .eq("user_id", userId)
+        .lt("created_at", currentCreatedAt)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+
+      setAdjacentDreams({
+        next: nextDream?.id || null,
+        prev: prevDream?.id || null,
+      });
+    } catch (error) {
+      // Silently fail - navigation just won't be available
+      console.log("Could not fetch adjacent dreams");
+    }
+  };
+
+  // Navigate to adjacent dream
+  const navigateToDream = useCallback((dreamId: string) => {
+    if (isNavigating) return;
+    setIsNavigating(true);
+    setLoading(true);
+    setVideoError(false);
+    setShowVideo(true);
+    navigate(`/dream/${dreamId}`, { replace: true });
+    setTimeout(() => setIsNavigating(false), 300);
+  }, [navigate, isNavigating]);
+
+  // Handle swipe gestures
+  const handleDragEnd = useCallback((event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const threshold = 100;
+    const velocity = 0.5;
+    
+    if (info.offset.x > threshold || info.velocity.x > velocity) {
+      // Swiped right - go to previous (older) dream
+      if (adjacentDreams.prev) {
+        navigateToDream(adjacentDreams.prev);
+      }
+    } else if (info.offset.x < -threshold || info.velocity.x < -velocity) {
+      // Swiped left - go to next (newer) dream
+      if (adjacentDreams.next) {
+        navigateToDream(adjacentDreams.next);
+      }
+    }
+  }, [adjacentDreams, navigateToDream]);
+
+  // Keyboard navigation for desktop users
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" && adjacentDreams.prev) {
+        navigateToDream(adjacentDreams.prev);
+      } else if (e.key === "ArrowRight" && adjacentDreams.next) {
+        navigateToDream(adjacentDreams.next);
+      }
+    };
+    
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [adjacentDreams, navigateToDream]);
 
   // Helper to get image base64 with watermark applied if needed
   const getImageBase64ForShare = async (): Promise<string> => {
@@ -499,25 +585,68 @@ const DreamDetail = () => {
   const videoInfo = getVideoPrice();
 
   return (
-    <div className="min-h-screen bg-gradient-nebula p-4 pt-safe">
-      <div className="max-w-3xl mx-auto">
+    <div className="min-h-screen bg-gradient-nebula p-4 pt-safe" ref={containerRef}>
+      <div className="max-w-3xl mx-auto relative">
+        {/* Previous/Next Dream Navigation Arrows */}
+        <AnimatePresence>
+          {adjacentDreams.prev && (
+            <motion.button
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              onClick={() => navigateToDream(adjacentDreams.prev!)}
+              className="fixed left-2 top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full bg-card/80 backdrop-blur-sm border border-border shadow-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-all md:left-4"
+              aria-label="Previous dream"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </motion.button>
+          )}
+          {adjacentDreams.next && (
+            <motion.button
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              onClick={() => navigateToDream(adjacentDreams.next!)}
+              className="fixed right-2 top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full bg-card/80 backdrop-blur-sm border border-border shadow-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-all md:right-4"
+              aria-label="Next dream"
+            >
+              <ChevronRight className="h-6 w-6" />
+            </motion.button>
+          )}
+        </AnimatePresence>
+
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
+          drag="x"
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.2}
+          onDragEnd={handleDragEnd}
+          style={{ touchAction: "pan-y" }}
         >
           {/* Banner ad for free users - top of page */}
           {tier === "free" && (
             <BannerAd adSlot="dream-detail-top" className="mb-4" />
           )}
 
-          <Button variant="ghost" onClick={() => {
-            const from = searchParams.get("from");
-            navigate(from === "dreamflix" ? "/dreamflix" : "/dreams");
-          }} className="mb-4">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {searchParams.get("from") === "dreamflix" ? "Back to DreamFlix" : "Back to Dreams"}
-          </Button>
+          <div className="flex items-center justify-between mb-4">
+            <Button variant="ghost" onClick={() => {
+              const from = searchParams.get("from");
+              navigate(from === "dreamflix" ? "/dreamflix" : "/dreams");
+            }}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              {searchParams.get("from") === "dreamflix" ? "Back to DreamFlix" : "Back to Dreams"}
+            </Button>
+            
+            {/* Dream counter indicator */}
+            {(adjacentDreams.prev || adjacentDreams.next) && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span className="hidden sm:inline">Swipe or use arrows to navigate</span>
+                <span className="sm:hidden">← Swipe →</span>
+              </div>
+            )}
+          </div>
 
           <Card className="overflow-hidden bg-card/80 backdrop-blur-sm border-border shadow-deep rounded-3xl">
             {(dream.ai_video_url || dream.ai_image_url) && (
@@ -603,8 +732,8 @@ const DreamDetail = () => {
                 </div>
               </div>
 
-              {/* Collapsible dream text */}
-              <CollapsibleDreamText text={dream.description} maxLines={2} />
+              {/* Full dream text - expanded by default on detail page */}
+              <CollapsibleDreamText text={dream.description} maxLines={4} startExpanded={true} />
 
               {/* Grouped tags */}
               {dream.tags && dream.tags.length > 0 && (
