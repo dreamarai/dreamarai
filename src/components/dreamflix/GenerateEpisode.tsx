@@ -50,7 +50,7 @@ export const GenerateEpisode = ({ subscriptionTier, onClose }: GenerateEpisodePr
   // Get video price based on tier
   const getVideoPrice = () => {
     const tierConfig = SUBSCRIPTION_TIERS[subscriptionTier as keyof typeof SUBSCRIPTION_TIERS];
-    return tierConfig?.videoPrice ?? 2.99;
+    return tierConfig?.videoPrice ?? 2.49; // Default to free tier price
   };
 
   // Fetch user's free videos remaining from profile

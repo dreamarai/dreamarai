@@ -16,10 +16,11 @@ const logStep = (step: string, details?: any) => {
 const PRICE_TO_TIER: Record<string, "premium" | "ultra"> = {
   // Monthly price IDs
   "price_1SZUJCApqtTDRZX8WskTRfX8": "premium", // £4.99/month
-  "price_1SZUKAApqtTDRZX80YAraO0n": "ultra",   // £8.99/month
+  "price_1SuiseApqtTDRZX8aimTmphK": "ultra",   // £9.99/month (current)
+  "price_1SZUKAApqtTDRZX80YAraO0n": "ultra",   // £8.99/month (legacy)
   // Annual price IDs
   "price_1ScbJFApqtTDRZX8kAONLihp": "premium", // £49.90/year
-  "price_1ScbJYApqtTDRZX8IpBnpnM2": "ultra",   // £89.90/year
+  "price_1ScbJYApqtTDRZX8IpBnpnM2": "ultra",   // £99.90/year
   // Legacy price IDs
   "price_1RGh7mP8vHJxjYzuorALHC6K": "premium",
   "price_1RGh8RP8vHJxjYzuXgZsqPDT": "ultra",

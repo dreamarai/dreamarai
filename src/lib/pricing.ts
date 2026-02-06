@@ -1,17 +1,17 @@
 // Stripe Price IDs - All prices in GBP (for web payments)
 export const STRIPE_PRICES = {
   // Annual Subscriptions (2 months free)
-  PREMIUM_ANNUAL: "price_1ScbJFApqtTDRZX8kAONLihp", // £49.90/year (save £9.98)
-  ULTRA_ANNUAL: "price_1ScbJYApqtTDRZX8IpBnpnM2", // £89.90/year (save £17.98)
+  PREMIUM_ANNUAL: "price_1ScbJFApqtTDRZX8kAONLihp", // £49.90/year
+  ULTRA_ANNUAL: "price_1ScbJYApqtTDRZX8IpBnpnM2", // £99.90/year
 
   // Monthly Subscriptions
   PREMIUM_MONTHLY: "price_1SZUJCApqtTDRZX8WskTRfX8", // £4.99/month
   ULTRA_MONTHLY: "price_1SuiseApqtTDRZX8aimTmphK", // £9.99/month
 
   // Video bolt-ons (all Replicate cinematic) - per tier pricing
-  VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99 (for free tier)
-  VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £2.49 (for premium tier)
-  VIDEO_ULTRA: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for ultra tier)
+  VIDEO_FREE: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.49 (for free tier)
+  VIDEO_PREMIUM: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99 (for premium tier)
+  VIDEO_ULTRA: "price_1Sa1tFApqtTDRZX87mTLRNLz", // £1.99 (for ultra tier)
   
   // Face insertion bolt-ons
   FACE_INSERTION_SINGLE: "price_1SfkcRApqtTDRZX8iKmmB5Zs", // £0.49 (single face insertion)
@@ -56,7 +56,7 @@ export const SUBSCRIPTION_TIERS = {
       hasDashboard: false,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_FREE,
-    videoPrice: 2.99,
+    videoPrice: 2.49,
     facePriceId: STRIPE_PRICES.FACE_INSERTION_SINGLE,
     facePrice: 0.49,
   },
@@ -86,7 +86,7 @@ export const SUBSCRIPTION_TIERS = {
       hdImaging: true,
     },
     videoPriceId: STRIPE_PRICES.VIDEO_PREMIUM,
-    videoPrice: 2.49,
+    videoPrice: 1.99,
     facePriceId: null,
     facePrice: 0,
   },
@@ -96,7 +96,7 @@ export const SUBSCRIPTION_TIERS = {
     annualPrice: 99.90,
     monthlyPriceId: STRIPE_PRICES.ULTRA_MONTHLY,
     annualPriceId: STRIPE_PRICES.ULTRA_ANNUAL,
-    annualSavings: 19.98,
+    annualSavings: 19.98, // £9.99 x 12 = £119.88 - £99.90 = £19.98
     features: [
       "Unlimited HD images",
       "No watermarks",
@@ -132,14 +132,14 @@ export const BOLT_ONS = {
   videoFree: {
     name: "Cinematic Video",
     description: "Create a cinematic video from your dream",
-    price: 2.99,
+    price: 2.49,
     priceId: STRIPE_PRICES.VIDEO_FREE,
     tier: "free",
   },
   videoPremium: {
     name: "Cinematic Video",
     description: "Create a cinematic video from your dream",
-    price: 2.49,
+    price: 1.99,
     priceId: STRIPE_PRICES.VIDEO_PREMIUM,
     tier: "premium",
   },
@@ -244,7 +244,7 @@ export const IMAGE_PACKS = {
 // Helper to get video price for a tier
 export function getVideoPriceForTier(tier: string) {
   const tierConfig = SUBSCRIPTION_TIERS[tier as keyof typeof SUBSCRIPTION_TIERS];
-  return tierConfig ? { price: tierConfig.videoPrice, priceId: tierConfig.videoPriceId } : { price: 2.99, priceId: STRIPE_PRICES.VIDEO_FREE };
+  return tierConfig ? { price: tierConfig.videoPrice, priceId: tierConfig.videoPriceId } : { price: 2.49, priceId: STRIPE_PRICES.VIDEO_FREE };
 }
 
 // Helper to check if user should see ads
