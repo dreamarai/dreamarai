@@ -19,7 +19,7 @@ const PRICE_TO_TIER: Record<string, string> = {
   "price_1SuiseApqtTDRZX8aimTmphK": "ultra",   // £9.99/month
   // Annual price IDs
   "price_1ScbJFApqtTDRZX8kAONLihp": "premium", // £49.90/year
-  "price_1ScbJYApqtTDRZX8IpBnpnM2": "ultra",   // £89.90/year
+  "price_1ScbJYApqtTDRZX8IpBnpnM2": "ultra",   // £99.90/year
   // Legacy price IDs (keep for backwards compatibility)
   "price_1RGh7mP8vHJxjYzuorALHC6K": "premium",
   "price_1RGh8RP8vHJxjYzuXgZsqPDT": "ultra",

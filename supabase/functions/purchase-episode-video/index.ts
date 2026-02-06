@@ -7,11 +7,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Price IDs per tier
+// Video price IDs per tier - must match src/lib/pricing.ts
 const VIDEO_PRICES = {
-  free: "price_1Sa1s4ApqtTDRZX8cgrREyc1", // £2.99
-  premium: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £2.49
-  ultra: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.49 (using same as premium for now)
+  free: "price_1Sa1s4ApqtTDRZX8cgrREyc1",    // £2.49
+  premium: "price_1Sa1sVApqtTDRZX8xbMARbxZ", // £1.99
+  ultra: "price_1Sa1tFApqtTDRZX87mTLRNLz",   // £0.99
 };
 
 serve(async (req) => {
