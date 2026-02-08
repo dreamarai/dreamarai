@@ -1,13 +1,22 @@
 // Product IDs should match what you create in App Store Connect and Google Play Console
 export const IAP_PRODUCTS = {
-  // Subscriptions
-  premium: {
+  // Monthly Subscriptions
+  premiumMonthly: {
     ios: 'com.dreamarai.premium.monthly',
     android: 'com.dreamarai.premium.monthly',
   },
-  ultra: {
+  ultraMonthly: {
     ios: 'com.dreamarai.ultra.monthly',
     android: 'com.dreamarai.ultra.monthly',
+  },
+  // Annual Subscriptions
+  premiumAnnual: {
+    ios: 'com.dreamarai.premium.annual',
+    android: 'com.dreamarai.premium.annual',
+  },
+  ultraAnnual: {
+    ios: 'com.dreamarai.ultra.annual',
+    android: 'com.dreamarai.ultra.annual',
   },
   // Consumable products - All cinematic videos (Replicate)
   // Prices must match App Store Connect / Google Play Console:

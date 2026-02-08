@@ -369,14 +369,18 @@ const Subscriptions = () => {
     }
   };
 
-  const handleNativeIAP = async (tier: string) => {
+  const handleNativeIAP = async (tier: string, isAnnual: boolean = false) => {
     try {
       let productId: string;
       
       if (tier === "premium") {
-        productId = isIOS ? IAP_PRODUCTS.premium.ios : IAP_PRODUCTS.premium.android;
+        productId = isAnnual 
+          ? (isIOS ? IAP_PRODUCTS.premiumAnnual.ios : IAP_PRODUCTS.premiumAnnual.android)
+          : (isIOS ? IAP_PRODUCTS.premiumMonthly.ios : IAP_PRODUCTS.premiumMonthly.android);
       } else if (tier === "ultra") {
-        productId = isIOS ? IAP_PRODUCTS.ultra.ios : IAP_PRODUCTS.ultra.android;
+        productId = isAnnual 
+          ? (isIOS ? IAP_PRODUCTS.ultraAnnual.ios : IAP_PRODUCTS.ultraAnnual.android)
+          : (isIOS ? IAP_PRODUCTS.ultraMonthly.ios : IAP_PRODUCTS.ultraMonthly.android);
       } else {
         throw new Error("Invalid tier for IAP");
       }
