@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
+import { isNativePlatform, showInterstitialAd } from "@/lib/admob";
 
 interface InterstitialAdProps {
   isOpen: boolean;
@@ -20,6 +21,15 @@ export const InterstitialAd = ({ isOpen, onClose, adSlot = "dream-result-interst
       return;
     }
 
+    // On native, show a real AdMob interstitial and close immediately
+    if (isNativePlatform()) {
+      showInterstitialAd().then(() => {
+        onClose();
+      });
+      return;
+    }
+
+    // Web fallback: countdown timer
     const timer = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
@@ -32,7 +42,10 @@ export const InterstitialAd = ({ isOpen, onClose, adSlot = "dream-result-interst
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isOpen]);
+  }, [isOpen, onClose]);
+
+  // Don't show dialog on native — AdMob handles it
+  if (isNativePlatform()) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && canClose && onClose()}>
@@ -41,7 +54,6 @@ export const InterstitialAd = ({ isOpen, onClose, adSlot = "dream-result-interst
         data-ad-slot={adSlot}
       >
         <div className="relative">
-          {/* Close button */}
           <div className="absolute top-3 right-3 z-10">
             {canClose ? (
               <Button
@@ -59,13 +71,10 @@ export const InterstitialAd = ({ isOpen, onClose, adSlot = "dream-result-interst
             )}
           </div>
 
-          {/* Ad content placeholder - 300x250 medium rectangle or 320x480 mobile interstitial */}
           <div className="w-full aspect-[4/5] bg-gradient-to-br from-muted/80 via-muted to-muted/80 flex flex-col items-center justify-center p-6">
             <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider mb-4">
               Advertisement
             </p>
-            
-            {/* Placeholder ad content */}
             <div className="text-center space-y-3">
               <div className="w-16 h-16 mx-auto rounded-xl bg-primary/10 flex items-center justify-center">
                 <span className="text-2xl">✨</span>
