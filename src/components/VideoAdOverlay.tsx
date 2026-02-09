@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Play, Volume2, VolumeX, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
 import { useDreamAnalytics } from "@/hooks/useDreamAnalytics";
+import { isNativePlatform, showRewardedAd } from "@/lib/admob";
 
 interface VideoAdOverlayProps {
   onAdComplete: () => void;
@@ -43,7 +44,7 @@ export const VideoAdOverlay = ({
   hasFaceInsertion = false,
   tier = "free",
 }: VideoAdOverlayProps) => {
-  const [phase, setPhase] = useState<"intro" | "playing" | "complete">("intro");
+  const [phase, setPhase] = useState<"intro" | "playing" | "complete" | "native">("intro");
   const [timeRemaining, setTimeRemaining] = useState(adDurationSeconds);
   const [isMuted, setIsMuted] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
@@ -60,13 +61,19 @@ export const VideoAdOverlay = ({
   const randomVideo = useRef(SAMPLE_AD_VIDEOS[Math.floor(Math.random() * SAMPLE_AD_VIDEOS.length)]);
   const generationSteps = hasFaceInsertion ? GENERATION_STEPS_WITH_FACE : GENERATION_STEPS;
 
-  // Track ad started on mount
+  // On native, use real AdMob rewarded ad instead of video player
   useEffect(() => {
-    trackAdEvent("started", {
-      adDuration: adDurationSeconds,
-      hasFaceInsertion,
-      tier,
-    });
+    if (isNativePlatform()) {
+      setPhase("native");
+      trackAdEvent("started", { adDuration: adDurationSeconds, hasFaceInsertion, tier });
+      showRewardedAd().then(({ rewarded }) => {
+        console.log('[AdMob] Rewarded ad result:', rewarded);
+        trackAdEvent(rewarded ? "completed" : "skipped", { adDuration: adDurationSeconds, tier });
+        setPhase("complete");
+      });
+    } else {
+      trackAdEvent("started", { adDuration: adDurationSeconds, hasFaceInsertion, tier });
+    }
   }, []);
 
   // Get current generation step based on elapsed time
